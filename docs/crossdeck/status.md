@@ -71,10 +71,30 @@ Last updated: 2026-12-20. The owner reads this first.
   16,570 B / 15,772 B; the later phases push the total past the 20 KB
   target). Both boards build with and without the flag.
 
+- **Step 3: refresh modes.** Settings -> Display -> Refresh offers Super,
+  Fast, Normal and Pristine (Normal keeps CrossPoint's existing refresh mode
+  and anti-aliasing behavior). Holding front Left + Right for 0.7 s cycles the
+  mode from any screen with a 1.5 s notice, and runtime calls 1025/1026 follow
+  the setting. Documented in [refresh-modes.md](refresh-modes.md). Both boards
+  build.
+- **Step 4: Turbo (X4 Pro only, behind `CROSSDECK_TURBO`).** Uses the owner's
+  fork `github.com/hakarune/freeink-sdk` branch `gb/main` as the
+  `freeink-sdk` submodule (commit `c351cbdf`). Turbo is off by default and
+  reset to off at every boot; turning it on shows a warning that it may shorten
+  panel life and increase ghosting. The warning, setting and `X4 Pro` build
+  flag are in place; both boards build.
+- **Step 5: reading speed.** Analysis and the paired grayscale strip change
+  are in [speed.md](speed.md). On non-PSRAM boards (X4 / X3) a text page turn
+  used to render the grayscale pass 20 times (10 strips x 2 planes); it now
+  renders both planes in one pass per strip with two 80-row scratch buffers
+  (9,600 B, freed after the page), falling back to the old path if allocation
+  fails or for image pages / EEGO A4 clipping. Output is unchanged in Normal
+  mode (pair drawing is covered by the host `glyph_bitmap` equivalence test).
+  Host benchmark: 0.023 ms to 0.013 ms for the grayscale strip render of a
+  synthetic page. Flash grew by 9,512 B on `default`; both boards build.
+
 ## Not done yet
 
-- Step 3: refresh modes (Super, Fast, Normal, Pristine) and shortcut.
-- Step 5: reading speed work and measurements.
 - Step 6: store, shelves, Home changes.
 - Step 7: CrossDeck-apps repository and CrossRetro ports.
 
@@ -162,3 +182,9 @@ Last updated: 2026-12-20. The owner reads this first.
   applies turbo; page turns and menus feel faster with more ghosting; turning
   it off restores stock timing and a clean refresh; the X4 build has no Turbo
   row and still builds.
+- Reading speed (step 5): on the X4, turn a text page in Normal mode with
+  `LOG_LEVEL=2` and check the serial line says `Page render (tiled paired)`
+  with `gray_render` and that `TIMING` `work` is lower than before. Compare
+  the same page before and after for identical text, gray levels, rules and
+  highlights. On the X4 Pro confirm text pages still log
+  `Page render (tiled async)` and image pages look unchanged.

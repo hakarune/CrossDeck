@@ -2407,7 +2407,7 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
       // Images and EEGO A4 clipping highlights need separate plane passes.
       if (grayPlanes && !page->hasImages() && (!drewClippingHighlights || !BoardConfig::isEegoA4())) {
         renderer.setRenderMode(GfxRenderer::GRAYSCALE_LSB);
-        renderer.beginGrayPairTarget(lsbPlaneBuf, msbPlaneBuf, gh);
+        renderer.beginGrayPairTarget(lsbPlaneBuf, msbPlaneBuf, 0, gh);
         renderer.clearScreen(absoluteImageGrayscale ? 0xFF : 0x00);
         renderGrayscalePass();
         renderer.endStripTarget();
@@ -2444,7 +2444,17 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
               tPrewarm - t0, tBwRender - tPrewarm, tDisplay - tBwRender, tGrayRender - tDisplay, tWait - tGrayRender,
               tGrayWrite - tWait, tGrayDisplay - tGrayWrite, tEnd - tGrayDisplay, tEnd - t0, msbPlaneBuf ? 2 : 1);
     } else {
-      auto scratch = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(gwBytes) * STRIP_ROWS);
+      // Text-only pages can paint both gray planes in one pass per strip. Two
+      // strip buffers cost a few KB; when only one fits, fall back to the
+      // separate LSB and MSB passes.
+      const bool canPairStrips = !page->hasImages() && (!drewClippingHighlights || !BoardConfig::isEegoA4());
+      const size_t stripBytes = static_cast<size_t>(gwBytes) * STRIP_ROWS;
+      auto scratch = makeUniqueNoThrow<uint8_t[]>(stripBytes * (canPairStrips ? 2 : 1));
+      bool pairStrips = canPairStrips;
+      if (!scratch && canPairStrips) {
+        pairStrips = false;
+        scratch = makeUniqueNoThrow<uint8_t[]>(stripBytes);
+      }
       renderer.waitRefreshComplete();
       if (!scratch) {
         LOG_ERR("ERS", "OOM: grayscale strip scratch (%d bytes); skipping AA this page", gwBytes * STRIP_ROWS);
@@ -2462,6 +2472,34 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
           renderer.setRenderMode(GfxRenderer::BW);
           ReaderUtils::displayWithRefreshCycle(renderer, pagesUntilFullRefresh);
         }
+      } else if (pairStrips) {
+        uint8_t* lsb = scratch.get();
+        uint8_t* msb = scratch.get() + stripBytes;
+        renderer.setRenderMode(GfxRenderer::GRAYSCALE_LSB);
+        for (int y = 0; y < gh; y += STRIP_ROWS) {
+          const int rows = (gh - y < STRIP_ROWS) ? (gh - y) : STRIP_ROWS;
+          renderer.beginGrayPairTarget(lsb, msb, y, rows);
+          renderer.clearScreen(0x00);
+          renderGrayscalePass();
+          renderer.endStripTarget();
+          renderer.writeGrayscalePlaneStrip(true, lsb, y, rows);
+          renderer.writeGrayscalePlaneStrip(false, msb, y, rows);
+        }
+        const auto tGrayRender = millis();
+
+        renderer.displayGrayBuffer();
+        renderer.setRenderMode(GfxRenderer::BW);
+        const auto tGrayDisplay = millis();
+
+        renderer.cleanupGrayscaleWithFrameBuffer();
+        const auto tCleanup = millis();
+
+        const auto tEnd = millis();
+        LOG_DBG("ERS",
+                "Page render (tiled paired): prewarm=%lums bw_render=%lums display=%lums gray_render=%lums "
+                "gray_display=%lums cleanup=%lums total=%lums",
+                tPrewarm - t0, tBwRender - tPrewarm, tDisplay - tBwRender, tGrayRender - tDisplay,
+                tGrayDisplay - tGrayRender, tCleanup - tGrayDisplay, tEnd - t0);
       } else {
         renderer.setRenderMode(GfxRenderer::GRAYSCALE_LSB);
         for (int y = 0; y < gh; y += STRIP_ROWS) {

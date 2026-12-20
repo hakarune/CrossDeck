@@ -108,3 +108,97 @@ including the panel delay the log cannot see.
 The software log and the film should agree on `total` within a frame or two;
 a larger gap points at the panel or power-state delays rather than firmware
 work.
+
+## Reading speed: where the time goes (step 5)
+
+A page turn in the EPUB reader runs through
+`EpubReaderActivity::renderContents` (`src/activities/reader/EpubReaderActivity.cpp:2232`).
+Before the panel refresh starts, one page costs:
+
+1. **Prewarm scan pass.** `page->render` draws the page in scan mode (layout
+   runs, glyph use is recorded) and `renderStatusBar` adds the header.
+   `endScanAndPrewarm` then loads the page's glyphs into the font cache.
+2. **B/W pass.** `page->render` lays out and draws the page again into the
+   framebuffer, then `renderStatusBar`.
+3. **Grayscale pass** (text anti-aliasing on, which is the Normal default).
+   The page is laid out and drawn once per gray plane. On the X4 / X3
+   (no PSRAM, tiled grayscale strips) the strip scratch path rendered the page
+   once for every 80-row strip of each plane: 10 strips x 2 planes = 20 full
+   `page->render` calls that each walk every `TextBlock`. Only lines touching
+   the band draw glyphs (`glyphIntersectsStrip`), but line lookup, layout state
+   and in-band word work repeat for every strip, and in-band glyphs are drawn
+   twice (once per plane).
+4. **Panel refresh.** Covered by the `TIMING` refresh part, not by render work.
+
+The X4 Pro (PSRAM) already painted both gray planes in one pass for text-only
+pages (`beginGrayPairTarget`, one 48000-byte plane pair in PSRAM). Image pages
+and the non-PSRAM path used separate passes.
+
+### Change: paired grayscale strips on non-PSRAM boards
+
+`GfxRenderer::beginGrayPairTarget` and the `_grayPairMsb` drawing paths are now
+compiled for every board instead of only `BOARD_HAS_PSRAM`, and the pair target
+takes a strip `stripY0` (`lib/GfxRenderer/GfxRenderer.h:99`, `:292`). The
+non-PSRAM tiled path in `renderContents` allocates two 80-row strip buffers
+(2 x widthBytes x 80 = 9,600 bytes on a 480-pixel panel;
+`EpubReaderActivity.cpp:2450`) and renders both planes in one pass per strip,
+writing the LSB and MSB strip after each pass. When only one buffer fits, the
+page has images, or the panel is the EEGO A4 with clipping highlights, the old
+separate path still runs. The buffers are freed when the page render returns.
+
+This does not change Normal-mode output:
+
+- `glyphBitmap::drawGrayPair` produces byte-identical LSB and MSB buffers to
+  two separate `draw` calls across orientations, rotations, 1-bit and 2-bit
+  glyphs, clipping and strip bands: `test/glyph_bitmap/GlyphBitmapTest.cpp`
+  already checks this on the host.
+- `fillRect`/`fillRectDither` and `drawPixel` already handled `_grayPairMsb`
+  for the PSRAM path; removing the PSRAM guard reuses the same code.
+- `drawBitmap` keeps the single-plane path and pages with images stay on the
+  separate passes.
+
+### Host timing
+
+A host microbenchmark rendered a synthetic 30-line, 300-word page through
+`TextBlock::render` with the test stub renderer, comparing one full-page pass,
+20 strip passes (the old LSB + MSB strip loop), and 10 paired strip passes:
+
+| Passes | Time per page (host) |
+| --- | --- |
+| Full page, 1 pass | 0.008 ms |
+| Strips, LSB + MSB (20 passes) | 0.023 ms |
+| Paired strips (10 passes) | 0.013 ms |
+
+The stub renderer measures layout and draw-call CPU only (no glyph bitmap
+decoding or font cache loads), so use the ratio: the grayscale strip render
+drops about 45% of its layout and word-loop work, and in-band text is drawn
+once into two buffers instead of twice. Device time is visible in the `ERS`
+log lines: the X4 now prints `Page render (tiled paired)` with `gray_render`
+where it used to print `Page render (tiled)` with `gray_lsb` and `gray_msb`.
+
+With the change, flash grew by 9,512 B on the `default` (X4) build for the
+pair drawing code; the `x4pro` build already had it. Both boards build.
+
+### Checked and left alone
+
+- `Section::loadPage` (file open, LUT seeks, page deserialize) runs once per
+  turn; it is card I/O bound and small compared with font and layout work.
+- The prewarm scan pass and B/W pass must both lay out the page: one records
+  and loads glyphs, the other draws B/W. Removing the scan would load glyphs
+  during drawing and risk mid-draw font cache changes.
+- Idle prewarm already renders ahead while the reader is idle.
+- Status bar is drawn in each pass; it is a single short line, so caching it
+  was not worth the extra state.
+- Image pages still render one plane per pass on PSRAM because image drawing
+  writes one plane at a time; pairing them would need a new image path.
+
+### To verify the speed change on a device
+
+1. On the X4, turn a text page in Normal mode with `LOG_LEVEL=2` and check the
+   serial line says `Page render (tiled paired)` and `gray_render` is similar
+   to or lower than the old `gray_lsb + gray_msb`; `TIMING` `work` should be
+   lower.
+2. Compare the same page before and after: text gray levels, black text,
+   rules, lists and clipping highlights must look identical in Normal mode.
+3. On the X4 Pro, confirm the existing text page path still logs
+   `Page render (tiled async)` and image pages still look the same.
