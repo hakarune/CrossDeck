@@ -28,6 +28,9 @@ struct PluginRef {
   std::string manifestPath;  // device.json path, "" for a web-only plugin
   std::string readmePath;    // README.md path when present
   PluginLocations::DeviceKind deviceKind = PluginLocations::DeviceKind::None;
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+  bool hasApp = false;
+#endif
 };
 
 // Build the picker list from an existing plugin scan; metadata is owned by the

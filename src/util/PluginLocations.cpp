@@ -31,7 +31,12 @@ std::vector<Entry> scanPluginsOnDisk() {
       e.hasPluginJs = Storage.exists((e.dir + "/plugin.js").c_str());
       e.hasDevice = Storage.exists((e.dir + "/device.json").c_str());
       e.hasManifest = Storage.exists((e.dir + "/manifest.json").c_str());
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+      e.hasApp = Storage.exists((e.dir + "/app.bin").c_str());
+      if (e.hasPluginJs || e.hasDevice || e.hasManifest || e.hasApp) plugins.push_back(std::move(e));
+#else
       if (e.hasPluginJs || e.hasDevice || e.hasManifest) plugins.push_back(std::move(e));
+#endif
     }
   }
   return plugins;
@@ -42,8 +47,12 @@ std::vector<Entry> scanPlugins() {
   auto plugins = scanPluginsOnDisk();
   plugins.erase(std::remove_if(plugins.begin(), plugins.end(),
                                [](const Entry& entry) {
-                                 return !isDiscoverableEntry(isPluginQuarantined(entry.dir), entry.hasPluginJs,
-                                                             entry.hasDevice, entry.hasManifest);
+                                 if (isPluginQuarantined(entry.dir)) return true;
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+                                 if (entry.hasApp) return false;
+#endif
+                                 return !isDiscoverableEntry(false, entry.hasPluginJs, entry.hasDevice,
+                                                             entry.hasManifest);
                                }),
                 plugins.end());
   return plugins;
@@ -59,7 +68,11 @@ bool anyPluginInstalledOnDisk() {
       if (entry.getName(name, sizeof(name)) == 0 || name[0] == '.') continue;
       const std::string dir = std::string(ROOTS[r]) + "/" + name;
       if (Storage.exists((dir + "/plugin.js").c_str()) || Storage.exists((dir + "/device.json").c_str()) ||
-          Storage.exists((dir + "/manifest.json").c_str())) {
+          Storage.exists((dir + "/manifest.json").c_str())
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+          || Storage.exists((dir + "/app.bin").c_str())
+#endif
+      ) {
         return true;
       }
     }

@@ -183,7 +183,9 @@ Calls that can fail return a negative code:
 Apps never see raw buttons. Each board maps its own keys and gestures to these
 types, so one binary runs on a buttons-only X4 and a touch X4 Pro. Taps on the
 bezel are not delivered. Back held for one second is never delivered: it
-always ends the app (1.4).
+always ends the app (1.4). **CrossDeck defines:** CONFIRM is delivered on key
+release; holding it for 700 ms or more sets flag `0x200` and delivers the
+event at that threshold instead.
 
 ### 3.2 Drawing and refresh
 
@@ -274,10 +276,10 @@ in [build-plan.md](build-plan.md): until its phase lands, a call answers
 | No. | Call | Phase | Does |
 | --- | --- | --- | --- |
 | 32 | `time()` | 2 | Unix seconds, or 0 when the clock is not set |
-| 33 | `device_id(out id)` | 2 | **CrossDeck defines:** a stable printable id (hex of a hash of the chip's MAC, 16 characters); returns its length |
+| 33 | `device_id(out id)` | 2 | **CrossDeck defines:** a stable printable id (hex of a hash of the chip's MAC, 16 characters); returns its length, or `DSN_ERR_TOO_BIG` (nothing written) when the buffer is under 16 bytes |
 | 34 | `random_bytes(out buf)` | 2 | fills the buffer with hardware random bytes; returns its length |
-| 35 | `clock(out t)` | 2 | fills the clock record (6.2); `DSN_ERR_UNAVAILABLE` and all zero when the clock is not set |
-| 36 | `locale(out code)` | 2 | the UI language as a BCP 47 code (`en`, `de`); returns its length |
+| 35 | `clock(out t)` | 2 | fills the clock record (6.2); `DSN_ERR_UNAVAILABLE` and all zero when the clock is not set. **CrossDeck defines:** a buffer under 8 bytes gets `DSN_ERR_TOO_BIG`; the fields are local time |
+| 36 | `locale(out code)` | 2 | the UI language as a BCP 47 code (`en`, `de`); returns its length, or `DSN_ERR_TOO_BIG` (nothing written) when the buffer is too small |
 
 #### Text input (40 to 47)
 
@@ -334,11 +336,11 @@ may leave them `DSN_ERR_UNAVAILABLE` for good if no app needs them.
 
 | No. | Call | Phase | Does |
 | --- | --- | --- | --- |
-| 80 | `backlight(i16 brightness, i16 warm)` | 2 | sets the front light, 0 to 100 each; -1 leaves a value as it is |
+| 80 | `backlight(i16 brightness, i16 warm)` | 2 | sets the front light, 0 to 100 each; -1 leaves a value as it is. **CrossDeck defines:** `DSN_ERR_INVALID` outside -1 to 100, `DSN_ERR_UNAVAILABLE` on a board without a front light |
 | 81 | `backlight_get()` | 2 | **CrossDeck defines:** brightness in the low 16 bits, warmth in the high 16 |
 | 82 | `battery()` | 2 | percent in the low byte; power state in the second byte: 0 unknown, 1 battery, 2 charging, 3 external, 4 full |
-| 83 | `haptic(u16 ms, u8 intensity)` | 2 | a buzz, where the board has a motor |
-| 84 | `accel(out xyz)` | 2 | **CrossDeck defines:** three little-endian `i16` in milli-g, x y z |
+| 83 | `haptic(u16 ms, u8 intensity)` | 2 | a buzz, where the board has a motor; `DSN_ERR_UNAVAILABLE` without one |
+| 84 | `accel(out xyz)` | 2 | **CrossDeck defines:** three little-endian `i16` in milli-g, x y z; `DSN_ERR_TOO_BIG` when the buffer is under 6 bytes, `DSN_ERR_UNAVAILABLE` on a board without an IMU |
 
 #### Launcher (96 to 105)
 
@@ -398,7 +400,7 @@ All records are little-endian and packed (no padding beyond what is listed).
 | 10 | u16 | inset_right |
 | 12 | u16 | inset_bottom |
 | 14 | u16 | inset_left |
-| 16 | u16 | min_touch: the smallest comfortable tap target, in pixels |
+| 16 | u16 | min_touch: the smallest comfortable tap target, in pixels (**CrossDeck defines:** 44) |
 | 18 | u8 | has_touch |
 | 19 | u8 | has_buttons |
 | 20 | u8 | orientation: 0 portrait, 1 landscape clockwise, 2 inverted, 3 landscape anticlockwise |

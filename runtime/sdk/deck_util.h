@@ -31,8 +31,8 @@ static inline void* deck_memmove(void* dst, const void* src, size_t count) {
   return dst;
 }
 
-// Only the freestanding RISC-V build needs these names; host builds use libc.
-#if defined(__riscv)
+// Only freestanding builds (the app images) need these names; hosted builds use libc.
+#if defined(__STDC_HOSTED__) && __STDC_HOSTED__ == 0
 __attribute__((used)) static void* memcpy(void* dst, const void* src, size_t count) {
   return deck_memcpy(dst, src, count);
 }

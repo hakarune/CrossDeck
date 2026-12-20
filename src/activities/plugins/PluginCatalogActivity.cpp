@@ -43,6 +43,9 @@
 #include "util/QrUtils.h"
 #include "util/StringUtils.h"
 #include "util/UrlUtils.h"
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+#include "activities/deck/DeckAppActivity.h"
+#endif
 
 namespace fui = freeink::ui;
 
@@ -302,6 +305,9 @@ std::vector<PluginRef> discoverPlugins(const std::vector<PluginLocations::Entry>
     ref.name = e.name;
     ref.dir = e.dir;
     ref.title = e.name;
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+    ref.hasApp = e.hasApp;
+#endif
     // Browser-only plugins (no device.json) stay listed so an install is
     // visibly installed, but carry no manifest to open (empty manifestPath).
     if (e.hasDevice) ref.manifestPath = e.dir + "/device.json";
@@ -1669,6 +1675,19 @@ void PluginCatalogActivity::activateIndex(const int index) {
     }
     const int syntheticHubRows = showPluginHubInstallRow ? 1 : 0;
     const PluginRef& plugin = installedPlugins[index - syntheticHubRows];
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+    if (plugin.hasApp) {
+      auto appActivity = makeUniqueNoThrow<DeckAppActivity>(renderer, mappedInput, plugin.dir, plugin.title);
+      if (!appActivity) {
+        LOG_ERR("PCAT", "OOM: Deck app activity");
+        return;
+      }
+      app.clearTapFlash();
+      pickerReturnName = plugin.name;
+      startActivityForResult(std::move(appActivity), [this](const ActivityResult&) { enterPluginPicker(); });
+      return;
+    }
+#endif
     const auto action = PluginLocations::pickerAction(plugin.deviceKind, !plugin.readmePath.empty());
     if (action == PluginLocations::PickerAction::Readme) {
       // A plain paged text view, not the book reader: viewing instructions must

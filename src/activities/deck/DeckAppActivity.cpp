@@ -1,0 +1,367 @@
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+
+#include "DeckAppActivity.h"
+
+#include <Arduino.h>
+#include <BoardConfig.h>
+#include <HalDisplay.h>
+#include <HalStorage.h>
+#include <Logging.h>
+#include <Memory.h>
+#include <esp_heap_caps.h>
+
+#include <cstring>
+
+#include "DeckServices.h"
+#include "components/HeaderBackTapTarget.h"
+#include "components/UITheme.h"
+#include "deck_types.h"
+#include "fontIds.h"
+
+namespace {
+
+constexpr unsigned long DECK_BACK_EXIT_MS = 1000;
+constexpr unsigned long DECK_CONFIRM_LONG_MS = 700;
+constexpr unsigned long DECK_MESSAGE_MS = 3000;
+
+uint32_t packTap(uint32_t type, int x, int y) {
+  const uint32_t ux = static_cast<uint32_t>(x < 0 ? 0 : (x > 4095 ? 4095 : x));
+  const uint32_t uy = static_cast<uint32_t>(y < 0 ? 0 : (y > 4095 ? 4095 : y));
+  return type | (ux << 8) | (uy << 20);
+}
+
+}  // namespace
+
+DeckAppActivity::DeckAppActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string appDirRef,
+                                 std::string titleRef)
+    : Activity("DeckApp", renderer, mappedInput), appDir(std::move(appDirRef)), title(std::move(titleRef)) {}
+
+DeckAppActivity::~DeckAppActivity() = default;
+
+void DeckAppActivity::restoreClip() { renderer.setClipRect(savedClip[0], savedClip[1], savedClip[2], savedClip[3]); }
+
+void DeckAppActivity::showMessage(const std::string& text) {
+  message = text;
+  phase = Phase::Message;
+  messageDeadline = millis() + DECK_MESSAGE_MS;
+  messageDrawn = false;
+}
+
+void DeckAppActivity::drawMessage() {
+  renderer.setClipRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
+  renderer.clearScreen();
+  const int margin = 28;
+  const int width = renderer.getScreenWidth() - 2 * margin;
+  const int fid = NOTOSANS_14_FONT_ID;
+  const int lineHeight = renderer.getLineHeight(fid);
+  const auto lines = renderer.wrappedText(fid, message.c_str(), width, 6, EpdFontFamily::REGULAR);
+  const int total = static_cast<int>(lines.size()) * lineHeight;
+  int y = (renderer.getScreenHeight() - total) / 2;
+  for (const auto& line : lines) {
+    const int x = margin + (width - renderer.getTextWidth(fid, line.c_str())) / 2;
+    renderer.drawText(fid, x, y, line.c_str());
+    y += lineHeight;
+  }
+  renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+  restoreClip();
+}
+
+void DeckAppActivity::onEnter() {
+  Activity::onEnter();
+  const auto clip = renderer.getClipRect();
+  savedClip[0] = clip[0];
+  savedClip[1] = clip[1];
+  savedClip[2] = clip[2];
+  savedClip[3] = clip[3];
+  savedOrientation = renderer.getOrientation();
+  renderer.setOrientation(GfxRenderer::Orientation::Portrait);
+  HeaderBackTapTarget::clear();
+
+  int top = 0, right = 0, bottom = 0, left = 0;
+  renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
+  const int panelW = renderer.getDisplayWidth();
+  const int panelH = renderer.getDisplayHeight();
+  const int safeX = left;
+  const int safeY = top;
+  const int safeW = renderer.getScreenWidth() - left - right;
+  const int safeH = renderer.getScreenHeight() - top - bottom;
+  const int hintHeight = (mappedInput.hasTouch() || !BoardConfig::hasHorizontalKeys())
+                             ? 0
+                             : UITheme::getInstance().getMetrics().buttonHintsHeight;
+
+  std::string appPath = appDir + "/app.bin";
+  HalFile file;
+  if (!Storage.openFileForRead("DECK", appPath, file)) {
+    LOG_ERR("DECK", "cannot open %s", appPath.c_str());
+    showMessage("Cannot open app.bin");
+    return;
+  }
+  const uint64_t fileSize64 = file.fileSize64();
+  if (fileSize64 < 16 || fileSize64 > 0xFFFFFFFFull) {
+    showMessage("App image is not valid");
+    return;
+  }
+  const uint32_t fileSize = static_cast<uint32_t>(fileSize64);
+  uint8_t header[16] = {};
+  if (file.read(header, sizeof(header)) != static_cast<int>(sizeof(header))) {
+    showMessage("Cannot read app.bin");
+    return;
+  }
+#if defined(BOARD_HAS_PSRAM)
+  constexpr uint32_t kMemCap = 4u * 1024u * 1024u;
+#else
+  constexpr uint32_t kMemCap = 128u * 1024u;
+#endif
+  uint32_t memSize = 0;
+  uint32_t entry = 0;
+  const int err = deck_vm_header_check(header, fileSize, kMemCap, &memSize, &entry);
+  if (err != DECK_LOAD_OK) {
+    LOG_ERR("DECK", "refused image: %s", deck_vm_load_error_string(err));
+    showMessage(deck_vm_load_error_string(err));
+    return;
+  }
+  // One block of mem_size bytes, allocated once at launch and freed in onExit (spec 1.2, 1.3).
+#if defined(BOARD_HAS_PSRAM)
+  block = static_cast<uint8_t*>(heap_caps_malloc(memSize, MALLOC_CAP_SPIRAM));
+#else
+  block = static_cast<uint8_t*>(heap_caps_malloc(memSize, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+#endif
+  if (!block) {
+    LOG_ERR("DECK", "not enough memory for %u bytes", static_cast<unsigned>(memSize));
+    showMessage("not enough memory");
+    return;
+  }
+  blockSize = memSize;
+  if (!file.seek(0) || file.read(block, fileSize) != static_cast<int>(fileSize)) {
+    showMessage("Cannot read app.bin");
+    return;
+  }
+  if (memSize > fileSize) std::memset(block + fileSize, 0, memSize - fileSize);
+  std::memset(&vm, 0, sizeof(vm));
+  vm.mem = block;
+  vm.mem_size = memSize;
+  vm.pc = entry;
+  vm.x[2] = memSize & ~15u;
+  vm.fault = DECK_FAULT_NONE;
+
+  services = makeUniqueNoThrow<DeckServices>(vm, renderer, mappedInput, appDir);
+  if (!services) {
+    showMessage("not enough memory");
+    return;
+  }
+  services->safeX = safeX;
+  services->safeY = safeY;
+  services->safeW = safeW;
+  services->safeH = safeH;
+  services->insetTop = top;
+  services->insetRight = right;
+  services->insetBottom = bottom;
+  services->insetLeft = left;
+  services->panelW = panelW;
+  services->panelH = panelH;
+  services->hintHeight = hintHeight;
+#if defined(BOARD_HAS_PSRAM)
+  services->hasPsram = true;
+#else
+  services->hasPsram = false;
+#endif
+  phase = Phase::Running;
+  LOG_INF("DECK", "running %s (%s) mem=%u entry=0x%08x", title.c_str(), appDir.c_str(),
+          static_cast<unsigned>(memSize), static_cast<unsigned>(entry));
+}
+
+void DeckAppActivity::onExit() {
+  if (block) {
+    heap_caps_free(block);
+    block = nullptr;
+  }
+  blockSize = 0;
+  services.reset();
+  restoreClip();
+  renderer.setOrientation(savedOrientation);
+  HeaderBackTapTarget::clear();
+  Activity::onExit();
+}
+
+void DeckAppActivity::render(RenderLock&&) {}
+
+bool DeckAppActivity::skipLoopDelay() { return phase == Phase::Running; }
+
+void DeckAppActivity::endApp() {
+  if (services) {
+    services->clearBackArea();
+    services->clearAppClip();
+  }
+  restoreClip();
+  HeaderBackTapTarget::clear();
+  finish();
+}
+
+bool DeckAppActivity::pollInput(uint32_t& event) {
+  if (mappedInput.wasPressed(MappedInputManager::Button::Confirm) && !confirmDown) {
+    confirmDown = true;
+    confirmStart = millis();
+    confirmLongSent = false;
+  }
+  if (confirmDown && mappedInput.isPressed(MappedInputManager::Button::Confirm) && !confirmLongSent &&
+      millis() - confirmStart >= DECK_CONFIRM_LONG_MS) {
+    confirmLongSent = true;
+    event = DSN_EV_CONFIRM | DSN_EV_LONG_PRESS_FLAG;
+    return true;
+  }
+
+  if (mappedInput.hasTouch()) {
+    int x = 0;
+    int y = 0;
+    if (mappedInput.wasScreenLongPress(x, y)) {
+      const int sx = x - services->safeX;
+      const int sy = y - services->safeY;
+      if (sx >= 0 && sy >= 0 && sx < services->safeW && sy < services->safeH) {
+        event = packTap(DSN_EV_LONG_PRESS, sx, sy);
+        return true;
+      }
+      return false;
+    }
+    if (mappedInput.wasBackGesture()) {
+      event = DSN_EV_BACK;
+      return true;
+    }
+    const MappedInputManager::SwipeDir dir = mappedInput.wasSwipe();
+    if (dir != MappedInputManager::SwipeDir::None) {
+      switch (dir) {
+        case MappedInputManager::SwipeDir::Left: event = DSN_EV_SWIPE_LEFT; break;
+        case MappedInputManager::SwipeDir::Right: event = DSN_EV_SWIPE_RIGHT; break;
+        case MappedInputManager::SwipeDir::Up: event = DSN_EV_SWIPE_UP; break;
+        case MappedInputManager::SwipeDir::Down: event = DSN_EV_SWIPE_DOWN; break;
+        default: return false;
+      }
+      return true;
+    }
+    if (mappedInput.wasScreenTapped(x, y)) {
+      const int sx = x - services->safeX;
+      const int sy = y - services->safeY;
+      if (sx < 0 || sy < 0 || sx >= services->safeW || sy >= services->safeH) return false;
+      if (services->isBackTap(sx, sy)) {
+        event = DSN_EV_BACK;
+        return true;
+      }
+      event = packTap(DSN_EV_TAP, sx, sy);
+      return true;
+    }
+  }
+
+  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) && confirmDown) {
+    const bool wasLong = confirmLongSent;
+    confirmDown = false;
+    confirmLongSent = false;
+    if (wasLong) return false;
+    event = DSN_EV_CONFIRM;
+    return true;
+  }
+  if (confirmDown && !mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
+      !mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    confirmDown = false;
+    confirmLongSent = false;
+  }
+  if (mappedInput.wasPressed(MappedInputManager::Button::Up)) {
+    event = DSN_EV_PREV;
+    return true;
+  }
+  if (mappedInput.wasPressed(MappedInputManager::Button::Down)) {
+    event = DSN_EV_NEXT;
+    return true;
+  }
+  if (mappedInput.wasPressed(MappedInputManager::Button::Left)) {
+    event = DSN_EV_PREV | DSN_EV_HORIZONTAL;
+    return true;
+  }
+  if (mappedInput.wasPressed(MappedInputManager::Button::Right)) {
+    event = DSN_EV_NEXT | DSN_EV_HORIZONTAL;
+    return true;
+  }
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    event = DSN_EV_BACK;
+    return true;
+  }
+  return false;
+}
+
+void DeckAppActivity::loop() {
+  if (phase == Phase::Message) {
+    if (!messageDrawn) {
+      RenderLock lock;
+      drawMessage();
+      messageDrawn = true;
+    }
+    int x = 0;
+    int y = 0;
+    const bool anyInput = mappedInput.wasReleased(MappedInputManager::Button::Back) ||
+                          mappedInput.wasPressed(MappedInputManager::Button::Confirm) ||
+                          (mappedInput.hasTouch() && mappedInput.wasScreenTapped(x, y));
+    if (anyInput || static_cast<long>(millis() - messageDeadline) >= 0) finish();
+    return;
+  }
+  if (!services || phase == Phase::Message) return;
+
+  if (mappedInput.isPressed(MappedInputManager::Button::Back)) {
+    if (backHeldSince == 0) backHeldSince = millis();
+    if (millis() - backHeldSince >= DECK_BACK_EXIT_MS) {
+      LOG_INF("DECK", "Back held: ending %s", title.c_str());
+      endApp();
+      return;
+    }
+  } else {
+    backHeldSince = 0;
+  }
+
+  uint32_t event = 0;
+  if (!services->hasQueuedEvent() && pollInput(event)) services->pushEvent(event);
+
+  if (phase == Phase::WaitEvent || phase == Phase::WaitTimeout) {
+    uint32_t queued = 0;
+    if (services->popEvent(queued)) {
+      vm.x[10] = queued;
+      services->waitKind = DeckServices::WaitKind::None;
+      phase = Phase::Running;
+    } else if (phase == Phase::WaitTimeout && static_cast<long>(millis() - services->waitDeadline) >= 0) {
+      vm.x[10] = 0;
+      services->waitKind = DeckServices::WaitKind::None;
+      phase = Phase::Running;
+    } else {
+      return;
+    }
+  }
+  if (phase != Phase::Running) return;
+
+  RenderLock lock;
+  const DeckRunResult result = deck_vm_run(&vm, DECK_VM_SLICE_INSTRUCTIONS);
+  if (result == DECK_RUN_BUDGET) {
+    restoreClip();
+    return;
+  }
+  if (result == DECK_RUN_FAULT) {
+    LOG_ERR("DECK", "fault %s pc=0x%08lx addr=0x%08lx", deck_vm_fault_string(vm.fault),
+            static_cast<unsigned long>(vm.fault_pc), static_cast<unsigned long>(vm.fault_addr));
+    endApp();
+    return;
+  }
+  uint32_t regs[7];
+  for (int i = 0; i < 7; ++i) regs[i] = vm.x[10 + i];
+  const uint32_t callNo = vm.x[17];
+  const int32_t ret = services->dispatch(callNo, regs);
+  vm.x[10] = static_cast<uint32_t>(ret);
+  vm.x[0] = 0;
+  restoreClip();
+  if (services->exitRequested) {
+    LOG_INF("DECK", "app %s exited with %d", title.c_str(), static_cast<int>(services->exitCode));
+    endApp();
+    return;
+  }
+  if (services->waitKind == DeckServices::WaitKind::Event) {
+    phase = Phase::WaitEvent;
+  } else if (services->waitKind == DeckServices::WaitKind::Timeout) {
+    phase = Phase::WaitTimeout;
+  }
+}
+
+#endif  // CROSSDECK_RUNTIME

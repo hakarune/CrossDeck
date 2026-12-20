@@ -1,0 +1,921 @@
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+
+#include "DeckServices.h"
+
+#include <Arduino.h>
+#include <BoardConfig.h>
+#include <BatteryMonitor.h>
+#include <EpdFontFamily.h>
+#include <HalClock.h>
+#include <HalDisplay.h>
+#include <HalFrontlight.h>
+#include <HalStorage.h>
+#include <I18n.h>
+#include <Logging.h>
+#include <Memory.h>
+#include <TrustedTime.h>
+#include <esp_mac.h>
+#include <esp_random.h>
+
+#if FREEINK_CAP_IMU
+#include <Imu.h>
+#endif
+#if FREEINK_CAP_HAPTIC && !CROSSPOINT_EMULATED
+#include <HapticManager.h>
+#endif
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+#include <string>
+#include <vector>
+
+#include "components/UITheme.h"
+#include "fontIds.h"
+#include "util/PluginLocations.h"
+
+#include <deck_dispatch.inc>
+
+namespace {
+
+constexpr uint32_t MAX_OUTSIDE_RECT = 1024;
+constexpr uint32_t MAX_OUTSIDE_POINT = 8192;
+constexpr int DEAD_MIN_TOUCH = 44;
+
+}  // namespace
+
+DeckServices::DeckServices(DeckVM& vmRef, GfxRenderer& rendererRef, MappedInputManager& mappedInputRef,
+                           const std::string& appDirRef)
+    : vm(vmRef), renderer(rendererRef), mappedInput(mappedInputRef), appDir(appDirRef) {}
+
+int32_t DeckServices::dispatch(uint32_t callNo, const uint32_t* regs) {
+  return deck_dispatch_call(callNo, regs, *this);
+}
+
+bool DeckServices::guest_ok(uint32_t addr, uint32_t len) const { return deck_range_ok(addr, len, vm.mem_size) != 0; }
+
+uint8_t* DeckServices::guest_ptr(uint32_t addr, uint32_t len) const {
+  if (!guest_ok(addr, len)) return nullptr;
+  return vm.mem + addr;
+}
+
+int32_t DeckServices::resolve_path(uint32_t addr, uint32_t len, DeckPathAccess access) {
+  if (len == 0 || len > sizeof(pathBuf) - 1) return DSN_ERR_INVALID;
+  if (!guest_ok(addr, len)) return DSN_ERR_INVALID;
+  std::memcpy(pathBuf, vm.mem + addr, len);
+  pathBuf[len] = '\0';
+  const DeckPathResult res = deck_check_path(appDir.c_str(), pathBuf, len, access);
+  if (res == DeckPathResult::Invalid) return DSN_ERR_INVALID;
+  if (res == DeckPathResult::Denied) return DSN_ERR_DENIED;
+  return 0;
+}
+
+void DeckServices::write_u8(uint32_t addr, uint8_t value) const { vm.mem[addr] = value; }
+void DeckServices::write_u16(uint32_t addr, uint16_t value) const {
+  vm.mem[addr] = static_cast<uint8_t>(value);
+  vm.mem[addr + 1] = static_cast<uint8_t>(value >> 8);
+}
+void DeckServices::write_u32(uint32_t addr, uint32_t value) const {
+  for (int i = 0; i < 4; ++i) vm.mem[addr + i] = static_cast<uint8_t>(value >> (8 * i));
+}
+
+bool DeckServices::point_near_safe(int32_t x, int32_t y) const {
+  return x >= -static_cast<int32_t>(MAX_OUTSIDE_POINT) && y >= -static_cast<int32_t>(MAX_OUTSIDE_POINT) &&
+         x <= safeW + static_cast<int32_t>(MAX_OUTSIDE_POINT) && y <= safeH + static_cast<int32_t>(MAX_OUTSIDE_POINT);
+}
+
+bool DeckServices::sanitize_rect(int32_t x, int32_t y, int32_t w, int32_t h, int& outX, int& outY, int& outW,
+                                 int& outH) const {
+  if (w <= 0 || h <= 0) return false;
+  int64_t x0 = x;
+  int64_t y0 = y;
+  int64_t x1 = static_cast<int64_t>(x) + w;
+  int64_t y1 = static_cast<int64_t>(y) + h;
+  const int64_t limit = static_cast<int64_t>(MAX_OUTSIDE_RECT);
+  if (x1 <= -limit || y1 <= -limit || x0 >= safeW + limit || y0 >= safeH + limit) return false;
+  x0 = std::max<int64_t>(x0, -limit);
+  y0 = std::max<int64_t>(y0, -limit);
+  x1 = std::min<int64_t>(x1, safeW + limit);
+  y1 = std::min<int64_t>(y1, safeH + limit);
+  if (x1 <= x0 || y1 <= y0) return false;
+  outX = safeX + static_cast<int>(x0);
+  outY = safeY + static_cast<int>(y0);
+  outW = static_cast<int>(x1 - x0);
+  outH = static_cast<int>(y1 - y0);
+  return true;
+}
+
+bool DeckServices::applyDrawClip() {
+  int left = safeX;
+  int top = safeY;
+  int right = safeX + safeW;
+  int bottom = safeY + safeH;
+  if (clipActive) {
+    const int64_t cx0 = static_cast<int64_t>(safeX) + clipX;
+    const int64_t cy0 = static_cast<int64_t>(safeY) + clipY;
+    const int64_t cx1 = cx0 + clipW;
+    const int64_t cy1 = cy0 + clipH;
+    left = static_cast<int>(std::max<int64_t>(left, cx0));
+    top = static_cast<int>(std::max<int64_t>(top, cy0));
+    right = static_cast<int>(std::min<int64_t>(right, cx1));
+    bottom = static_cast<int>(std::min<int64_t>(bottom, cy1));
+  }
+  if (right <= left || bottom <= top) {
+    renderer.setClipRect(0, 0, 0, 0);
+    return false;
+  }
+  renderer.setClipRect(left, top, right - left, bottom - top);
+  return true;
+}
+
+int DeckServices::font_id(uint32_t font) {
+  switch (font) {
+    case DSN_FONT_SMALL: return UI_10_FONT_ID;
+    case DSN_FONT_TITLE: return NOTOSANS_18_FONT_ID;
+    case DSN_FONT_BODY:
+    default: return NOTOSANS_14_FONT_ID;
+  }
+}
+
+EpdFontFamily::Style DeckServices::text_style(uint32_t flags) {
+  return (flags & DSN_TEXT_BOLD) ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+}
+
+void DeckServices::draw_pixel_color(int x, int y, uint32_t color) {
+  switch (color) {
+    case DSN_COLOR_WHITE:
+      renderer.drawPixel(x, y, false);
+      break;
+    case DSN_COLOR_LIGHT_GRAY:
+      renderer.fillRectDither(x, y, 1, 1, Color::LightGray, GfxRenderer::DitherMode::Replace);
+      break;
+    case DSN_COLOR_DARK_GRAY:
+      renderer.fillRectDither(x, y, 1, 1, Color::DarkGray, GfxRenderer::DitherMode::Replace);
+      break;
+    case DSN_COLOR_BLACK:
+    default:
+      renderer.drawPixel(x, y, true);
+      break;
+  }
+}
+
+// ---- Core ----------------------------------------------------------------
+
+int32_t DeckServices::call_exit(int32_t code) {
+  exitRequested = true;
+  exitCode = code;
+  return 0;
+}
+
+int32_t DeckServices::call_wait_event() {
+  uint32_t ev = 0;
+  if (popEvent(ev)) return static_cast<int32_t>(ev);
+  waitKind = WaitKind::Event;
+  return 0;
+}
+
+int32_t DeckServices::call_wait_event_timeout(uint32_t ms) {
+  uint32_t ev = 0;
+  if (popEvent(ev)) return static_cast<int32_t>(ev);
+  if (ms == 0) return 0;
+  waitKind = WaitKind::Timeout;
+  waitDeadline = millis() + ms;
+  return 0;
+}
+
+void DeckServices::draw_hints() {
+  if (hintHeight <= 0) return;
+  const char* any = nullptr;
+  for (int i = 0; i < 4; ++i) {
+    if (hintLabels[i][0] != '\0') {
+      any = hintLabels[i];
+      break;
+    }
+  }
+  if (!any) return;
+  const MappedInputManager::Labels labels =
+      mappedInput.mapLabels(hintLabels[0], hintLabels[1], hintLabels[2], hintLabels[3]);
+  renderer.setClipRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+}
+
+void DeckServices::present(bool full) {
+  draw_hints();
+  if (full) {
+    renderer.displayBuffer(HalDisplay::FULL_REFRESH);
+    pagesUntilFullRefresh = SETTINGS.getRefreshFrequency();
+    return;
+  }
+  const HalDisplay::RefreshMode mode =
+      (pagesUntilFullRefresh <= 1) ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH;
+  renderer.displayBuffer(mode);
+  if (pagesUntilFullRefresh <= 1) {
+    pagesUntilFullRefresh = SETTINGS.getRefreshFrequency();
+  } else {
+    --pagesUntilFullRefresh;
+  }
+}
+
+int32_t DeckServices::call_refresh() {
+  present(false);
+  return 0;
+}
+
+int32_t DeckServices::call_refresh_full() {
+  present(true);
+  return 0;
+}
+
+int32_t DeckServices::call_refresh_mode() { return static_cast<int32_t>(refreshModeValue); }
+int32_t DeckServices::call_deck_version() { return static_cast<int32_t>(DSN_DECK_VERSION); }
+
+int32_t DeckServices::call_screen() {
+  return static_cast<int32_t>((static_cast<uint32_t>(safeW) << 16) | static_cast<uint32_t>(safeH));
+}
+
+int32_t DeckServices::call_random() { return static_cast<int32_t>(esp_random()); }
+
+int32_t DeckServices::call_device(uint32_t info_addr, uint32_t info_len) {
+  if (!guest_ok(info_addr, info_len)) return DSN_ERR_INVALID;
+  DsnDevice dev{};
+  dev.width = static_cast<uint16_t>(safeW);
+  dev.height = static_cast<uint16_t>(safeH);
+  dev.panel_width = static_cast<uint16_t>(panelW);
+  dev.panel_height = static_cast<uint16_t>(panelH);
+  dev.inset_top = static_cast<uint16_t>(insetTop);
+  dev.inset_right = static_cast<uint16_t>(insetRight);
+  dev.inset_bottom = static_cast<uint16_t>(insetBottom);
+  dev.inset_left = static_cast<uint16_t>(insetLeft);
+  dev.min_touch = static_cast<uint16_t>(DEAD_MIN_TOUCH);
+  dev.has_touch = mappedInput.hasTouch() ? 1 : 0;
+  dev.has_buttons = BoardConfig::ACTIVE.input.confirm != BoardConfig::PIN_UNASSIGNED ||
+                            BoardConfig::hasHorizontalKeys()
+                        ? 1
+                        : 0;
+  dev.orientation = DSN_ORIENT_PORTRAIT;
+  dev.has_psram = hasPsram ? 1 : 0;
+  dev.hint_height = static_cast<uint16_t>(hintHeight);
+  const uint32_t n = info_len < sizeof(dev) ? info_len : static_cast<uint32_t>(sizeof(dev));
+  std::memcpy(vm.mem + info_addr, &dev, n);
+  return static_cast<int32_t>(n);
+}
+
+int32_t DeckServices::call_panic(uint32_t, uint32_t) {
+  // Desktop only: a device treats it as an unknown call.
+  return -1;
+}
+
+// ---- Drawing -------------------------------------------------------------
+
+int32_t DeckServices::call_clear() {
+  if (clipActive) {
+    const int left = std::max(safeX, safeX + static_cast<int>(clipX));
+    const int top = std::max(safeY, safeY + static_cast<int>(clipY));
+    const int right = std::min(safeX + safeW, safeX + static_cast<int>(clipX + clipW));
+    const int bottom = std::min(safeY + safeH, safeY + static_cast<int>(clipY + clipH));
+    renderer.setClipRect(left, top, std::max(0, right - left), std::max(0, bottom - top));
+    renderer.fillRect(left, top, std::max(0, right - left), std::max(0, bottom - top), false);
+  } else {
+    renderer.setClipRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
+    renderer.clearScreen(0xFF);
+  }
+  return 0;
+}
+
+int32_t DeckServices::call_fill(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t color) {
+  if (color > DSN_COLOR_SCRIM) return 0;
+  int absX = 0, absY = 0, absW = 0, absH = 0;
+  if (!sanitize_rect(x, y, w, h, absX, absY, absW, absH)) return 0;
+  if (!applyDrawClip()) return 0;
+  switch (color) {
+    case DSN_COLOR_WHITE:
+      renderer.fillRect(absX, absY, absW, absH, false);
+      break;
+    case DSN_COLOR_BLACK:
+      renderer.fillRect(absX, absY, absW, absH, true);
+      break;
+    case DSN_COLOR_LIGHT_GRAY:
+      renderer.fillRectDither(absX, absY, absW, absH, Color::LightGray, GfxRenderer::DitherMode::Replace);
+      break;
+    case DSN_COLOR_DARK_GRAY:
+      renderer.fillRectDither(absX, absY, absW, absH, Color::DarkGray, GfxRenderer::DitherMode::Replace);
+      break;
+    case DSN_COLOR_SCRIM:
+    default:
+      renderer.fillRectDither(absX, absY, absW, absH, Color::LightGray, GfxRenderer::DitherMode::PreserveInk);
+      break;
+  }
+  return 0;
+}
+
+int32_t DeckServices::call_fill_round(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t color, uint32_t radius,
+                                      uint32_t corners) {
+  if (color > DSN_COLOR_DARK_GRAY || corners > 15) return 0;
+  int absX = 0, absY = 0, absW = 0, absH = 0;
+  if (!sanitize_rect(x, y, w, h, absX, absY, absW, absH)) return 0;
+  if (!applyDrawClip()) return 0;
+  const Color c = color == DSN_COLOR_WHITE   ? Color::White
+                  : color == DSN_COLOR_BLACK ? Color::Black
+                  : color == DSN_COLOR_LIGHT_GRAY ? Color::LightGray
+                                                  : Color::DarkGray;
+  const bool tl = (corners & 1u) != 0;
+  const bool tr = (corners & 2u) != 0;
+  const bool bl = (corners & 4u) != 0;
+  const bool br = (corners & 8u) != 0;
+  renderer.fillRoundedRect(absX, absY, absW, absH, static_cast<int>(std::min<uint32_t>(radius, 255)), tl, tr, bl, br,
+                           c);
+  return 0;
+}
+
+int32_t DeckServices::call_stroke(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t color, uint32_t width,
+                                  uint32_t radius, uint32_t corners) {
+  if (color > DSN_COLOR_DARK_GRAY || corners > 15) return 0;
+  int absX = 0, absY = 0, absW = 0, absH = 0;
+  if (!sanitize_rect(x, y, w, h, absX, absY, absW, absH)) return 0;
+  if (!applyDrawClip()) return 0;
+  const int lineWidth = width == 0 ? 1 : static_cast<int>(std::min<uint32_t>(width, 255));
+  const bool tl = (corners & 1u) != 0;
+  const bool tr = (corners & 2u) != 0;
+  const bool bl = (corners & 4u) != 0;
+  const bool br = (corners & 8u) != 0;
+  renderer.drawRoundedRect(absX, absY, absW, absH, lineWidth, static_cast<int>(std::min<uint32_t>(radius, 255)), tl,
+                           tr, bl, br, color != DSN_COLOR_WHITE);
+  return 0;
+}
+
+int32_t DeckServices::call_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint32_t width, uint32_t color) {
+  if (color > DSN_COLOR_DARK_GRAY || width < 1 || width > 8) return 0;
+  if (!point_near_safe(x0, y0) || !point_near_safe(x1, y1)) return 0;
+  if (!applyDrawClip()) return 0;
+  renderer.drawLine(safeX + x0, safeY + y0, safeX + x1, safeY + y1, static_cast<int>(width), color != DSN_COLOR_WHITE);
+  return 0;
+}
+
+int32_t DeckServices::call_triangle(int32_t ax, int32_t ay, int32_t bx, int32_t by, int32_t cx, int32_t cy,
+                                    uint32_t color) {
+  if (color > DSN_COLOR_DARK_GRAY) return 0;
+  if (!point_near_safe(ax, ay) || !point_near_safe(bx, by) || !point_near_safe(cx, cy)) return 0;
+  if (!applyDrawClip()) return 0;
+  const int xs[3] = {safeX + ax, safeX + bx, safeX + cx};
+  const int ys[3] = {safeY + ay, safeY + by, safeY + cy};
+  renderer.fillPolygon(xs, ys, 3, color != DSN_COLOR_WHITE);
+  return 0;
+}
+
+int32_t DeckServices::call_text_box(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t s_addr, uint32_t s_len,
+                                    uint32_t font, uint32_t align, uint32_t max_lines, uint32_t flags) {
+  if (font > DSN_FONT_TITLE || align > DSN_ALIGN_RIGHT || flags > 15 || max_lines == 0 || max_lines > 255) return -1;
+  if ((flags & DSN_TEXT_ROTATE_CW) && (flags & DSN_TEXT_ROTATE_CCW)) return -1;
+  if (w <= 0 || h <= 0) return -1;
+  if (!guest_ok(s_addr, s_len)) return -1;
+  const int fid = font_id(font);
+  const EpdFontFamily::Style style = text_style(flags);
+  const int lineHeight = renderer.getLineHeight(fid);
+  if (lineHeight <= 0 || h < lineHeight) return -1;
+  if (s_len == 0) return 0;
+
+  // Temporary NUL-terminated copy of the guest text for the renderer; sized
+  // exactly to the call and freed on return.
+  auto text = makeUniqueNoThrow<char[]>(static_cast<size_t>(s_len) + 1);
+  if (!text) return -1;
+  std::memcpy(text.get(), vm.mem + s_addr, s_len);
+  text[s_len] = '\0';
+
+  int absX = 0, absY = 0, absW = 0, absH = 0;
+  if (!sanitize_rect(x, y, w, h, absX, absY, absW, absH)) return 0;
+  if (!applyDrawClip()) return 0;
+
+  const int rotated = (flags & (DSN_TEXT_ROTATE_CW | DSN_TEXT_ROTATE_CCW)) ? 1 : 0;
+  const int wrapWidth = rotated ? absH : absW;
+  const int fitLines = std::min<int>(static_cast<int>(max_lines), std::max(1, absH / lineHeight));
+  if (wrapWidth <= 0) return 0;
+
+  std::vector<std::string> lines;
+  const char* cursor = text.get();
+  int remaining = fitLines;
+  while (*cursor != '\0' && remaining > 0) {
+    const char* nl = std::strchr(cursor, '\n');
+    std::string paragraph = nl ? std::string(cursor, static_cast<size_t>(nl - cursor)) : std::string(cursor);
+    if (!paragraph.empty() && paragraph.back() == '\r') paragraph.pop_back();
+    auto wrapped = renderer.wrappedText(fid, paragraph.c_str(), wrapWidth, remaining, style);
+    for (auto& line : wrapped) {
+      if (static_cast<int>(lines.size()) >= fitLines) break;
+      lines.push_back(std::move(line));
+    }
+    remaining = fitLines - static_cast<int>(lines.size());
+    if (!nl) break;
+    cursor = nl + 1;
+  }
+  if (lines.empty()) return 0;
+
+  const bool inverted = (flags & DSN_TEXT_INVERTED) != 0;
+  const bool whiteText = inverted;
+  if (inverted) renderer.fillRect(absX, absY, absW, absH, true);
+
+  if (rotated) {
+    int penX = absX + (absW - lineHeight) / 2;
+    if (penX < absX) penX = absX;
+    for (const auto& line : lines) {
+      const int textW = renderer.getTextWidth(fid, line.c_str(), style);
+      const int startY = absY + (absH + textW) / 2;
+      renderer.drawTextRotated90CW(fid, penX, startY, line.c_str(), !whiteText, style);
+      penX += lineHeight;
+      if (penX >= absX + absW) break;
+    }
+    return 0;
+  }
+
+  const int totalH = static_cast<int>(lines.size()) * lineHeight;
+  int top = absY + (absH - totalH) / 2;
+  if (top < absY) top = absY;
+  for (const auto& line : lines) {
+    int lineX = absX;
+    if (align == DSN_ALIGN_CENTER) {
+      lineX = absX + (absW - renderer.getTextWidth(fid, line.c_str(), style)) / 2;
+    } else if (align == DSN_ALIGN_RIGHT) {
+      lineX = absX + absW - renderer.getTextWidth(fid, line.c_str(), style);
+    }
+    renderer.drawText(fid, lineX, top, line.c_str(), !whiteText, style);
+    top += lineHeight;
+  }
+  return 0;
+}
+
+int32_t DeckServices::call_measure_text(uint32_t s_addr, uint32_t s_len, uint32_t font, uint32_t flags) {
+  if (font > DSN_FONT_TITLE || flags > 15) return DSN_ERR_INVALID;
+  if (!guest_ok(s_addr, s_len)) return DSN_ERR_INVALID;
+  const int fid = font_id(font);
+  const int height = renderer.getLineHeight(fid);
+  if (s_len == 0) return static_cast<int32_t>(static_cast<uint32_t>(height) & 0xFFFFu);
+  auto text = makeUniqueNoThrow<char[]>(static_cast<size_t>(s_len) + 1);
+  if (!text) return DSN_ERR_INVALID;
+  std::memcpy(text.get(), vm.mem + s_addr, s_len);
+  text[s_len] = '\0';
+  int width = renderer.getTextWidth(fid, text.get(), text_style(flags));
+  int h = height;
+  if (flags & (DSN_TEXT_ROTATE_CW | DSN_TEXT_ROTATE_CCW)) std::swap(width, h);
+  return static_cast<int32_t>(((static_cast<uint32_t>(width) & 0xFFFFu) << 16) |
+                              (static_cast<uint32_t>(h) & 0xFFFFu));
+}
+
+int32_t DeckServices::call_line_height(uint32_t font) {
+  if (font > DSN_FONT_TITLE) return DSN_ERR_INVALID;
+  return renderer.getLineHeight(font_id(font));
+}
+
+int32_t DeckServices::call_bitmap(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t data_addr, uint32_t data_len,
+                                  uint32_t bw, uint32_t bh, uint32_t format, uint32_t mode, uint32_t color,
+                                  uint32_t rotation) {
+  if (format > DSN_BITMAP_BW || mode > DSN_BITMAP_STRETCH || color > DSN_COLOR_DARK_GRAY || rotation > 3) return -1;
+  if (w <= 0 || h <= 0 || bw == 0 || bh == 0 || bw > 8192 || bh > 8192) return -1;
+  if (!guest_ok(data_addr, data_len)) return -1;
+  const uint64_t rowBytes = (static_cast<uint64_t>(bw) + 7u) / 8u;
+  const uint64_t need = rowBytes * static_cast<uint64_t>(bh);
+  if (need > data_len) return -1;
+  const int64_t limit = MAX_OUTSIDE_RECT;
+  if (x < -limit || y < -limit || static_cast<int64_t>(x) + w > safeW + limit ||
+      static_cast<int64_t>(y) + h > safeH + limit) {
+    return -1;
+  }
+  if (!applyDrawClip()) return 0;
+  int absX = 0, absY = 0, absW = 0, absH = 0;
+  if (!sanitize_rect(x, y, w, h, absX, absY, absW, absH)) return 0;
+
+  int destX = absX, destY = absY, destW = absW, destH = absH;
+  if (mode == DSN_BITMAP_CENTER) {
+    const int rw = (rotation & 1u) ? static_cast<int>(bh) : static_cast<int>(bw);
+    const int rh = (rotation & 1u) ? static_cast<int>(bw) : static_cast<int>(bh);
+    destX = absX + (absW - rw) / 2;
+    destY = absY + (absH - rh) / 2;
+    destW = rw;
+    destH = rh;
+  }
+  const uint8_t* data = vm.mem + data_addr;
+  for (int dy = 0; dy < destH; ++dy) {
+    int32_t sy = 0;
+    switch (rotation & 3u) {
+      case 0: sy = dy * static_cast<int32_t>(bh) / destH; break;
+      case 1: sy = static_cast<int32_t>(bh) - 1 - dy * static_cast<int32_t>(bh) / destH; break;
+      case 2: sy = static_cast<int32_t>(bh) - 1 - dy * static_cast<int32_t>(bh) / destH; break;
+      default: sy = dy * static_cast<int32_t>(bh) / destH; break;
+    }
+    if (sy < 0) sy = 0;
+    if (sy >= static_cast<int32_t>(bh)) sy = static_cast<int32_t>(bh) - 1;
+    for (int dx = 0; dx < destW; ++dx) {
+      int32_t sx = 0;
+      switch (rotation & 3u) {
+        case 0: sx = dx * static_cast<int32_t>(bw) / destW; break;
+        case 1: sx = dx * static_cast<int32_t>(bw) / destW; break;
+        case 2: sx = static_cast<int32_t>(bw) - 1 - dx * static_cast<int32_t>(bw) / destW; break;
+        default: sx = static_cast<int32_t>(bw) - 1 - dx * static_cast<int32_t>(bw) / destW; break;
+      }
+      if (sx < 0) sx = 0;
+      if (sx >= static_cast<int32_t>(bw)) sx = static_cast<int32_t>(bw) - 1;
+      // Rotation 1/3 swap which destination axis maps to which source axis.
+      if (rotation == 1) {
+        sx = dy * static_cast<int32_t>(bw) / destH;
+        sy = static_cast<int32_t>(bh) - 1 - dx * static_cast<int32_t>(bh) / destW;
+      } else if (rotation == 3) {
+        sx = static_cast<int32_t>(bw) - 1 - dy * static_cast<int32_t>(bw) / destH;
+        sy = dx * static_cast<int32_t>(bh) / destW;
+      }
+      if (sx < 0) sx = 0;
+      if (sy < 0) sy = 0;
+      if (sx >= static_cast<int32_t>(bw)) sx = static_cast<int32_t>(bw) - 1;
+      if (sy >= static_cast<int32_t>(bh)) sy = static_cast<int32_t>(bh) - 1;
+      const uint8_t byte = data[static_cast<uint64_t>(sy) * rowBytes + (sx >> 3)];
+      const bool bit = ((byte >> (7 - (sx & 7))) & 1u) != 0;
+      const bool ink = format == DSN_BITMAP_MASK ? !bit : bit;
+      if (ink) draw_pixel_color(destX + dx, destY + dy, color);
+    }
+  }
+  return 0;
+}
+
+int32_t DeckServices::call_set_clip(int32_t x, int32_t y, int32_t w, int32_t h) {
+  if (w < 0) {
+    clipActive = false;
+    return 0;
+  }
+  clipActive = true;
+  clipX = x;
+  clipY = y;
+  clipW = w;
+  clipH = h;
+  return 0;
+}
+
+int32_t DeckServices::call_button_hints(uint32_t labels_addr, uint32_t labels_len) {
+  if (!guest_ok(labels_addr, labels_len)) return -1;
+  char parsed[4][33] = {};
+  int line = 0;
+  size_t length = 0;
+  for (uint32_t i = 0; i < labels_len; ++i) {
+    const uint8_t c = vm.mem[labels_addr + i];
+    if (c == '\n') {
+      parsed[line][length] = '\0';
+      ++line;
+      length = 0;
+      if (line >= 4) return -1;
+      continue;
+    }
+    if (c < 0x20 || c == 0x7f) return -1;
+    if (length >= 32) return -1;
+    parsed[line][length++] = static_cast<char>(c);
+  }
+  parsed[line][length] = '\0';
+  for (int i = 0; i < 4; ++i) {
+    std::memcpy(hintLabels[i], parsed[i], sizeof(hintLabels[i]));
+  }
+  return 0;
+}
+
+int32_t DeckServices::call_describe(uint32_t, uint32_t) { return -1; }
+
+int32_t DeckServices::call_back_button(int32_t x, int32_t y, int32_t w, int32_t h) {
+  if (w <= 0 || h <= 0) {
+    backActive = false;
+    return 0;
+  }
+  const int64_t x0 = x, y0 = y, x1 = static_cast<int64_t>(x) + w, y1 = static_cast<int64_t>(y) + h;
+  if (x0 >= safeW || y0 >= safeH || x1 <= 0 || y1 <= 0) {
+    backActive = false;
+    return 0;
+  }
+  backActive = true;
+  backX = x;
+  backY = y;
+  backW = w;
+  backH = h;
+  return 0;
+}
+
+// ---- Capabilities --------------------------------------------------------
+
+int32_t DeckServices::call_time() {
+  const int64_t now = trustedtime::trustedNow();
+  if (now <= 0 || now > 2147483647LL) return 0;
+  return static_cast<int32_t>(now);
+}
+
+int32_t DeckServices::call_device_id(uint32_t id_addr, uint32_t id_len) {
+  if (!guest_ok(id_addr, id_len)) return DSN_ERR_INVALID;
+  if (id_len < 16) return DSN_ERR_TOO_BIG;
+  uint8_t mac[6] = {0};
+  if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) return DSN_ERR_IO;
+  uint64_t hash = 1469598103934665603ULL;
+  for (int i = 0; i < 6; ++i) {
+    hash ^= mac[i];
+    hash *= 1099511628211ULL;
+  }
+  static const char hex[] = "0123456789abcdef";
+  char out[16];
+  for (int i = 0; i < 16; ++i) {
+    out[i] = hex[(hash >> (60 - i * 4)) & 0xFu];
+  }
+  std::memcpy(vm.mem + id_addr, out, 16);
+  return 16;
+}
+
+int32_t DeckServices::call_random_bytes(uint32_t buf_addr, uint32_t buf_len) {
+  if (!guest_ok(buf_addr, buf_len)) return DSN_ERR_INVALID;
+  if (buf_len > 0) esp_fill_random(vm.mem + buf_addr, buf_len);
+  return static_cast<int32_t>(buf_len);
+}
+
+int32_t DeckServices::call_clock(uint32_t t_addr, uint32_t t_len) {
+  if (!guest_ok(t_addr, t_len)) return DSN_ERR_INVALID;
+  if (t_len < sizeof(DsnClock)) return DSN_ERR_TOO_BIG;
+  DsnClock clock{};
+  const int64_t trusted = trustedtime::trustedNow();
+  if (trusted > 0) {
+    const time_t now = static_cast<time_t>(time(nullptr));
+    struct tm local{};
+    if (localtime_r(&now, &local) != nullptr) {
+      clock.year = static_cast<uint16_t>(local.tm_year + 1900);
+      clock.month = static_cast<uint8_t>(local.tm_mon + 1);
+      clock.day = static_cast<uint8_t>(local.tm_mday);
+      clock.hour = static_cast<uint8_t>(local.tm_hour);
+      clock.minute = static_cast<uint8_t>(local.tm_min);
+      clock.second = static_cast<uint8_t>(local.tm_sec);
+      clock.weekday = static_cast<uint8_t>(local.tm_wday);
+      std::memcpy(vm.mem + t_addr, &clock, sizeof(clock));
+      return 0;
+    }
+  }
+  std::memcpy(vm.mem + t_addr, &clock, sizeof(clock));
+  return DSN_ERR_UNAVAILABLE;
+}
+
+int32_t DeckServices::call_locale(uint32_t code_addr, uint32_t code_len) {
+  if (!guest_ok(code_addr, code_len)) return DSN_ERR_INVALID;
+  const Language lang = I18N.getLanguage();
+  const int index = static_cast<int>(lang);
+  if (index < 0 || index >= static_cast<int>(getLanguageCount())) return DSN_ERR_IO;
+  const char* raw = LANGUAGE_CODES[index];
+  char code[16] = {};
+  size_t length = 0;
+  if (std::strcmp(raw, "CAV") == 0) {
+    std::strcpy(code, "ca-valencia");
+    length = 11;
+  } else if (std::strcmp(raw, "PT") == 0) {
+    std::strcpy(code, "pt-BR");
+    length = 5;
+  } else if (std::strcmp(raw, "P2") == 0) {
+    std::strcpy(code, "pt-PT");
+    length = 5;
+  } else {
+    length = std::strlen(raw);
+    if (length > sizeof(code) - 1) length = sizeof(code) - 1;
+    for (size_t i = 0; i < length; ++i) {
+      const char c = raw[i];
+      code[i] = (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+    }
+  }
+  if (code_len < length) return DSN_ERR_TOO_BIG;
+  std::memcpy(vm.mem + code_addr, code, length);
+  return static_cast<int32_t>(length);
+}
+
+int32_t DeckServices::call_text_input(uint32_t, uint32_t, uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
+
+// ---- Storage -------------------------------------------------------------
+
+int32_t DeckServices::call_fs_list(uint32_t path_addr, uint32_t path_len, uint32_t entries_addr,
+                                   uint32_t entries_len) {
+  const int32_t pr = resolve_path(path_addr, path_len, DeckPathAccess::Read);
+  if (pr < 0) return pr;
+  if (!guest_ok(entries_addr, entries_len)) return DSN_ERR_INVALID;
+  HalFile root = Storage.open(pathBuf);
+  if (!root || !root.isDirectory()) return DSN_ERR_IO;
+  char name[128];
+  uint32_t total = 0;
+  for (HalFile entry = root.openNextFile(); entry; entry = root.openNextFile()) {
+    const size_t n = entry.getName(name, sizeof(name));
+    if (n == 0) continue;
+    if (std::strcmp(name, ".") == 0 || std::strcmp(name, "..") == 0) continue;
+    const uint32_t extra = static_cast<uint32_t>(n) + 1u + (entry.isDirectory() ? 1u : 0u);
+    if (extra > entries_len - total) return DSN_ERR_TOO_BIG;
+    total += extra;
+  }
+  if (total > entries_len) return DSN_ERR_TOO_BIG;
+  root.rewindDirectory();
+  uint32_t offset = 0;
+  for (HalFile entry = root.openNextFile(); entry; entry = root.openNextFile()) {
+    const size_t n = entry.getName(name, sizeof(name));
+    if (n == 0) continue;
+    if (std::strcmp(name, ".") == 0 || std::strcmp(name, "..") == 0) continue;
+    std::memcpy(vm.mem + entries_addr + offset, name, n);
+    offset += static_cast<uint32_t>(n);
+    if (entry.isDirectory()) vm.mem[entries_addr + offset++] = '/';
+    vm.mem[entries_addr + offset++] = '\n';
+  }
+  return static_cast<int32_t>(offset);
+}
+
+int32_t DeckServices::call_fs_read(uint32_t path_addr, uint32_t path_len, uint32_t data_addr, uint32_t data_len) {
+  const int32_t pr = resolve_path(path_addr, path_len, DeckPathAccess::Read);
+  if (pr < 0) return pr;
+  if (!guest_ok(data_addr, data_len)) return DSN_ERR_INVALID;
+  HalFile file;
+  if (!Storage.openFileForRead("DECK", pathBuf, file)) return DSN_ERR_IO;
+  if (file.isDirectory()) return DSN_ERR_IO;
+  const uint64_t size = file.fileSize64();
+  if (size > data_len) return DSN_ERR_TOO_BIG;
+  if (size > 0) {
+    const int got = file.read(vm.mem + data_addr, static_cast<size_t>(size));
+    if (got != static_cast<int>(size)) return DSN_ERR_IO;
+  }
+  return static_cast<int32_t>(size);
+}
+
+int32_t DeckServices::call_fs_write(uint32_t path_addr, uint32_t path_len, uint32_t data_addr, uint32_t data_len) {
+  const int32_t pr = resolve_path(path_addr, path_len, DeckPathAccess::Write);
+  if (pr < 0) return pr;
+  if (!guest_ok(data_addr, data_len)) return DSN_ERR_INVALID;
+  HalFile file;
+  if (!Storage.openFileForWrite("DECK", pathBuf, file)) return DSN_ERR_IO;
+  if (data_len > 0) {
+    const size_t wrote = file.write(vm.mem + data_addr, data_len);
+    if (wrote != data_len) {
+      file.close();
+      return DSN_ERR_IO;
+    }
+  }
+  file.close();
+  return static_cast<int32_t>(data_len);
+}
+
+int32_t DeckServices::call_fs_delete(uint32_t path_addr, uint32_t path_len) {
+  const int32_t pr = resolve_path(path_addr, path_len, DeckPathAccess::Write);
+  if (pr < 0) return pr;
+  if (!Storage.remove(pathBuf)) return DSN_ERR_IO;
+  return 0;
+}
+
+int32_t DeckServices::call_fs_app_dir(uint32_t path_addr, uint32_t path_len) {
+  if (!guest_ok(path_addr, path_len)) return DSN_ERR_INVALID;
+  const size_t n = appDir.size();
+  if (path_len < n + 1) return DSN_ERR_TOO_BIG;
+  std::memcpy(vm.mem + path_addr, appDir.c_str(), n + 1);
+  return static_cast<int32_t>(n);
+}
+
+int32_t DeckServices::call_keystore(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
+  return DSN_ERR_UNAVAILABLE;
+}
+
+int32_t DeckServices::call_fs_read_at(uint32_t path_addr, uint32_t path_len, uint32_t offset, uint32_t data_addr,
+                                      uint32_t data_len) {
+  const int32_t pr = resolve_path(path_addr, path_len, DeckPathAccess::Read);
+  if (pr < 0) return pr;
+  if (!guest_ok(data_addr, data_len)) return DSN_ERR_INVALID;
+  HalFile file;
+  if (!Storage.openFileForRead("DECK", pathBuf, file)) return DSN_ERR_IO;
+  if (offset >= file.fileSize64()) return 0;
+  if (data_len == 0) return 0;
+  if (!file.seek64(offset)) return DSN_ERR_IO;
+  const int got = file.read(vm.mem + data_addr, data_len);
+  if (got < 0) return DSN_ERR_IO;
+  return static_cast<int32_t>(got);
+}
+
+int32_t DeckServices::call_image_convert(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
+  return DSN_ERR_UNAVAILABLE;
+}
+
+// ---- Network -------------------------------------------------------------
+
+int32_t DeckServices::call_net_request(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
+  return DSN_ERR_UNAVAILABLE;
+}
+
+int32_t DeckServices::call_fetch_to_sd(uint32_t, uint32_t, uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
+
+// ---- Crypto (RSA and PKCS#12 stay unavailable) ---------------------------
+
+int32_t DeckServices::call_hash(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
+int32_t DeckServices::call_aes_cbc(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
+  return DSN_ERR_UNAVAILABLE;
+}
+int32_t DeckServices::call_rsa_keygen(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
+  return DSN_ERR_UNAVAILABLE;
+}
+int32_t DeckServices::call_rsa_encrypt(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
+  return DSN_ERR_UNAVAILABLE;
+}
+int32_t DeckServices::call_rsa_decrypt(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
+  return DSN_ERR_UNAVAILABLE;
+}
+int32_t DeckServices::call_rsa_sign(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
+  return DSN_ERR_UNAVAILABLE;
+}
+int32_t DeckServices::call_pkcs12_parse(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
+  return DSN_ERR_UNAVAILABLE;
+}
+
+// ---- Board ---------------------------------------------------------------
+
+int32_t DeckServices::call_backlight(int32_t brightness, int32_t warm) {
+  if (brightness < -1 || brightness > 100 || warm < -1 || warm > 100) return DSN_ERR_INVALID;
+  if (!Frontlight.present()) return DSN_ERR_UNAVAILABLE;
+  if (warm >= 0) Frontlight.setWarmth(static_cast<uint8_t>(warm));
+  if (brightness >= 0) {
+    if (brightness == 0) {
+      Frontlight.setOn(false);
+    } else {
+      Frontlight.setBrightness(static_cast<uint8_t>(brightness));
+      Frontlight.setOn(true);
+    }
+  }
+  return 0;
+}
+
+int32_t DeckServices::call_backlight_get() {
+  if (!Frontlight.present()) return 0;
+  const uint32_t brightness = Frontlight.isOn() ? Frontlight.brightness() : 0;
+  const uint32_t warm = Frontlight.hasColorTemperature() ? Frontlight.warmth() : 0;
+  return static_cast<int32_t>((warm << 16) | brightness);
+}
+
+int32_t DeckServices::call_battery() {
+  BatteryMonitor battery;
+  const BatteryMonitor::Status st = battery.readStatus();
+  const uint16_t percentValue = st.percentageKnown ? st.percentage : 0;
+  const uint32_t percent = percentValue > 100 ? 100 : percentValue;
+  uint32_t state = DSN_PWR_UNKNOWN;
+  if (st.chargingKnown && st.charging) {
+    state = DSN_PWR_CHARGING;
+  } else if (st.chargeCompleteKnown && st.chargeComplete) {
+    state = DSN_PWR_FULL;
+  } else if (st.externalPowerKnown && st.externalPower) {
+    state = DSN_PWR_EXTERNAL;
+  } else if (st.percentageKnown) {
+    state = DSN_PWR_BATTERY;
+  }
+  return static_cast<int32_t>(percent | (state << 8));
+}
+
+int32_t DeckServices::call_haptic(uint32_t ms, uint32_t intensity) {
+#if FREEINK_CAP_HAPTIC && !CROSSPOINT_EMULATED
+  if (ms == 0) return 0;
+  auto& motor = HapticManager::getInstance();
+  if (!motor.supported()) return DSN_ERR_UNAVAILABLE;
+  if (!hapticBegun) {
+    hapticBegun = motor.begin();
+    if (!hapticBegun) return DSN_ERR_IO;
+  }
+  motor.setEnabled(true);
+  motor.setIntensity(static_cast<uint8_t>(intensity));
+  const HapticManager::Step step{ms, static_cast<uint8_t>(intensity)};
+  if (!motor.play(&step, 1)) return DSN_ERR_IO;
+  return 0;
+#else
+  (void)ms;
+  (void)intensity;
+  return DSN_ERR_UNAVAILABLE;
+#endif
+}
+
+int32_t DeckServices::call_accel(uint32_t xyz_addr, uint32_t xyz_len) {
+  if (!guest_ok(xyz_addr, xyz_len)) return DSN_ERR_INVALID;
+#if FREEINK_CAP_IMU
+  if (!BoardConfig::hasImu()) return DSN_ERR_UNAVAILABLE;
+  if (xyz_len < 6) return DSN_ERR_TOO_BIG;
+  static Imu imu;
+  if (!imuBegun) imuBegun = imu.begin();
+  if (!imuBegun) return DSN_ERR_UNAVAILABLE;
+  Imu::Sample sample{};
+  if (!imu.read(sample)) return DSN_ERR_IO;
+  const int16_t ax = static_cast<int16_t>(std::lround(sample.ax * 1000.0f));
+  const int16_t ay = static_cast<int16_t>(std::lround(sample.ay * 1000.0f));
+  const int16_t az = static_cast<int16_t>(std::lround(sample.az * 1000.0f));
+  const int16_t values[3] = {ax, ay, az};
+  std::memcpy(vm.mem + xyz_addr, values, 6);
+  return 0;
+#else
+  if (xyz_len < 6) return DSN_ERR_TOO_BIG;
+  return DSN_ERR_UNAVAILABLE;
+#endif
+}
+
+// ---- Launcher (phase 3) --------------------------------------------------
+
+int32_t DeckServices::call_open_book(uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
+int32_t DeckServices::call_open_settings() { return DSN_ERR_UNAVAILABLE; }
+int32_t DeckServices::call_open_browser() { return DSN_ERR_UNAVAILABLE; }
+int32_t DeckServices::call_recents(uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
+int32_t DeckServices::call_book_progress(uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
+int32_t DeckServices::call_open_home(uint32_t) { return DSN_ERR_UNAVAILABLE; }
+int32_t DeckServices::call_open_app(uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
+int32_t DeckServices::call_wifi_connect() { return DSN_ERR_UNAVAILABLE; }
+int32_t DeckServices::call_recent_shelf(uint32_t, uint32_t, uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
+int32_t DeckServices::call_book_cover(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
+  return DSN_ERR_UNAVAILABLE;
+}
+int32_t DeckServices::call_reading_stats(uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
+int32_t DeckServices::call_sound(uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
+
+#endif  // CROSSDECK_RUNTIME

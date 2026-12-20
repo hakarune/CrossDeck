@@ -27,7 +27,7 @@ inline bool shouldReuseInstalledBundleDir(const std::string& destDir, const std:
 }
 
 enum class DeviceKind { None, Catalog, Background };
-enum class PickerAction { None, Catalog, Readme };
+enum class PickerAction { None, Catalog, Readme, App };
 
 constexpr bool isDiscoverableEntry(const bool quarantined, const bool hasPluginJs, const bool hasDevice,
                                    const bool hasManifest) {
@@ -84,6 +84,9 @@ struct Entry {
   bool hasPluginJs = false;  // browser-side plugin (plugin.js)
   bool hasDevice = false;    // on-device catalog manifest (device.json)
   bool hasManifest = false;  // web UI card metadata (manifest.json)
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+  bool hasApp = false;       // Deck runtime app (app.bin)
+#endif
 };
 
 // Returns installed plugins only while the global Plugin System is enabled.
