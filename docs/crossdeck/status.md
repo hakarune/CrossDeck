@@ -66,7 +66,10 @@ Last updated: 2026-12-20. The owner reads this first.
   `/.crosspoint/keystore/`, unreachable through the app path policy). RSA
   (66 to 69) and PKCS#12 (70) return `DSN_ERR_UNAVAILABLE`.
   Host runtime tests: 10/10 pass. `docs/runtime/build-log.md` has the session
-  lines. Both boards build.
+  lines and flash costs: the whole runtime costs 39,622 B on `default` and
+  38,020 B on `x4pro` versus builds without the flag (phase 2 alone was
+  16,570 B / 15,772 B; the later phases push the total past the 20 KB
+  target). Both boards build with and without the flag.
 
 ## Not done yet
 
