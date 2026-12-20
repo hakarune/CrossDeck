@@ -1,0 +1,9 @@
+{
+  "title": "Selftest",
+  "description": "Checks the app SDK helpers.",
+  "id": "org.crossdeck.selftest",
+  "version": "1.0.0",
+  "requires": [],
+  "tags": ["tool"],
+  "deck": { "min_runtime": "1.0" }
+}

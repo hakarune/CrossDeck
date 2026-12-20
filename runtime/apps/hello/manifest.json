@@ -1,0 +1,9 @@
+{
+  "title": "Hello",
+  "description": "Says hello.",
+  "id": "org.crossdeck.hello",
+  "version": "1.0.0",
+  "requires": [],
+  "tags": ["app"],
+  "deck": { "min_runtime": "1.0" }
+}

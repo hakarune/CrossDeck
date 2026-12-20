@@ -1,0 +1,90 @@
+# CrossDeck runtime call list (spec.md sections 4 and 8).
+# One call per line: number name(typed args) -> return type
+# Types: i32 u32 i16 u16 u8 buf out str. buf/out/str take two registers
+# (address, length/capacity). i16/u16/u8 pack into the same register.
+# Return type: i32 u32 void noreturn.
+
+# Core (0 to 15)
+0 exit(i32 code) -> noreturn
+1 wait_event() -> u32
+2 refresh() -> void
+3 screen() -> u32
+4 random() -> u32
+5 device(out info) -> u32
+6 panic(buf text) -> i32
+
+# Drawing (16 to 31)
+16 clear() -> void
+17 fill(i16 x, i16 y, i16 w, i16 h, u8 color) -> void
+18 fill_round(i16 x, i16 y, i16 w, i16 h, u8 color, u8 radius, u8 corners) -> void
+19 stroke(i16 x, i16 y, i16 w, i16 h, u8 color, u8 width, u8 radius, u8 corners) -> void
+20 line(i16 x0, i16 y0, i16 x1, i16 y1, u8 width, u8 color) -> void
+21 triangle(i16 ax, i16 ay, i16 bx, i16 by, i16 cx, i16 cy, u8 color) -> void
+22 text_box(i16 x, i16 y, i16 w, i16 h, str s, u8 font, u8 align, u8 max_lines, u8 flags) -> i32
+23 measure_text(str s, u8 font, u8 flags) -> u32
+24 line_height(u8 font) -> i32
+25 bitmap(i16 x, i16 y, i16 w, i16 h, buf data, u16 bw, u16 bh, u8 format, u8 mode, u8 color, u8 rotation) -> i32
+26 set_clip(i16 x, i16 y, i16 w, i16 h) -> i32
+27 button_hints(buf labels) -> i32
+28 describe(buf text) -> i32
+29 back_button(i16 x, i16 y, i16 w, i16 h) -> i32
+
+# Core capabilities (32 to 39)
+32 time() -> i32
+33 device_id(out id) -> i32
+34 random_bytes(out buf) -> i32
+35 clock(out t) -> i32
+36 locale(out code) -> i32
+
+# Text input (40 to 47)
+40 text_input(str prompt, out text) -> i32
+
+# Storage (48 to 55)
+48 fs_list(buf path, out entries) -> i32
+49 fs_read(buf path, out data) -> i32
+50 fs_write(buf path, buf data) -> i32
+51 fs_delete(buf path) -> i32
+52 fs_app_dir(out path) -> i32
+53 keystore(buf path, buf key, u32 expires) -> i32
+54 fs_read_at(buf path, u32 offset, out data) -> i32
+55 image_convert(buf src, buf dest, u16 height) -> i32
+
+# Network (56 to 63)
+56 net_request(buf head, buf body, out resp) -> i32
+57 fetch_to_sd(buf request, buf dest) -> i32
+
+# Crypto (64 to 79)
+64 hash(u8 algo, buf data, out digest) -> i32
+65 aes_cbc(u8 flags, buf keyiv, buf data, out dst) -> i32
+66 rsa_keygen(u16 bits, out pub, out priv) -> i32
+67 rsa_encrypt(buf cert, buf data, out ct) -> i32
+68 rsa_decrypt(u8 flags, buf priv, buf data, out pt) -> i32
+69 rsa_sign(u8 algo, buf priv, buf digest, out sig) -> i32
+70 pkcs12_parse(buf p12, str pass, out blob) -> i32
+
+# Board (80 to 95)
+80 backlight(i16 brightness, i16 warm) -> i32
+81 backlight_get() -> u32
+82 battery() -> u32
+83 haptic(u16 ms, u8 intensity) -> i32
+84 accel(out xyz) -> i32
+
+# Launcher (96 to 105)
+96 open_book(buf path) -> i32
+97 open_settings() -> i32
+98 open_browser() -> i32
+99 recents(out list) -> i32
+100 book_progress(buf path) -> i32
+101 open_home(u8 dest) -> i32
+102 open_app(buf path) -> i32
+103 wifi_connect() -> i32
+104 recent_shelf(u32 first, u16 count, out list) -> i32
+105 book_cover(buf path, u16 height, out pixels) -> i32
+
+# CrossDeck's own calls (1024 and up)
+1024 deck_version() -> u32
+1025 refresh_full() -> void
+1026 refresh_mode() -> u32
+1027 wait_event_timeout(u32 ms) -> u32
+1028 reading_stats(out stats) -> i32
+1029 sound(u16 hz, u16 ms) -> i32

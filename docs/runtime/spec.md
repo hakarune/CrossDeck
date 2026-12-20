@@ -247,7 +247,7 @@ with calls Dessen adds later.
 | 25 | `bitmap(i16 x, i16 y, i16 w, i16 h, buf data, u16 bw, u16 bh, u8 format, u8 mode, u8 color, u8 rotation)` | `0` or `-1` | a 1-bit picture `bw` x `bh`, rows packed most significant bit first, padded to whole bytes, drawn into the box. Only ink pixels are drawn, in `color` |
 | 26 | `set_clip(i16 x, i16 y, i16 w, i16 h)` | `0` or error | limits every later draw to this rectangle until the next call; a negative width removes it |
 | 27 | `button_hints(buf labels)` | `0` or `-1` | the firmware draws its own button hints: up to four lines, `\n` between them, in the order back, confirm, previous, next; an empty line means none. `-1` for more than four lines, a control byte, or a label over 32 bytes. Does nothing where `hint_height` is 0 |
-| 28 | `describe(...)` | `-1` | desktop only; on a device it is an unknown call |
+| 28 | `describe(buf text)` | `-1` | desktop only; on a device it is an unknown call. **CrossDeck defines:** the argument layout is one `buf` |
 | 29 | `back_button(i16 x, i16 y, i16 w, i16 h)` | `0` or error | a tap inside this rectangle is delivered as BACK, also while the app is parked in a download. A width of 0 or less, or a rectangle wholly off the safe area, clears it; the app's end clears it too |
 
 Values:

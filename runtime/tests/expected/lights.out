@@ -1,0 +1,221 @@
+clear
+text_box 0,12 480x28 "Lights Out" font=title align=centre lines=1 flags=0
+fill 34,206 76x76 white
+stroke 30,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,206 76x76 white
+stroke 114,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,206 76x76 black
+stroke 198,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,206 76x76 white
+stroke 282,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,206 76x76 black
+stroke 366,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 34,290 76x76 white
+stroke 30,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,290 76x76 white
+stroke 114,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,290 76x76 white
+stroke 198,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,290 76x76 black
+stroke 282,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,290 76x76 white
+stroke 366,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 34,374 76x76 black
+stroke 30,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,374 76x76 white
+stroke 114,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,374 76x76 white
+stroke 198,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,374 76x76 black
+stroke 282,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,374 76x76 white
+stroke 366,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 34,458 76x76 black
+stroke 30,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,458 76x76 white
+stroke 114,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,458 76x76 white
+stroke 198,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,458 76x76 black
+stroke 282,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,458 76x76 white
+stroke 366,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 34,542 76x76 black
+stroke 30,538 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,542 76x76 white
+stroke 114,538 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,542 76x76 white
+stroke 198,538 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,542 76x76 white
+stroke 282,538 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,542 76x76 white
+stroke 366,538 84x84 dark-grey width=1 radius=0 corners=0
+stroke 199,371 82x82 black width=2 radius=0 corners=0
+button_hints "Back\nToggle\nUp\nDown"
+refresh
+clear
+text_box 0,12 480x28 "Lights Out" font=title align=centre lines=1 flags=0
+fill 34,206 76x76 black
+stroke 30,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,206 76x76 black
+stroke 114,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,206 76x76 white
+stroke 198,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,206 76x76 white
+stroke 282,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,206 76x76 black
+stroke 366,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 34,290 76x76 white
+stroke 30,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,290 76x76 black
+stroke 114,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,290 76x76 white
+stroke 198,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,290 76x76 black
+stroke 282,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,290 76x76 white
+stroke 366,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 34,374 76x76 black
+stroke 30,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,374 76x76 white
+stroke 114,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,374 76x76 white
+stroke 198,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,374 76x76 black
+stroke 282,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,374 76x76 white
+stroke 366,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 34,458 76x76 black
+stroke 30,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,458 76x76 white
+stroke 114,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,458 76x76 white
+stroke 198,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,458 76x76 black
+stroke 282,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,458 76x76 white
+stroke 366,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 34,542 76x76 black
+stroke 30,538 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,542 76x76 white
+stroke 114,538 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,542 76x76 white
+stroke 198,538 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,542 76x76 white
+stroke 282,538 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,542 76x76 white
+stroke 366,538 84x84 dark-grey width=1 radius=0 corners=0
+stroke 115,203 82x82 black width=2 radius=0 corners=0
+button_hints "Back\nToggle\nUp\nDown"
+refresh
+clear
+text_box 0,12 480x28 "Lights Out" font=title align=centre lines=1 flags=0
+fill 34,206 76x76 black
+stroke 30,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,206 76x76 black
+stroke 114,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,206 76x76 white
+stroke 198,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,206 76x76 white
+stroke 282,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,206 76x76 black
+stroke 366,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 34,290 76x76 white
+stroke 30,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,290 76x76 black
+stroke 114,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,290 76x76 white
+stroke 198,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,290 76x76 black
+stroke 282,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,290 76x76 white
+stroke 366,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 34,374 76x76 black
+stroke 30,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,374 76x76 white
+stroke 114,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,374 76x76 white
+stroke 198,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,374 76x76 black
+stroke 282,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,374 76x76 white
+stroke 366,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 34,458 76x76 black
+stroke 30,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,458 76x76 white
+stroke 114,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,458 76x76 white
+stroke 198,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,458 76x76 black
+stroke 282,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,458 76x76 white
+stroke 366,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 34,542 76x76 black
+stroke 30,538 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,542 76x76 white
+stroke 114,538 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,542 76x76 white
+stroke 198,538 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,542 76x76 white
+stroke 282,538 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,542 76x76 white
+stroke 366,538 84x84 dark-grey width=1 radius=0 corners=0
+stroke 115,287 82x82 black width=2 radius=0 corners=0
+button_hints "Back\nToggle\nUp\nDown"
+refresh
+clear
+text_box 0,12 480x28 "Lights Out" font=title align=centre lines=1 flags=0
+fill 34,206 76x76 black
+stroke 30,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,206 76x76 white
+stroke 114,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,206 76x76 white
+stroke 198,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,206 76x76 white
+stroke 282,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,206 76x76 black
+stroke 366,202 84x84 dark-grey width=1 radius=0 corners=0
+fill 34,290 76x76 black
+stroke 30,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,290 76x76 white
+stroke 114,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,290 76x76 black
+stroke 198,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,290 76x76 black
+stroke 282,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,290 76x76 white
+stroke 366,286 84x84 dark-grey width=1 radius=0 corners=0
+fill 34,374 76x76 black
+stroke 30,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,374 76x76 black
+stroke 114,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,374 76x76 white
+stroke 198,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,374 76x76 black
+stroke 282,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,374 76x76 white
+stroke 366,370 84x84 dark-grey width=1 radius=0 corners=0
+fill 34,458 76x76 black
+stroke 30,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,458 76x76 white
+stroke 114,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,458 76x76 white
+stroke 198,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,458 76x76 black
+stroke 282,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,458 76x76 white
+stroke 366,454 84x84 dark-grey width=1 radius=0 corners=0
+fill 34,542 76x76 black
+stroke 30,538 84x84 dark-grey width=1 radius=0 corners=0
+fill 118,542 76x76 white
+stroke 114,538 84x84 dark-grey width=1 radius=0 corners=0
+fill 202,542 76x76 white
+stroke 198,538 84x84 dark-grey width=1 radius=0 corners=0
+fill 286,542 76x76 white
+stroke 282,538 84x84 dark-grey width=1 radius=0 corners=0
+fill 370,542 76x76 white
+stroke 366,538 84x84 dark-grey width=1 radius=0 corners=0
+stroke 115,287 82x82 black width=2 radius=0 corners=0
+button_hints "Back\nToggle\nUp\nDown"
+refresh
+exit 0

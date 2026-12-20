@@ -1,0 +1,16 @@
+clear
+text_box 0,386 480x28 "5" font=title align=centre lines=1 flags=0
+text_box 0,422 480x20 "Confirm or tap to roll" font=body align=centre lines=1 flags=0
+button_hints "Back\nRoll"
+refresh
+clear
+text_box 0,386 480x28 "3" font=title align=centre lines=1 flags=0
+text_box 0,422 480x20 "Confirm or tap to roll" font=body align=centre lines=1 flags=0
+button_hints "Back\nRoll"
+refresh
+clear
+text_box 0,386 480x28 "3" font=title align=centre lines=1 flags=0
+text_box 0,422 480x20 "Confirm or tap to roll" font=body align=centre lines=1 flags=0
+button_hints "Back\nRoll"
+refresh
+exit 0

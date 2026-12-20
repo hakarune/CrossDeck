@@ -1,0 +1,9 @@
+{
+  "title": "Lights Out",
+  "description": "Turn off every light in the 5 by 5 grid.",
+  "id": "org.crossdeck.lights",
+  "version": "1.0.0",
+  "requires": [],
+  "tags": ["game", "puzzle"],
+  "deck": { "min_runtime": "1.0" }
+}

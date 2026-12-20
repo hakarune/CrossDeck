@@ -7,3 +7,4 @@ beyond this repository and the RISC-V specification.
 | Date | Who | Built | Read beyond the repo |
 | --- | --- | --- | --- |
 | 2026-12-20 | Claude (spec writer) | `docs/runtime/` and `docs/crossdeck/`: no code | Dessen's public README, `docs/writing-apps.md`, `docs/architecture.md`, `docs/instruction-sets.md`, `docs/alternatives.md`, `abi/freeink.api`, `sdk/dessen_abi.h`, `sdk/dessen_calls.h`, `sdk/crt0.S`, `sdk/app.ld`; CrossPoint's `feat/dessen-apps` file list and `DessenAppActivity.h`. As spec writer only: this session must not write runtime code |
+| 2026-12-20 | Claude (builder) | runtime phase 1: RV32IM interpreter, generated bindings, app SDK, desktop runner, sample apps and host tests | none beyond this repository (RISC-V RV32IM written from the public ISA rules) |

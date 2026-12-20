@@ -1,0 +1,9 @@
+{
+  "title": "Dice",
+  "description": "Roll a six-sided die.",
+  "id": "org.crossdeck.dice",
+  "version": "1.0.0",
+  "requires": [],
+  "tags": ["app", "game"],
+  "deck": { "min_runtime": "1.0" }
+}
