@@ -146,6 +146,27 @@ class CrossPointWebServer {
     size_t bufferPos = 0;
   } fontUpload;
 
+  // Store handlers (catalog links, web upload install)
+  struct StoreUploadState {
+    HalFile file;
+    size_t bytes = 0;
+    bool started = false;
+    bool success = false;
+    bool failed = false;
+    std::string path;
+    std::string error;
+    std::string id;
+    std::string title;
+    std::string version;
+  } storeUpload;
+  void handleStorePage() const;
+  void handleStoreApi() const;
+  void handleStoreAddCatalog();
+  void handleStoreRemoveCatalog();
+  void handleStoreRemoveApp();
+  void handleStoreInstall();
+  void handleStoreInstallUpload();
+
   // OPDS server handlers
   void handleGetOpdsServers() const;
   void handlePostOpdsServer();

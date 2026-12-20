@@ -93,9 +93,24 @@ Last updated: 2026-12-20. The owner reads this first.
   Host benchmark: 0.023 ms to 0.013 ms for the grayscale strip render of a
   synthetic page. Flash grew by 9,512 B on `default`; both boards build.
 
+- **Step 6: app store, shelves and Home.** The store screens (Catalogs, Browse
+  with tag filter, Updates, Installed), the package downloader/verifier/
+  installer, catalog persistence and cache, and the web Store tab are in
+  `src/store/` and `src/activities/store/`, with the web routes in
+  `src/network/CrossPointWebServer.cpp`. Host tests `test/app_store` cover
+  catalog parsing, version comparison, board compatibility, zip path checks,
+  SHA-256 vectors and manifest validation (7/7 pass when compiled locally
+  against the pinned ArduinoJson and googletest). Roadmap phase 4: Home has
+  Store, Games/Apps/Kids shelves (from installed manifest tags) and a Tools
+  page (OPDS, File Transfer, Calibre, USB Drive, plus a disabled LocalSend row
+  because CrossPoint has no LocalSend implementation); Settings -> System ->
+  Kids Home makes the Home screen the Kids shelf with a Settings row to leave
+  it. Both boards build. Notes and limits are the last section of
+  [app-store.md](app-store.md). The Cover Grid Home theme keeps its five
+  existing tabs and does not show Store, shelves or Tools.
+
 ## Not done yet
 
-- Step 6: store, shelves, Home changes.
 - Step 7: CrossDeck-apps repository and CrossRetro ports.
 
 ## Failed or blocked
@@ -182,6 +197,24 @@ Last updated: 2026-12-20. The owner reads this first.
   applies turbo; page turns and menus feel faster with more ghosting; turning
   it off restores stock timing and a clean refresh; the X4 build has no Turbo
   row and still builds.
+- Store: add a catalog link (on the device under Home -> Store -> Catalogs ->
+  Add Catalog, or on the web Store tab), open it with Wi-Fi, check Browse
+  shows its apps, filter by Games/Kids, and install one. Check an update when
+  a newer catalog version is present, update all, and remove an app (confirm
+  its folder is gone). Without Wi-Fi, cached catalogs still Browse. Check a
+  catalog entry requiring `touch` is greyed on the X4 with the reason; an
+  entry with a wrong SHA-256 is rejected and its temp file removed; a zip with
+  `../` in a member path is rejected. On the web Store tab, upload a package
+  zip and verify it appears in Installed and in the plugin picker. Check the
+  Updates screen refreshes catalogs when opened.
+- Shelves and Home: install apps tagged `game`, `app` and `kids` (manifest
+  `tags`) and check the Games, Apps and Kids rows on Home open shelves listing
+  them and launch them; tap an app in a shelf to open and Back to return.
+  Turn on Settings -> System -> Kids Home and confirm Home shows only kids
+  apps and Settings; turn it off again. Open Home -> Tools and check OPDS,
+  File Transfer, Calibre and USB Drive open their screens; LocalSend is
+  greyed "Not available yet". Check the classic Home menu scrolls with the new
+  rows on 480x800 and check the Cover Grid theme still opens its five tabs.
 - Reading speed (step 5): on the X4, turn a text page in Normal mode with
   `LOG_LEVEL=2` and check the serial line says `Page render (tiled paired)`
   with `gray_render` and that `TIMING` `work` is lower than before. Compare

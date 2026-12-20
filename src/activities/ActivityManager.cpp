@@ -29,6 +29,7 @@
 #include "network/CrossPointWebServerActivity.h"
 #include "network/UsbDriveActivity.h"
 #include "plugins/PluginCatalogActivity.h"
+#include "store/StoreActivities.h"
 #include "reader/ReaderActivity.h"
 #include "reader/RemoteTurnGate.h"
 #include "settings/OpdsServerListActivity.h"
@@ -402,6 +403,33 @@ void ActivityManager::goToPlugins() {
   replaceActivity(std::make_unique<PluginCatalogActivity>(renderer, mappedInput, /*rootMode=*/true));
 }
 
+void ActivityManager::goToStore() {
+  auto activity = makeUniqueNoThrow<StoreActivity>(renderer, mappedInput);
+  if (!activity) {
+    LOG_ERR("ACT", "OOM: store activity");
+    return;
+  }
+  replaceActivity(std::move(activity));
+}
+
+void ActivityManager::goToTools() {
+  auto activity = makeUniqueNoThrow<ToolsActivity>(renderer, mappedInput);
+  if (!activity) {
+    LOG_ERR("ACT", "OOM: tools activity");
+    return;
+  }
+  replaceActivity(std::move(activity));
+}
+
+void ActivityManager::goToShelf(const char* tag, const char* title) {
+  auto activity = makeUniqueNoThrow<ShelfActivity>(renderer, mappedInput, tag ? tag : "", title ? title : "");
+  if (!activity) {
+    LOG_ERR("ACT", "OOM: shelf activity");
+    return;
+  }
+  replaceActivity(std::move(activity));
+}
+
 void ActivityManager::goToReader(std::string path, const bool allowFastInitialRefresh) {
   if (path.empty()) {
     goToFileBrowser("/");
@@ -465,6 +493,13 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
       initialMenuItem = HomeMenuItem::FILE_TRANSFER;
     } else if (activityName == "Settings" || activityName == "SettingsList") {
       initialMenuItem = HomeMenuItem::SETTINGS_MENU;
+    } else if (activityName == "Store" || activityName == "StoreCatalogs" || activityName == "StoreBrowse" ||
+               activityName == "StoreUpdates" || activityName == "StoreInstalled") {
+      initialMenuItem = HomeMenuItem::STORE;
+    } else if (activityName == "Tools") {
+      initialMenuItem = HomeMenuItem::TOOLS;
+    } else if (activityName == "Shelf") {
+      initialMenuItem = HomeMenuItem::STORE;
     }
   }
   // EEGO A4: after a gray reader page, a fast refresh leaves the page ghosting

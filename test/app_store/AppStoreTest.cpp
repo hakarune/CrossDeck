@@ -1,0 +1,238 @@
+#include <gtest/gtest.h>
+
+#include <string>
+#include <vector>
+
+#include "store/AppStoreCore.h"
+
+namespace {
+
+using namespace appstore;
+
+const char* kValidCatalog = R"JSON({
+  "catalog": 1,
+  "name": "CrossDeck Games",
+  "description": "Games ported from CrossRetro.",
+  "apps": [
+    {
+      "id": "io.github.hakarune.mancala",
+      "title": "Mancala",
+      "description": "Sow seeds round the board.",
+      "version": "1.0.2",
+      "tags": ["game", "kids"],
+      "requires": [],
+      "min_runtime": "1.0",
+      "size": 48213,
+      "sha256": "9f2c6f7f9d5f6a1e5e1d6b0c0a2d4e6f8a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d",
+      "url": "https://example.org/mancala.zip",
+      "authors": ["Ace Elliott"],
+      "changes": "Fixes the seed count."
+    }
+  ]
+})JSON";
+
+TEST(AppStoreCatalog, ParsesAValidCatalog) {
+  Catalog catalog;
+  std::string error;
+  ASSERT_TRUE(parseCatalog(kValidCatalog, catalog, error)) << error;
+  EXPECT_EQ(catalog.format, 1);
+  EXPECT_EQ(catalog.name, "CrossDeck Games");
+  ASSERT_EQ(catalog.apps.size(), 1u);
+  const CatalogApp& app = catalog.apps[0];
+  EXPECT_EQ(app.id, "io.github.hakarune.mancala");
+  EXPECT_EQ(app.title, "Mancala");
+  EXPECT_EQ(app.version, "1.0.2");
+  EXPECT_EQ(app.url, "https://example.org/mancala.zip");
+  EXPECT_EQ(app.size, 48213u);
+  EXPECT_TRUE(isValidSha256(app.sha256));
+  EXPECT_EQ(app.tags, (std::vector<std::string>{"game", "kids"}));
+  EXPECT_EQ(app.minRuntime, "1.0");
+  EXPECT_EQ(app.authors, (std::vector<std::string>{"Ace Elliott"}));
+}
+
+TEST(AppStoreCatalog, RejectsMalformedCatalogs) {
+  std::string error;
+  Catalog out;
+  EXPECT_FALSE(parseCatalog("{", out, error));
+  EXPECT_FALSE(parseCatalog(R"({"catalog":2,"name":"x","apps":[]})", out, error));
+  EXPECT_FALSE(parseCatalog(R"({"catalog":1,"apps":[]})", out, error));
+  EXPECT_FALSE(parseCatalog(R"({"catalog":1,"name":"x"})", out, error));
+  // Missing required entry fields.
+  EXPECT_FALSE(parseCatalog(
+      R"({"catalog":1,"name":"x","apps":[{"id":"a","title":"t","description":"d","version":"1.0.0",
+      "url":"https://e.org/a.zip","sha256":"9f2c6f7f9d5f6a1e5e1d6b0c0a2d4e6f8a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d"}]})",
+      out, error));
+  // Unsafe id.
+  EXPECT_FALSE(parseCatalog(
+      R"({"catalog":1,"name":"x","apps":[{"id":"../evil","title":"t","description":"d","version":"1.0.0",
+      "url":"https://e.org/a.zip","sha256":"9f2c6f7f9d5f6a1e5e1d6b0c0a2d4e6f8a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d",
+      "size":1}]})",
+      out, error));
+  // Bad version, URL, digest, zero size.
+  const std::string base =
+      R"({"catalog":1,"name":"x","apps":[{"id":"a","title":"t","description":"d","version":"VERSION",
+      "url":"URL","sha256":"SHA","size":SIZE}]})";
+  auto with = [&](const std::string& placeholder, const std::string& value) {
+    std::string text = base;
+    text.replace(text.find(placeholder), placeholder.size(), value);
+    return text;
+  };
+  std::string good = with("VERSION", "1.0.0");
+  good.replace(good.find("URL"), 3, "https://e.org/a.zip");
+  good.replace(good.find("SHA"), 3, "9f2c6f7f9d5f6a1e5e1d6b0c0a2d4e6f8a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d");
+  good.replace(good.find("SIZE"), 4, "10");
+  ASSERT_TRUE(parseCatalog(good, out, error)) << error;
+  auto mutate = [&](const std::string& from, const std::string& to) {
+    std::string s = good;
+    const size_t at = s.find(from);
+    if (at != std::string::npos) s.replace(at, from.size(), to);
+    return s;
+  };
+  EXPECT_FALSE(parseCatalog(mutate("1.0.0", "1.0"), out, error));
+  EXPECT_FALSE(parseCatalog(mutate("1.0.0", "1.0.0.0"), out, error));
+  EXPECT_FALSE(parseCatalog(mutate("https://e.org/a.zip", "ftp://e.org/a.zip"), out, error));
+  EXPECT_FALSE(parseCatalog(mutate("https://e.org/a.zip", "relative.zip"), out, error));
+  EXPECT_FALSE(parseCatalog(mutate("9f2c6f7f9d5f6a1e5e1d6b0c0a2d4e6f8a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d",
+                                  "9f2c6f7f"), out, error));
+  EXPECT_FALSE(parseCatalog(mutate("\"size\":10", "\"size\":0"), out, error));
+}
+
+TEST(AppStoreCatalog, VersionComparison) {
+  uint32_t v[3];
+  ASSERT_TRUE(parseVersion("1.2.3", v));
+  EXPECT_EQ(v[0], 1u);
+  EXPECT_EQ(v[1], 2u);
+  EXPECT_EQ(v[2], 3u);
+  EXPECT_FALSE(parseVersion("1.2", v));
+  EXPECT_FALSE(parseVersion("1.2.3.4", v));
+  EXPECT_FALSE(parseVersion("v1.2.3", v));
+  EXPECT_FALSE(parseVersion("1.-2.3", v));
+  EXPECT_TRUE(isNewerVersion("1.0.2", "1.0.1"));
+  EXPECT_TRUE(isNewerVersion("1.1.0", "1.0.9"));
+  EXPECT_TRUE(isNewerVersion("2.0.0", "1.9.9"));
+  EXPECT_FALSE(isNewerVersion("1.0.0", "1.0.0"));
+  EXPECT_FALSE(isNewerVersion("1.0.0", "1.0.1"));
+  EXPECT_TRUE(isNewerVersion("1.0.0", ""));
+  EXPECT_FALSE(isNewerVersion("bad", "1.0.0"));
+}
+
+TEST(AppStoreCatalog, Compatibility) {
+  CatalogApp app;
+  app.id = "a";
+  std::string reason;
+  EXPECT_TRUE(isCompatible(app, false, true, false, RUNTIME_VERSION, reason));
+  app.requiresList = {"touch"};
+  EXPECT_FALSE(isCompatible(app, false, true, false, RUNTIME_VERSION, reason));
+  EXPECT_FALSE(reason.empty());
+  EXPECT_TRUE(isCompatible(app, true, false, false, RUNTIME_VERSION, reason));
+  app.requiresList = {"buttons"};
+  EXPECT_TRUE(isCompatible(app, true, true, false, RUNTIME_VERSION, reason));
+  EXPECT_FALSE(isCompatible(app, true, false, false, RUNTIME_VERSION, reason));
+  app.requiresList = {"psram"};
+  EXPECT_FALSE(isCompatible(app, true, true, false, RUNTIME_VERSION, reason));
+  EXPECT_TRUE(isCompatible(app, true, true, true, RUNTIME_VERSION, reason));
+  app.requiresList = {"teleport"};
+  EXPECT_FALSE(isCompatible(app, true, true, true, RUNTIME_VERSION, reason));
+  app.requiresList.clear();
+  app.minRuntime = "1.0";
+  EXPECT_TRUE(isCompatible(app, false, true, false, RUNTIME_VERSION, reason));
+  app.minRuntime = "1.1";
+  EXPECT_FALSE(isCompatible(app, false, true, false, RUNTIME_VERSION, reason));
+  app.minRuntime = "2.0";
+  EXPECT_FALSE(isCompatible(app, false, true, false, RUNTIME_VERSION, reason));
+  app.minRuntime = "x";
+  EXPECT_FALSE(isCompatible(app, false, true, false, RUNTIME_VERSION, reason));
+}
+
+TEST(AppStoreCatalog, ZipPathRules) {
+  EXPECT_TRUE(isSafeZipPath("app.bin"));
+  EXPECT_TRUE(isSafeZipPath("manifest.json"));
+  EXPECT_TRUE(isSafeZipPath("assets/icon.png"));
+  EXPECT_TRUE(isSafeZipPath("data/saves/slot-1.dat"));
+  EXPECT_FALSE(isSafeZipPath(""));
+  EXPECT_FALSE(isSafeZipPath("/app.bin"));
+  EXPECT_FALSE(isSafeZipPath("\\app.bin"));
+  EXPECT_FALSE(isSafeZipPath("C:/app.bin"));
+  EXPECT_FALSE(isSafeZipPath("c:app.bin"));
+  EXPECT_FALSE(isSafeZipPath("../app.bin"));
+  EXPECT_FALSE(isSafeZipPath("a/../app.bin"));
+  EXPECT_FALSE(isSafeZipPath("a/./app.bin"));
+  EXPECT_FALSE(isSafeZipPath("."));
+  EXPECT_FALSE(isSafeZipPath(".."));
+  EXPECT_FALSE(isSafeZipPath("a//b"));
+  EXPECT_FALSE(isSafeZipPath("dir/"));
+  EXPECT_FALSE(isSafeZipPath("a\\b"));
+  EXPECT_FALSE(isSafeZipPath(std::string("a/b\x01", 4)));
+  EXPECT_FALSE(isSafeZipPath(std::string(256, 'a')));
+  EXPECT_TRUE(isSafeZipPath(std::string(255, 'a')));
+}
+
+TEST(AppStoreCatalog, Sha256VectorsAndChecks) {
+  const auto* empty = reinterpret_cast<const uint8_t*>("");
+  EXPECT_EQ(sha256Hex(empty, 0), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+  EXPECT_EQ(sha256Hex(reinterpret_cast<const uint8_t*>("abc"), 3),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  const char* longMsg = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+  EXPECT_EQ(sha256Hex(reinterpret_cast<const uint8_t*>(longMsg), std::string(longMsg).size()),
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
+  // Incremental updates across chunk sizes match the one-shot digest.
+  std::string data(1000, 'x');
+  Sha256 ctx;
+  for (size_t i = 0; i < data.size(); i += 77) {
+    ctx.update(reinterpret_cast<const uint8_t*>(data.data() + i), std::min<size_t>(77, data.size() - i));
+  }
+  EXPECT_EQ(ctx.finishHex(), sha256Hex(reinterpret_cast<const uint8_t*>(data.data()), data.size()));
+  const std::string good = "9f2c6f7f9d5f6a1e5e1d6b0c0a2d4e6f8a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d";
+  EXPECT_TRUE(equalsSha256(good, good));
+  std::string upper = good;
+  for (char& c : upper) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+  EXPECT_TRUE(equalsSha256(good, upper));
+  std::string other = good;
+  other[0] = '0';
+  EXPECT_FALSE(equalsSha256(good, other));
+  EXPECT_FALSE(equalsSha256(good, "short"));
+  EXPECT_FALSE(isValidSha256(good + "a"));
+}
+
+TEST(AppStoreCatalog, ManifestValidation) {
+  const std::string manifest = R"({
+    "title": "Mancala",
+    "description": "Sow seeds.",
+    "id": "io.github.hakarune.mancala",
+    "version": "1.0.2",
+    "tags": ["game", "kids"],
+    "requires": ["buttons"],
+    "deck": {"min_runtime": "1.0"}
+  })";
+  CatalogApp entry;
+  entry.id = "io.github.hakarune.mancala";
+  entry.version = "1.0.2";
+  std::string error;
+  EXPECT_TRUE(validatePackageManifest(manifest, entry, error)) << error;
+  EXPECT_TRUE(validatePackageManifest(manifest, "", "", error)) << error;
+  CatalogApp wrongId = entry;
+  wrongId.id = "io.github.hakarune.other";
+  EXPECT_FALSE(validatePackageManifest(manifest, wrongId, error));
+  CatalogApp wrongVersion = entry;
+  wrongVersion.version = "1.0.3";
+  EXPECT_FALSE(validatePackageManifest(manifest, wrongVersion, error));
+  EXPECT_FALSE(validatePackageManifest("not json", entry, error));
+  EXPECT_FALSE(validatePackageManifest(R"({"id":"a","version":"1.0.0","title":"t"})", "", "", error));
+
+  InstalledApp summary;
+  ASSERT_TRUE(parseManifestSummary(manifest, "folder", "/plugins/folder", summary));
+  EXPECT_EQ(summary.id, "io.github.hakarune.mancala");
+  EXPECT_EQ(summary.title, "Mancala");
+  EXPECT_EQ(summary.version, "1.0.2");
+  EXPECT_EQ(summary.folder, "folder");
+  EXPECT_EQ(summary.tags, (std::vector<std::string>{"game", "kids"}));
+  EXPECT_EQ(summary.requiresList, (std::vector<std::string>{"buttons"}));
+  EXPECT_EQ(summary.minRuntime, "1.0");
+  InstalledApp fallback;
+  ASSERT_TRUE(parseManifestSummary(R"({"title":"T"})", "folder", "/plugins/folder", fallback));
+  EXPECT_EQ(fallback.id, "folder");
+  EXPECT_EQ(fallback.title, "T");
+  EXPECT_TRUE(fallback.version.empty());
+}
+
+}  // namespace

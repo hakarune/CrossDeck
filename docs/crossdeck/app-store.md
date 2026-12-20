@@ -105,3 +105,40 @@ link is added) are a later step.
 CrossPoint's Plugin Hub uses its own catalog format for browser and
 `device.json` plugins. A later step can let the store read those catalogs as
 well, listing only entries that contain an `app.bin`.
+
+## Implementation notes (CrossDeck)
+
+- **Where things live.** Catalog links are stored in
+  `/.crossdeck/store/catalogs.json` as `{"catalogs":[{"url":"..."}]}` (at most
+  32 links). A downloaded catalog is cached at
+  `/.crossdeck/store/cache/<fnv64hex(url)>.json` (files up to 128 KB).
+  Packages are downloaded to `/.crossdeck/store/tmp/<id>.zip` and deleted
+  after install or failure. Installs unpack to `/plugins/<id>/`, staging each
+  file through `<file>.part` and using `.installing` while the unpack is in
+  progress.
+- **Links.** A catalog link or package URL may be `http://`, `https://`, or an
+  absolute path on the card starting with `/` (read from the card without
+  Wi-Fi). HTTP links use the reader's Wi-Fi connection; if it is offline, the
+  store opens the Wi-Fi chooser. Ending a screen that brought Wi-Fi up does
+  CrossPoint's normal disconnect and silent restart.
+- **Catalogs screen.** Activating a link shows Open Catalog and Remove
+  Catalog. Open Catalog downloads and caches the catalog and opens its apps.
+- **Browse.** The first row cycles the tag filter (All, then Games, Apps, Kids,
+  Reading, Tools, and any other tags in the catalogs). Incompatible entries are
+  greyed with the reason (touch, buttons, PSRAM, minimum runtime, or an
+  unknown requirement). Activating an app downloads, verifies and installs it;
+  an installed app with a newer version is updated.
+- **Updates.** Opening Updates refreshes every catalog link (Wi-Fi for HTTP
+  links, card reads for local ones), then lists apps whose catalog version is
+  newer than the installed manifest version. Update All and single updates use
+  the same download and install path.
+- **Installed.** Lists every non-quarantined plugin folder with its title,
+  version and path; Remove asks first and deletes the whole folder.
+- **Web Store tab.** `/store` (also linked in the site header) adds and
+  removes catalog links, lists the installed apps and their folders, removes
+  an installed app, and uploads a package zip for installing without a
+  catalog. The web install still checks every zip path, requires `app.bin` and
+  a valid `manifest.json`, and takes the id and version from that manifest.
+- **Limitation of the cover grid Home theme.** Shelves, Store and Tools are
+  rows in the standard Home menu. The Cover Grid theme keeps its five existing
+  tabs and does not show those rows.

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Store - CrossPoint Reader</title>
+  <link rel="stylesheet" href="/assets/web.css" />
+  <link rel="icon" type="image/svg+xml" href="/assets/crosspoint-icon.svg" />
+  <style>
+    .store-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border-color); }
+    .store-row:last-child { border-bottom: none; }
+    .store-row small { color: var(--muted-color); display: block; }
+    .store-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .store-form input[type="text"] { flex: 1; min-width: 200px; padding: 8px 10px; border: 1px solid var(--control-border); border-radius: 6px; background: var(--card-bg); color: var(--font-color); font: inherit; }
+  </style>
+</head>
+<body class="web-ui">
+  <!--#include file="shared/Header.html.inc" -->
+<main class="page-content">
+  <div class="card">
+    <h2>Catalog link</h2>
+    <p>Paste the address of a catalog JSON file, or a path on the card such as /apps/catalog.json.</p>
+    <form id="catalogForm" class="store-form">
+      <input type="text" id="catalogUrl" placeholder="https://example.org/catalog.json" />
+      <button type="submit">Add catalog</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Catalogs</h2>
+    <div id="catalogs"></div>
+  </div>
+  <div class="card">
+    <h2>Installed</h2>
+    <div id="installed"></div>
+  </div>
+  <div class="card">
+    <h2>Install a package</h2>
+    <p>Choose an app package zip from this computer. The package is checked and unpacked to /plugins/.</p>
+    <form id="installForm" class="store-form">
+      <input type="file" id="packageFile" accept=".zip,application/zip" />
+      <button type="submit">Install</button>
+    </form>
+  </div>
+</main>
+<!--#include file="shared/Footer.html.inc" -->
+<script>
+  async function storeRefresh() {
+    try {
+      const response = await fetch('/api/store');
+      const data = await response.json();
+      const catalogs = document.getElementById('catalogs');
+      catalogs.textContent = '';
+      if (!data.catalogs || !data.catalogs.length) {
+        const p = document.createElement('p');
+        p.className = 'empty-state';
+        p.textContent = 'No catalog links yet.';
+        catalogs.appendChild(p);
+      } else {
+        for (const cat of data.catalogs) {
+          const row = document.createElement('div');
+          row.className = 'store-row';
+          const info = document.createElement('div');
+          const title = document.createElement('strong');
+          title.textContent = cat.name || cat.url;
+          const url = document.createElement('small');
+          url.textContent = cat.url;
+          info.appendChild(title);
+          info.appendChild(url);
+          const btn = document.createElement('button');
+          btn.textContent = 'Remove';
+          btn.addEventListener('click', () => storePost('/api/store/catalogs/delete', {url: cat.url}));
+          row.appendChild(info);
+          row.appendChild(btn);
+          catalogs.appendChild(row);
+        }
+      }
+      const installed = document.getElementById('installed');
+      installed.textContent = '';
+      if (!data.installed || !data.installed.length) {
+        const p = document.createElement('p');
+        p.className = 'empty-state';
+        p.textContent = 'No apps installed.';
+        installed.appendChild(p);
+      } else {
+        for (const app of data.installed) {
+          const row = document.createElement('div');
+          row.className = 'store-row';
+          const info = document.createElement('div');
+          const title = document.createElement('strong');
+          title.textContent = app.title || app.id;
+          const detail = document.createElement('small');
+          detail.textContent = app.dir + (app.version ? ' v' + app.version : '');
+          info.appendChild(title);
+          info.appendChild(detail);
+          const btn = document.createElement('button');
+          btn.textContent = 'Remove';
+          btn.addEventListener('click', () => {
+            if (window.confirm('Remove ' + (app.title || app.id) + '? Its saves will go with it.')) {
+              storePost('/api/store/remove', {dir: app.dir});
+            }
+          });
+          row.appendChild(info);
+          row.appendChild(btn);
+          installed.appendChild(row);
+        }
+      }
+    } catch (error) {
+      showWebToast('Could not load the store: ' + error, true);
+    }
+  }
+
+  async function storePost(url, body) {
+    try {
+      const response = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+      const data = await response.json();
+      if (!response.ok || data.error) {
+        showWebToast(data.error || ('HTTP ' + response.status), true);
+        return;
+      }
+      showWebToast('Done', false);
+      storeRefresh();
+    } catch (error) {
+      showWebToast('Request failed: ' + error, true);
+    }
+  }
+
+  document.getElementById('catalogForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const input = document.getElementById('catalogUrl');
+    if (!input.value.trim()) return;
+    storePost('/api/store/catalogs', {url: input.value.trim()}).then(() => { input.value = ''; });
+  });
+
+  document.getElementById('installForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const fileInput = document.getElementById('packageFile');
+    if (!fileInput.files || !fileInput.files.length) {
+      showWebToast('Choose a package zip first', true);
+      return;
+    }
+    const form = new FormData();
+    form.append('package', fileInput.files[0]);
+    try {
+      showWebToast('Installing...', false);
+      const response = await fetch('/api/store/install', {method: 'POST', body: form});
+      const data = await response.json();
+      if (!response.ok || data.error) {
+        showWebToast(data.error || ('HTTP ' + response.status), true);
+        return;
+      }
+      showWebToast('Installed ' + (data.title || data.id), false);
+      fileInput.value = '';
+      storeRefresh();
+    } catch (error) {
+      showWebToast('Install failed: ' + error, true);
+    }
+  });
+
+  storeRefresh();
+</script>
+</body>
+</html>

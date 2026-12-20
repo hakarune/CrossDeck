@@ -1,0 +1,389 @@
+#include "AppStorePackage.h"
+
+#include <HalStorage.h>
+#include <Logging.h>
+#include <Memory.h>
+#include <ZipFile.h>
+
+#include <algorithm>
+#include <cstring>
+
+#include "util/PluginLocations.h"
+
+namespace appstore {
+
+namespace {
+
+struct ZipEntry {
+  std::string name;
+  uint32_t uncompressedSize = 0;
+};
+
+uint16_t le16(const uint8_t* p) {
+  return static_cast<uint16_t>(p[0] | (static_cast<uint16_t>(p[1]) << 8));
+}
+
+uint32_t le32(const uint8_t* p) {
+  return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) | (static_cast<uint32_t>(p[2]) << 16) |
+         (static_cast<uint32_t>(p[3]) << 24);
+}
+
+bool findEocd(HalFile& file, uint64_t fileSize, uint8_t eocd[22]) {
+  if (fileSize < 22) return false;
+  constexpr uint64_t MAX_EOCD_SEARCH = 22 + 65535;
+  const uint64_t tailStart = fileSize > MAX_EOCD_SEARCH ? fileSize - MAX_EOCD_SEARCH : 0;
+  // 4 KB chunk plus 21 bytes so a signature crossing a chunk edge is still seen.
+  auto buf = makeUniqueNoThrow<uint8_t[]>(4096 + 22);
+  if (!buf) return false;
+  for (uint64_t pos = tailStart; pos < fileSize; pos += 4096) {
+    const uint64_t remaining = fileSize - pos;
+    const size_t want = static_cast<size_t>(std::min<uint64_t>(remaining, 4096 + 22));
+    if (!file.seek64(pos)) return false;
+    const int got = file.read(buf.get(), want);
+    if (got <= 0) return false;
+    const size_t len = static_cast<size_t>(got);
+    const size_t searchLimit = std::min<size_t>(len >= 22 ? len - 21 : 0, 4096);
+    for (size_t i = 0; i < searchLimit; ++i) {
+      if (le32(buf.get() + i) != 0x06054b50u) continue;
+      if (i + 22 > len) continue;
+      const uint16_t disk = le16(buf.get() + i + 4);
+      const uint16_t cdDisk = le16(buf.get() + i + 6);
+      if (disk != 0 || cdDisk != 0) continue;
+      std::memcpy(eocd, buf.get() + i, 22);
+      return true;
+    }
+    if (pos + 4096 >= fileSize) break;
+  }
+  return false;
+}
+
+bool readZipEntries(const std::string& zipPath, std::vector<ZipEntry>& files, std::string& error) {
+  files.clear();
+  HalFile file;
+  if (!Storage.openFileForRead("STORE", zipPath, file)) {
+    error = "cannot open package";
+    return false;
+  }
+  const uint64_t fileSize = file.fileSize64();
+  uint8_t eocd[22];
+  if (!findEocd(file, fileSize, eocd)) {
+    error = "not a zip file";
+    return false;
+  }
+  const uint16_t totalEntries = le16(eocd + 10);
+  const uint32_t centralSize = le32(eocd + 12);
+  const uint32_t centralOffset = le32(eocd + 16);
+  if (totalEntries == 0 || totalEntries > MAX_PACKAGE_ENTRIES) {
+    error = "too many package entries";
+    return false;
+  }
+  if (static_cast<uint64_t>(centralOffset) + centralSize > fileSize) {
+    error = "corrupt zip directory";
+    return false;
+  }
+  uint64_t offset = centralOffset;
+  uint64_t totalBytes = 0;
+  bool hasApp = false;
+  bool hasManifest = false;
+  for (uint16_t i = 0; i < totalEntries; ++i) {
+    if (offset + 46 > fileSize || !file.seek64(offset)) {
+      error = "corrupt zip directory";
+      return false;
+    }
+    uint8_t header[46];
+    if (file.read(header, sizeof(header)) != static_cast<int>(sizeof(header)) || le32(header) != 0x02014b50u) {
+      error = "corrupt zip directory";
+      return false;
+    }
+    const uint16_t method = le16(header + 10);
+    const uint32_t uncompressed = le32(header + 24);
+    const uint16_t nameLen = le16(header + 28);
+    const uint16_t extraLen = le16(header + 30);
+    const uint16_t commentLen = le16(header + 32);
+    const uint64_t next = offset + 46 + nameLen + extraLen + commentLen;
+    if (nameLen == 0 || nameLen > MAX_PACKAGE_NAME_BYTES || next > fileSize) {
+      error = "bad package entry name";
+      return false;
+    }
+    std::string name(nameLen, '\0');
+    if (file.read(&name[0], nameLen) != static_cast<int>(nameLen)) {
+      error = "corrupt zip directory";
+      return false;
+    }
+    offset = next;
+    const bool isDirectory = !name.empty() && name.back() == '/';
+    const std::string checked = isDirectory ? name.substr(0, name.size() - 1) : name;
+    if (!isSafeZipPath(checked)) {
+      error = "unsafe path in package";
+      return false;
+    }
+    if (isDirectory) {
+      if (uncompressed != 0) {
+        error = "bad directory entry";
+        return false;
+      }
+      continue;
+    }
+    if (method != 0 && method != 8) {
+      error = "unsupported zip compression";
+      return false;
+    }
+    if (uncompressed > MAX_PACKAGE_FILE_BYTES) {
+      error = "package file too large";
+      return false;
+    }
+    totalBytes += uncompressed;
+    if (totalBytes > MAX_PACKAGE_TOTAL_BYTES) {
+      error = "package too large";
+      return false;
+    }
+    if (std::find_if(files.begin(), files.end(), [&](const ZipEntry& e) { return e.name == name; }) != files.end()) {
+      error = "duplicate package entry";
+      return false;
+    }
+    if (name == "app.bin") hasApp = true;
+    if (name == "manifest.json") hasManifest = true;
+    files.push_back(ZipEntry{name, uncompressed});
+  }
+  if (!hasApp) {
+    error = "package has no app.bin";
+    return false;
+  }
+  if (!hasManifest) {
+    error = "package has no manifest.json";
+    return false;
+  }
+  return true;
+}
+
+bool readZipText(const std::string& zipPath, const char* name, size_t cap, std::string& out, std::string& error) {
+  ZipFile zip(zipPath);
+  size_t size = 0;
+  uint8_t* data = zip.readFileToMemory(name, &size, true);
+  if (!data) {
+    error = std::string("cannot read ") + name;
+    return false;
+  }
+  const bool ok = size <= cap;
+  if (ok) out.assign(reinterpret_cast<const char*>(data), size);
+  free(data);
+  if (!ok) error = std::string(name) + " too large";
+  return ok;
+}
+
+bool ensureParentDir(const std::string& filePath) {
+  const size_t slash = filePath.rfind('/');
+  if (slash == std::string::npos || slash == 0) return true;
+  return Storage.mkdir(filePath.substr(0, slash).c_str(), true);
+}
+
+bool removeRecursive(const std::string& path, int depth) {
+  if (depth > 8) return false;
+  HalFile dir = Storage.open(path.c_str());
+  if (!dir) return false;
+  if (!dir.isDirectory()) {
+    dir.close();
+    return Storage.remove(path.c_str());
+  }
+  std::vector<std::string> names;
+  char nameBuf[256];
+  for (HalFile entry = dir.openNextFile(); entry; entry = dir.openNextFile()) {
+    const size_t len = entry.getName(nameBuf, sizeof(nameBuf));
+    if (len == 0 || len >= sizeof(nameBuf)) continue;
+    names.emplace_back(nameBuf, len);
+  }
+  dir.close();
+  bool ok = true;
+  for (const std::string& name : names) {
+    if (name == "." || name == "..") continue;
+    const std::string child = path + "/" + name;
+    HalFile probe = Storage.open(child.c_str());
+    const bool isDir = probe && probe.isDirectory();
+    probe.close();
+    if (isDir) {
+      if (!removeRecursive(child, depth + 1)) ok = false;
+    } else if (!Storage.remove(child.c_str())) {
+      ok = false;
+    }
+  }
+  if (!Storage.rmdir(path.c_str())) ok = false;
+  return ok;
+}
+
+}  // namespace
+
+bool verifyPackageFile(const char* path, const uint64_t expectedSize, const std::string& expectedSha,
+                       std::string& error) {
+  HalFile file;
+  if (!Storage.openFileForRead("STORE", path, file)) {
+    error = "cannot open package";
+    return false;
+  }
+  if (file.fileSize64() != expectedSize) {
+    error = "package size does not match catalog";
+    return false;
+  }
+  // 4 KB read buffer reused for the whole hash; keeps the C3 heap requirement small.
+  auto buf = makeUniqueNoThrow<uint8_t[]>(4096);
+  if (!buf) {
+    error = "not enough memory";
+    return false;
+  }
+  Sha256 hash;
+  uint64_t total = 0;
+  for (;;) {
+    const int got = file.read(buf.get(), 4096);
+    if (got < 0) {
+      error = "package read failed";
+      return false;
+    }
+    if (got == 0) break;
+    hash.update(buf.get(), static_cast<size_t>(got));
+    total += static_cast<uint64_t>(got);
+  }
+  if (total != expectedSize) {
+    error = "package size does not match catalog";
+    return false;
+  }
+  const std::string actual = hash.finishHex();
+  if (!equalsSha256(expectedSha, actual)) {
+    error = "package SHA-256 does not match catalog";
+    return false;
+  }
+  return true;
+}
+
+bool validatePackageZip(const std::string& zipPath, const CatalogApp* expected, std::string& error,
+                        std::string* outId, std::string* outTitle, std::string* outVersion) {
+  error.clear();
+  std::vector<ZipEntry> entries;
+  if (!readZipEntries(zipPath, entries, error)) return false;
+  std::string manifest;
+  if (!readZipText(zipPath, "manifest.json", 8192, manifest, error)) return false;
+  const std::string expectedId = expected ? expected->id : std::string();
+  const std::string expectedVersion = expected ? expected->version : std::string();
+  if (!validatePackageManifest(manifest, expectedId, expectedVersion, error)) return false;
+  if (outId || outTitle || outVersion) {
+    InstalledApp summary;
+    if (!parseManifestSummary(manifest, "", "", summary)) {
+      error = "manifest is not valid JSON";
+      return false;
+    }
+    if (outId) *outId = summary.id;
+    if (outTitle) *outTitle = summary.title;
+    if (outVersion) *outVersion = summary.version;
+  }
+  return true;
+}
+
+bool installPackageZip(const std::string& zipPath, const CatalogApp* expected, const std::string& expectedId,
+                       const std::string& expectedVersion, std::string& error, std::string* installedId) {
+  error.clear();
+  std::vector<ZipEntry> entries;
+  if (!readZipEntries(zipPath, entries, error)) return false;
+  std::string manifest;
+  if (!readZipText(zipPath, "manifest.json", 8192, manifest, error)) return false;
+  const std::string wantId = expected ? expected->id : expectedId;
+  const std::string wantVersion = expected ? expected->version : expectedVersion;
+  if (!validatePackageManifest(manifest, wantId, wantVersion, error)) return false;
+  InstalledApp summary;
+  if (!parseManifestSummary(manifest, "", "", summary)) {
+    error = "manifest is not valid JSON";
+    return false;
+  }
+  if (!isValidAppId(summary.id)) {
+    error = "manifest id invalid";
+    return false;
+  }
+  const std::string targetDir = std::string(PLUGINS_DIR) + "/" + summary.id;
+  if (!Storage.mkdir(targetDir.c_str(), true)) {
+    error = "cannot create app folder";
+    return false;
+  }
+  const std::string markerPath = targetDir + "/" + PluginLocations::INSTALL_MARKER;
+  {
+    HalFile marker;
+    if (Storage.openFileForWrite("STORE", markerPath, marker)) marker.close();
+  }
+  bool ok = true;
+  {
+    ZipFile zip(zipPath);
+    for (const ZipEntry& entry : entries) {
+      const std::string dest = targetDir + "/" + entry.name;
+      const std::string temp = dest + ".part";
+      if (!ensureParentDir(dest)) {
+        error = "cannot create folder for " + entry.name;
+        ok = false;
+        break;
+      }
+      HalFile out;
+      if (!Storage.openFileForWrite("STORE", temp, out)) {
+        error = "cannot write " + entry.name;
+        ok = false;
+        break;
+      }
+      const bool extracted = zip.readFileToStream(entry.name.c_str(), out, 4096);
+      const uint64_t written = extracted ? out.fileSize64() : 0;
+      const bool closed = out.close();
+      if (!extracted || !closed || written != entry.uncompressedSize) {
+        Storage.remove(temp.c_str());
+        error = "cannot extract " + entry.name;
+        ok = false;
+        break;
+      }
+      if (!Storage.replaceFile(temp.c_str(), dest.c_str())) {
+        Storage.remove(temp.c_str());
+        error = "cannot install " + entry.name;
+        ok = false;
+        break;
+      }
+    }
+  }
+  Storage.remove(markerPath.c_str());
+  if (!ok) return false;
+  if (installedId) *installedId = summary.id;
+  return true;
+}
+
+bool verifyAndInstallPackage(const std::string& zipPath, const CatalogApp& app, std::string& error) {
+  if (!verifyPackageFile(zipPath.c_str(), app.size, app.sha256, error)) return false;
+  return installPackageZip(zipPath, &app, app.id, app.version, error, nullptr);
+}
+
+bool removeInstalledDir(const std::string& dir, std::string& error) {
+  error.clear();
+  if (dir.empty() || dir[0] != '/' || dir.find("..") != std::string::npos) {
+    error = "bad folder";
+    return false;
+  }
+  if (!removeRecursive(dir, 0)) {
+    error = "could not delete folder";
+    return false;
+  }
+  return true;
+}
+
+bool loadInstalledApps(std::vector<InstalledApp>& out) {
+  out.clear();
+  const std::vector<PluginLocations::Entry> entries = PluginLocations::scanPluginsOnDisk();
+  for (const auto& entry : entries) {
+    if (Storage.exists((entry.dir + "/" + PluginLocations::INSTALL_MARKER).c_str())) continue;
+    if (!entry.hasManifest && !entry.hasApp && !entry.hasPluginJs && !entry.hasDevice) continue;
+    std::string manifest;
+    InstalledApp app;
+    if (entry.hasManifest &&
+        Storage.readFileToString("STORE", entry.dir + "/manifest.json", 8192, manifest) &&
+        parseManifestSummary(manifest, entry.name, entry.dir, app)) {
+      // parsed
+    } else {
+      app.id = entry.name;
+      app.folder = entry.name;
+      app.dir = entry.dir;
+      app.title = entry.name;
+    }
+    out.push_back(std::move(app));
+  }
+  return true;
+}
+
+}  // namespace appstore

@@ -55,6 +55,7 @@
 #include "html/PluginsPageHtml.generated.h"
 #include "html/RunnerPageHtml.generated.h"
 #include "html/SettingsPageHtml.generated.h"
+#include "html/StorePageHtml.generated.h"
 #include "html/assets/crosspoint_iconSvg.generated.h"
 #include "html/assets/iconsSvg.generated.h"
 #include "html/assets/webCss.generated.h"
@@ -67,6 +68,9 @@
 #include "util/PluginHttp.h"
 #include "util/PluginLocations.h"
 #include "util/TaskWatchdog.h"
+#include "store/AppStoreCore.h"
+#include "store/AppStorePackage.h"
+#include "store/AppStoreRepository.h"
 #include "util/UrlUtils.h"
 
 static void sendStaticContent(WebServer* server, const char* data, size_t len, const char* etag,
@@ -361,6 +365,14 @@ class CrossPointWebServer::RouteHandler final : public RequestHandler {
         {"/api/wifi", HTTP_GET, [](S& s) { s.handleGetWifiNetworks(); }, nullptr},
         {"/api/wifi", HTTP_POST, [](S& s) { s.handlePostWifiNetwork(); }, nullptr},
         {"/api/wifi/delete", HTTP_POST, [](S& s) { s.handleDeleteWifiNetwork(); }, nullptr},
+
+        {"/store", HTTP_GET, [](S& s) { s.handleStorePage(); }, nullptr},
+        {"/api/store", HTTP_GET, [](S& s) { s.handleStoreApi(); }, nullptr},
+        {"/api/store/catalogs", HTTP_POST, [](S& s) { s.handleStoreAddCatalog(); }, nullptr},
+        {"/api/store/catalogs/delete", HTTP_POST, [](S& s) { s.handleStoreRemoveCatalog(); }, nullptr},
+        {"/api/store/remove", HTTP_POST, [](S& s) { s.handleStoreRemoveApp(); }, nullptr},
+        {"/api/store/install", HTTP_POST, [](S& s) { s.handleStoreInstall(); },
+         [](S& s) { s.handleStoreInstallUpload(); }},
     };
     for (const Route& route : ROUTES) {
       if (route.method == method && uri == route.path) return &route;
@@ -3529,4 +3541,214 @@ void CrossPointWebServer::handleFontDelete() {
     server->send(500, "application/json", "{\"error\":\"Delete failed\"}");
     LOG_ERR("WEB", "Failed to delete font family: %s", familyName);
   }
+}
+
+// ---- Store (docs/crossdeck/app-store.md) ----
+
+void CrossPointWebServer::handleStorePage() const {
+  sendStaticContent(server.get(), StorePageHtml, sizeof(StorePageHtml), StorePageHtmlETag, "text/html");
+}
+
+void CrossPointWebServer::handleStoreApi() const {
+  std::vector<std::string> urls;
+  std::string error;
+  appstore::loadCatalogLinks(urls, error);
+  JsonDocument doc;
+  JsonArray catalogs = doc["catalogs"].to<JsonArray>();
+  for (const std::string& url : urls) {
+    appstore::Catalog catalog;
+    std::string ignore;
+    const bool cached = appstore::loadCachedCatalog(url, catalog, ignore);
+    JsonObject obj = catalogs.add<JsonObject>();
+    obj["url"] = url;
+    obj["name"] = cached ? catalog.name : "";
+    obj["apps"] = cached ? catalog.apps.size() : 0;
+  }
+  std::vector<appstore::InstalledApp> installed;
+  appstore::loadInstalledApps(installed);
+  JsonArray arr = doc["installed"].to<JsonArray>();
+  for (const appstore::InstalledApp& app : installed) {
+    JsonObject obj = arr.add<JsonObject>();
+    obj["id"] = app.id;
+    obj["title"] = app.title;
+    obj["version"] = app.version;
+    obj["dir"] = app.dir;
+    obj["folder"] = app.folder;
+  }
+  sendJson(doc);
+}
+
+void CrossPointWebServer::handleStoreAddCatalog() {
+  JsonDocument req;
+  if (!readJsonBody(req)) return;
+  const std::string url = req["url"] | "";
+  std::string error;
+  if (!appstore::addCatalogLink(url, error)) {
+    JsonDocument out;
+    out["error"] = error;
+    String text;
+    serializeJson(out, text);
+    server->send(400, "application/json", text);
+    return;
+  }
+  server->send(200, "application/json", "{\"ok\":true}");
+}
+
+void CrossPointWebServer::handleStoreRemoveCatalog() {
+  JsonDocument req;
+  if (!readJsonBody(req)) return;
+  const std::string url = req["url"] | "";
+  std::vector<std::string> urls;
+  std::string error;
+  appstore::loadCatalogLinks(urls, error);
+  const auto it = std::find(urls.begin(), urls.end(), url);
+  if (it == urls.end()) {
+    server->send(404, "application/json", "{\"error\":\"catalog not found\"}");
+    return;
+  }
+  if (!appstore::removeCatalogLink(static_cast<size_t>(it - urls.begin()), error)) {
+    JsonDocument out;
+    out["error"] = error;
+    String text;
+    serializeJson(out, text);
+    server->send(500, "application/json", text);
+    return;
+  }
+  server->send(200, "application/json", "{\"ok\":true}");
+}
+
+void CrossPointWebServer::handleStoreRemoveApp() {
+  JsonDocument req;
+  if (!readJsonBody(req)) return;
+  const std::string dir = req["dir"] | "";
+  std::vector<appstore::InstalledApp> installed;
+  appstore::loadInstalledApps(installed);
+  bool found = false;
+  for (const appstore::InstalledApp& app : installed) {
+    if (app.dir == dir) {
+      found = true;
+      break;
+    }
+  }
+  if (!found) {
+    server->send(404, "application/json", "{\"error\":\"app not found\"}");
+    return;
+  }
+  std::string error;
+  if (!appstore::removeInstalledDir(dir, error)) {
+    JsonDocument out;
+    out["error"] = error;
+    String text;
+    serializeJson(out, text);
+    server->send(500, "application/json", text);
+    return;
+  }
+  server->send(200, "application/json", "{\"ok\":true}");
+}
+
+void CrossPointWebServer::handleStoreInstallUpload() {
+  resetTaskWatchdogIfSubscribed();
+  HTTPUpload& upload = server->upload();
+  switch (upload.status) {
+    case UPLOAD_FILE_START: {
+      storeUpload.file = HalFile();
+      storeUpload.bytes = 0;
+      storeUpload.started = false;
+      storeUpload.success = false;
+      storeUpload.failed = false;
+      storeUpload.path.clear();
+      storeUpload.error.clear();
+      storeUpload.id.clear();
+      storeUpload.title.clear();
+      storeUpload.version.clear();
+      if (!Storage.mkdir(appstore::TMP_DIR, true)) {
+        storeUpload.failed = true;
+        storeUpload.error = "cannot create store temp folder";
+        break;
+      }
+      storeUpload.path = std::string(appstore::TMP_DIR) + "/web-install.zip";
+      Storage.remove(storeUpload.path.c_str());
+      if (!Storage.openFileForWrite("WEB", storeUpload.path, storeUpload.file)) {
+        storeUpload.failed = true;
+        storeUpload.error = "cannot open package file";
+        break;
+      }
+      storeUpload.started = true;
+      break;
+    }
+    case UPLOAD_FILE_WRITE: {
+      if (!storeUpload.started || storeUpload.failed) break;
+      static constexpr size_t MAX_UPLOAD = 32u * 1024u * 1024u;
+      if (storeUpload.bytes + upload.currentSize > MAX_UPLOAD) {
+        storeUpload.failed = true;
+        storeUpload.error = "package too large";
+        if (storeUpload.file) storeUpload.file.close();
+        Storage.remove(storeUpload.path.c_str());
+        break;
+      }
+      if (storeUpload.file.write(upload.buf, upload.currentSize) != upload.currentSize) {
+        storeUpload.failed = true;
+        storeUpload.error = "cannot write package";
+        if (storeUpload.file) storeUpload.file.close();
+        Storage.remove(storeUpload.path.c_str());
+        break;
+      }
+      storeUpload.bytes += upload.currentSize;
+      break;
+    }
+    case UPLOAD_FILE_END: {
+      if (storeUpload.file) storeUpload.file.close();
+      if (storeUpload.started && !storeUpload.failed) {
+        std::string error;
+        std::string id;
+        if (!appstore::installPackageZip(storeUpload.path, nullptr, "", "", error, &id)) {
+          storeUpload.failed = true;
+          storeUpload.error = error;
+        } else {
+          storeUpload.success = true;
+          storeUpload.id = id;
+          const std::string dir = std::string(appstore::PLUGINS_DIR) + "/" + id;
+          std::string manifest;
+          appstore::InstalledApp summary;
+          if (Storage.readFileToString("WEB", dir + "/manifest.json", 8192, manifest) &&
+              appstore::parseManifestSummary(manifest, id, dir, summary)) {
+            storeUpload.title = summary.title;
+            storeUpload.version = summary.version;
+          }
+        }
+      }
+      if (!storeUpload.path.empty()) Storage.remove(storeUpload.path.c_str());
+      storeUpload.started = false;
+      break;
+    }
+    case UPLOAD_FILE_ABORTED: {
+      if (storeUpload.file) storeUpload.file.close();
+      if (!storeUpload.path.empty()) Storage.remove(storeUpload.path.c_str());
+      storeUpload.started = false;
+      storeUpload.failed = true;
+      storeUpload.error = "upload aborted";
+      break;
+    }
+  }
+}
+
+void CrossPointWebServer::handleStoreInstall() {
+  JsonDocument out;
+  if (storeUpload.success) {
+    out["ok"] = true;
+    out["id"] = storeUpload.id;
+    out["title"] = storeUpload.title;
+    out["version"] = storeUpload.version;
+    String text;
+    serializeJson(out, text);
+    server->send(200, "application/json", text);
+  } else {
+    out["error"] = storeUpload.error.empty() ? std::string("install failed") : storeUpload.error;
+    String text;
+    serializeJson(out, text);
+    server->send(400, "application/json", text);
+  }
+  storeUpload.success = false;
+  storeUpload.failed = false;
+  storeUpload.error.clear();
 }

@@ -13,6 +13,7 @@
 #include <Txt.h>
 #include <Utf8.h>
 #include <Xtc.h>
+#include <BoardConfig.h>
 
 #include <algorithm>
 #include <cstring>
@@ -26,17 +27,106 @@
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "store/AppStoreCore.h"
+#include "store/AppStorePackage.h"
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+#include "activities/deck/DeckAppActivity.h"
+#endif
 #include "util/BookProgress.h"
 
 int HomeActivity::getMenuItemCount() const {
-  int count = 4;  // File Browser, Library, File transfer, Settings
-  if (!recentBooks.empty()) {
-    count += recentBooks.size();
+  if (kidsHomeMode) return static_cast<int>(kidsApps.size()) + 1;  // apps + Settings
+  return static_cast<int>(menuEntries.size() + recentBooks.size());
+}
+
+int HomeActivity::menuItemToIndex(const HomeMenuItem item) const {
+  for (size_t i = 0; i < menuEntries.size(); ++i) {
+    if (menuEntries[i] == item) return static_cast<int>(i);
   }
-  if (slotItem() != HomeMenuItem::NONE) {
-    count++;
+  for (size_t i = 0; i < menuEntries.size(); ++i) {
+    if (menuEntries[i] == HomeMenuItem::TOOLS) return static_cast<int>(i);
   }
-  return count;
+  return 0;
+}
+
+HomeMenuItem HomeActivity::indexToMenuItem(const int idx) const {
+  if (idx < 0 || idx >= static_cast<int>(menuEntries.size())) return HomeMenuItem::NONE;
+  return menuEntries[static_cast<size_t>(idx)];
+}
+
+void HomeActivity::buildMenuEntries() {
+  menuEntries.clear();
+  if (coverGridUi) {
+    // The cover grid's five tabs keep their existing order.
+    menuEntries.push_back(HomeMenuItem::FILE_BROWSER);
+    menuEntries.push_back(HomeMenuItem::LIBRARY);
+    if (slotItem() != HomeMenuItem::NONE) menuEntries.push_back(slotItem());
+    menuEntries.push_back(HomeMenuItem::FILE_TRANSFER);
+    menuEntries.push_back(HomeMenuItem::SETTINGS_MENU);
+    return;
+  }
+  menuEntries.push_back(HomeMenuItem::FILE_BROWSER);
+  menuEntries.push_back(HomeMenuItem::LIBRARY);
+  if (slotItem() != HomeMenuItem::NONE) menuEntries.push_back(slotItem());
+  menuEntries.push_back(HomeMenuItem::STORE);
+  if (hasShelfGames) menuEntries.push_back(HomeMenuItem::SHELF_GAMES);
+  if (hasShelfApps) menuEntries.push_back(HomeMenuItem::SHELF_APPS);
+  if (hasShelfKids) menuEntries.push_back(HomeMenuItem::SHELF_KIDS);
+  menuEntries.push_back(HomeMenuItem::FILE_TRANSFER);
+  menuEntries.push_back(HomeMenuItem::TOOLS);
+  menuEntries.push_back(HomeMenuItem::SETTINGS_MENU);
+}
+
+void HomeActivity::loadShelfApps() {
+  hasShelfGames = hasShelfApps = hasShelfKids = false;
+  kidsApps.clear();
+  std::vector<appstore::InstalledApp> installed;
+  appstore::loadInstalledApps(installed);
+  const bool touch = mappedInput.hasTouch();
+  const bool buttons = BoardConfig::ACTIVE.input.confirm != BoardConfig::PIN_UNASSIGNED ||
+                       BoardConfig::hasHorizontalKeys();
+#if defined(BOARD_HAS_PSRAM)
+  const bool psram = true;
+#else
+  const bool psram = false;
+#endif
+  const auto hasTag = [](const std::vector<std::string>& tags, const char* wanted) {
+    for (const std::string& raw : tags) {
+      std::string tag = appstore::toLowerAscii(raw);
+      const std::string want = appstore::toLowerAscii(wanted);
+      if (tag == want) return true;
+      if ((want == "game" && tag == "games") || (want == "games" && tag == "game")) return true;
+      if ((want == "app" && tag == "apps") || (want == "apps" && tag == "app")) return true;
+      if ((want == "tool" && tag == "tools") || (want == "tools" && tag == "tool")) return true;
+    }
+    return false;
+  };
+  for (const appstore::InstalledApp& app : installed) {
+    std::string reason;
+    if (!appstore::isCompatible(app, touch, buttons, psram, appstore::RUNTIME_VERSION, reason)) continue;
+    if (hasTag(app.tags, "game")) hasShelfGames = true;
+    if (hasTag(app.tags, "app")) hasShelfApps = true;
+    if (hasTag(app.tags, "kids")) {
+      hasShelfKids = true;
+      kidsApps.push_back(ShelfApp{app.title, app.dir});
+    }
+  }
+}
+
+void HomeActivity::activateKidsSelection() {
+  if (selectorIndex >= 0 && selectorIndex < static_cast<int>(kidsApps.size())) {
+    const ShelfApp app = kidsApps[static_cast<size_t>(selectorIndex)];
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+    auto deck = makeUniqueNoThrow<DeckAppActivity>(renderer, mappedInput, app.dir, app.title);
+    if (!deck) {
+      LOG_ERR("HOME", "OOM: Deck app");
+      return;
+    }
+    startActivityForResult(std::move(deck), [this](const ActivityResult&) { requestUpdate(); });
+#endif
+    return;
+  }
+  onSettingsOpen();
 }
 
 void HomeActivity::loadRecentBooks(int maxBooks) {
@@ -275,12 +365,23 @@ void HomeActivity::onEnter() {
   // even when no SD plugins are installed yet so Plugin Hub can be installed
   // from inside the Plugins screen (or users can sideload plugins manually).
   hasPlugins = SETTINGS.pluginsEnabled != 0;
+  kidsHomeMode = SETTINGS.kidsHome != 0;
+  loadShelfApps();
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  if (UITheme::getInstance().hasCoverGridHome()) {
+  if (!kidsHomeMode && UITheme::getInstance().hasCoverGridHome()) {
     // Screen-lifetime interaction tables and component properties exceed the stack budget.
     coverGridUi = makeUniqueNoThrow<CoverGridHomeUi>(renderer);
     if (!coverGridUi) LOG_ERR("HOME", "OOM: cover grid UI; using standard home");
+  }
+  if (kidsHomeMode) {
+    coverGridUi.reset();
+    recentBooks.clear();
+    hasContinueReading = false;
+    buildMenuEntries();
+    selectorIndex = 0;
+    requestUpdate();
+    return;
   }
   loadRecentBooks(coverGridUi ? CoverGridHomeUi::MAX_BOOKS : metrics.homeRecentBooksCount);
   hasContinueReading = !recentBooks.empty();
@@ -297,9 +398,10 @@ void HomeActivity::onEnter() {
              (SETTINGS.uiTheme == CrossPointSettings::LYRA || SETTINGS.uiTheme == CrossPointSettings::COVER_GRID)) {
     continueReadingProgress = loadBookProgress(recentBooks.front().path);
   }
+  buildMenuEntries();
 
   const auto base = static_cast<int>(recentBooks.size());
-  selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem());
+  selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem);
 
   // Trigger first update
   requestUpdate();
@@ -356,12 +458,16 @@ void HomeActivity::loop() {
   const auto& metrics = UITheme::getInstance().getMetrics();
 
   auto activateSelection = [this] {
+    if (kidsHomeMode) {
+      activateKidsSelection();
+      return;
+    }
     if (selectorIndex < recentBooks.size()) {
       onRecentBookSelected(recentBooks[selectorIndex].path);
       return;
     }
     const int menuIndex = selectorIndex - static_cast<int>(recentBooks.size());
-    switch (indexToMenuItem(menuIndex, slotItem())) {
+    switch (indexToMenuItem(menuIndex)) {
       case HomeMenuItem::FILE_BROWSER:
         onFileBrowserOpen();
         break;
@@ -374,8 +480,23 @@ void HomeActivity::loop() {
       case HomeMenuItem::OPDS_BROWSER:
         onOpdsBrowserOpen();
         break;
+      case HomeMenuItem::STORE:
+        onStoreOpen();
+        break;
+      case HomeMenuItem::SHELF_GAMES:
+        activityManager.goToShelf("game", tr(STR_STORE_SHELF_GAMES));
+        break;
+      case HomeMenuItem::SHELF_APPS:
+        activityManager.goToShelf("app", tr(STR_STORE_SHELF_APPS));
+        break;
+      case HomeMenuItem::SHELF_KIDS:
+        activityManager.goToShelf("kids", tr(STR_STORE_SHELF_KIDS));
+        break;
       case HomeMenuItem::FILE_TRANSFER:
         onFileTransferOpen();
+        break;
+      case HomeMenuItem::TOOLS:
+        onToolsOpen();
         break;
       case HomeMenuItem::SETTINGS_MENU:
         onSettingsOpen();
@@ -416,6 +537,26 @@ void HomeActivity::loop() {
   // files missing from the SD card).
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) && hasContinueReading && !recentBooks.empty()) {
     onRecentBookSelected(recentBooks[0].path);
+    return;
+  }
+
+  if (kidsHomeMode) {
+    const int menuRowHeight = GUI.getMenuRowHeight(renderer);
+    int menuRow = -1;
+    const auto menuTouch = mappedInput.rowTouch(menuRow, metrics.homeTopPadding,
+                                                menuRowHeight + metrics.menuSpacing, menuCount, 0, INT32_MAX,
+                                                menuRowHeight);
+    if (menuTouch != MappedInputManager::RowTouch::None) {
+      if (menuTouch != MappedInputManager::RowTouch::Down) {
+        selectorIndex = menuRow;
+        haptic_feedback::touchAction();
+        activateSelection();
+      }
+      return;
+    }
+    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+      activateSelection();
+    }
     return;
   }
 
@@ -517,6 +658,34 @@ void HomeActivity::render(RenderLock&&) {
   const Rect content = UITheme::getInstance().getContentArea(renderer);
 
   renderer.clearScreen();
+  if (kidsHomeMode) {
+    const Rect content = UITheme::getInstance().getContentArea(renderer);
+    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.homeTopPadding - metrics.topPadding},
+                   tr(STR_STORE_SHELF_KIDS), nullptr, false);
+    std::vector<const char*> menuItems;
+    std::vector<UIIcon> menuIcons;
+    menuItems.reserve(kidsApps.size() + 1);
+    menuIcons.reserve(kidsApps.size() + 1);
+    for (const ShelfApp& app : kidsApps) {
+      menuItems.push_back(app.title.c_str());
+      menuIcons.push_back(Book);
+    }
+    menuItems.push_back(tr(STR_SETTINGS_TITLE));
+    menuIcons.push_back(Settings);
+    GUI.drawButtonMenu(
+        renderer,
+        Rect{content.x, metrics.homeTopPadding, content.width,
+             pageHeight - (metrics.headerHeight + metrics.homeTopPadding + metrics.verticalSpacing +
+                           metrics.buttonHintsHeight)},
+        static_cast<int>(menuItems.size()), selectorIndex,
+        [&menuItems](int index) { return std::string(menuItems[index]); },
+        [&menuIcons](int index) { return menuIcons[index]; });
+    const auto labels = mappedInput.mapLabels("", tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+    renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
+    firstRenderDone = true;
+    return;
+  }
   if (coverGridUi) {
     const auto drawGrid = [&] {
       renderer.clearScreen();
@@ -582,14 +751,61 @@ void HomeActivity::render(RenderLock&&) {
                           recentBooks, selectorIndex, coverRendered, coverBufferStored, bufferRestored,
                           std::bind(&HomeActivity::storeCoverBuffer, this), continueReadingProgress);
 
-  // Build menu items dynamically
-  std::vector<const char*> menuItems = {tr(STR_BROWSE_FILES), tr(STR_LIBRARY), tr(STR_FILE_TRANSFER),
-                                        tr(STR_SETTINGS_TITLE)};
-  std::vector<UIIcon> menuIcons = {Folder, Library, Transfer, Settings};
-
-  if (slotItem() != HomeMenuItem::NONE) {
-    menuItems.insert(menuItems.begin() + 2, hasPlugins ? tr(STR_PLUGINS) : tr(STR_OPDS_BROWSER));
-    menuIcons.insert(menuIcons.begin() + 2, hasPlugins ? Plugins : Book);
+  // Build menu items from the entries chosen in onEnter.
+  std::vector<const char*> menuItems;
+  std::vector<UIIcon> menuIcons;
+  for (const HomeMenuItem item : menuEntries) {
+    const char* label = "";
+    UIIcon icon = Book;
+    switch (item) {
+      case HomeMenuItem::FILE_BROWSER:
+        label = tr(STR_BROWSE_FILES);
+        icon = Folder;
+        break;
+      case HomeMenuItem::LIBRARY:
+        label = tr(STR_LIBRARY);
+        icon = Library;
+        break;
+      case HomeMenuItem::PLUGINS:
+        label = tr(STR_PLUGINS);
+        icon = Plugins;
+        break;
+      case HomeMenuItem::OPDS_BROWSER:
+        label = tr(STR_OPDS_BROWSER);
+        icon = Book;
+        break;
+      case HomeMenuItem::STORE:
+        label = tr(STR_STORE);
+        icon = Book;
+        break;
+      case HomeMenuItem::SHELF_GAMES:
+        label = tr(STR_STORE_SHELF_GAMES);
+        icon = Plugins;
+        break;
+      case HomeMenuItem::SHELF_APPS:
+        label = tr(STR_STORE_SHELF_APPS);
+        icon = Plugins;
+        break;
+      case HomeMenuItem::SHELF_KIDS:
+        label = tr(STR_STORE_SHELF_KIDS);
+        icon = Book;
+        break;
+      case HomeMenuItem::FILE_TRANSFER:
+        label = tr(STR_FILE_TRANSFER);
+        icon = Transfer;
+        break;
+      case HomeMenuItem::TOOLS:
+        label = tr(STR_STORE_TOOLS);
+        icon = Blocks;
+        break;
+      case HomeMenuItem::SETTINGS_MENU:
+      default:
+        label = tr(STR_SETTINGS_TITLE);
+        icon = Settings;
+        break;
+    }
+    menuItems.push_back(label);
+    menuIcons.push_back(icon);
   }
 
   if (metrics.homeContinueReadingInMenu && !recentBooks.empty()) {
@@ -635,3 +851,7 @@ void HomeActivity::onFileTransferOpen() { activityManager.goToFileTransfer(); }
 void HomeActivity::onOpdsBrowserOpen() { activityManager.goToBrowser(); }
 
 void HomeActivity::onPluginsOpen() { activityManager.goToPlugins(); }
+
+void HomeActivity::onStoreOpen() { activityManager.goToStore(); }
+
+void HomeActivity::onToolsOpen() { activityManager.goToTools(); }
