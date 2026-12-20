@@ -109,9 +109,29 @@ Last updated: 2026-12-20. The owner reads this first.
   [app-store.md](app-store.md). The Cover Grid Home theme keeps its five
   existing tabs and does not show Store, shelves or Tools.
 
+- **Step 7: CrossDeck-apps repository (started, not all apps ported).** Created
+  `E:\Programming\GitHub\CrossDeck-apps` as a git repository with
+  GPL-3.0-or-later `LICENSE`, `README.md`, a Makefile that builds every app
+  with `../CrossDeck/runtime/sdk` and runs host logic tests and desktop-runner
+  screen tests, `tools/make_catalog.py` (makes `dist/<app>.zip` packages and
+  refreshes `catalog.json` with real sizes/SHA-256 and
+  `https://github.com/hakarune/CrossDeck-apps/releases/download/<app>-<ver>/<app>.zip`
+  URLs), and `tests/run_screens.py`. Ported from CrossRetro so far, one per
+  commit in roadmap phase 5 order: Tic Tac Toe, 2048, Minesweeper. Each has
+  `logic.h` rules with a host test and a desktop-runner screen trace/expected
+  output; `make test-logic` (3 passed) and `make test-screens` (3 passed with
+  the CrossDeck `deck-run` and 480 x 800) pass. No GitHub repository, releases
+  or tags were created. The remaining CrossRetro apps listed in the
+  repository README (Sudoku, Solitaire, FreeCell, Checkers, Mancala, Chess,
+  the Kids apps, Calculator, Pomodoro, Notes, Flashcards, PET, Reading Quest
+  and the rest of the shelf) are not ported yet; Game Boy, Apple II and the
+  Z-machine are skipped as asked.
+
 ## Not done yet
 
-- Step 7: CrossDeck-apps repository and CrossRetro ports.
+- Step 7 remaining ports: the apps not listed as ported above. The repository
+  skeleton, build, test harness, package script and catalog format are ready
+  for them.
 
 ## Failed or blocked
 
@@ -215,6 +235,22 @@ Last updated: 2026-12-20. The owner reads this first.
   File Transfer, Calibre and USB Drive open their screens; LocalSend is
   greyed "Not available yet". Check the classic Home menu scrolls with the new
   rows on 480x800 and check the Cover Grid theme still opens its five tabs.
+- Apps: build `CrossDeck-apps` with `make`, copy `build/<app>/app.bin` and
+  `apps/<app>/manifest.json` to `/plugins/<id>/` on the card (the app-store
+  package zips are in `dist/` after `make packages`), and run each on both
+  boards:
+  - Tic Tac Toe: menu opens with Play vs Device / Two Players; Confirm starts;
+    keys and taps place marks; the device opponent plays O and never loses
+    against greedy play; Back returns to the menu and Back again exits; check
+    the grid fits and the cursor is visible.
+  - 2048: swipes and Prev/Next keys slide and merge tiles; Score updates;
+    Confirm starts a new game; a win banner and a loss banner appear when
+    reached; Back exits; check tile numbers stay inside cells on 480 x 800 and
+    800 x 480.
+  - Minesweeper: first tap is safe and opens a flood; Confirm digs; holding
+    Confirm (or long-press on touch) flags; flags show F; Back exits; a mine
+    shows the loss banner and Confirm starts a new field; check the 8 x 10
+    grid fits with the hints band on both boards.
 - Reading speed (step 5): on the X4, turn a text page in Normal mode with
   `LOG_LEVEL=2` and check the serial line says `Page render (tiled paired)`
   with `gray_render` and that `TIMING` `work` is lower than before. Compare
