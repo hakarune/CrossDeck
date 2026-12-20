@@ -45,12 +45,20 @@ target_link_libraries(test_shelf PRIVATE deck_shelf)
 target_compile_options(test_shelf PRIVATE -Wall -Wextra)
 add_test(NAME test_shelf COMMAND test_shelf)
 
+add_library(deck_http STATIC ${RUNTIME_FIRMWARE_DIR}/deck_http.cpp)
+target_include_directories(deck_http PUBLIC ${RUNTIME_FIRMWARE_DIR})
+target_compile_options(deck_http PRIVATE -Wall -Wextra)
+add_executable(test_http test_http.cpp)
+target_link_libraries(test_http PRIVATE deck_http)
+target_compile_options(test_http PRIVATE -Wall -Wextra)
+add_test(NAME test_http COMMAND test_http)
+
 add_executable(test_packing test_packing_generated.cpp)
 target_include_directories(test_packing PRIVATE ${RUNTIME_SDK_DIR} ${RUNTIME_FIRMWARE_DIR})
 target_compile_options(test_packing PRIVATE -Wall -Wextra)
 add_test(NAME test_packing COMMAND test_packing)
 
-add_executable(deck-run ${RUNTIME_DIR}/host/deck-run.cpp)
+add_executable(deck-run ${RUNTIME_DIR}/host/deck-run.cpp ${RUNTIME_FIRMWARE_DIR}/deck_http.cpp ${RUNTIME_FIRMWARE_DIR}/deck_paths.cpp)
 target_include_directories(deck-run PRIVATE ${RUNTIME_SDK_DIR} ${RUNTIME_FIRMWARE_DIR} ${RUNTIME_VM_DIR})
 target_link_libraries(deck-run PRIVATE deck_vm)
 target_compile_options(deck-run PRIVATE -Wall -Wextra)
@@ -71,6 +79,12 @@ if(RISCV_GCC)
       --runtime-dir ${RUNTIME_DIR}
       --build-dir ${CMAKE_CURRENT_BINARY_DIR}/sample-apps
       --expected-dir ${CMAKE_CURRENT_SOURCE_DIR}/expected
+      --riscv-gcc ${RISCV_GCC})
+  add_test(NAME DeckNetFixture
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_net_fixture.py
+      --runner $<TARGET_FILE:deck-run>
+      --runtime-dir ${RUNTIME_DIR}
+      --build-dir ${CMAKE_CURRENT_BINARY_DIR}/sample-apps
       --riscv-gcc ${RISCV_GCC})
 else()
   message(STATUS "riscv32-esp-elf-gcc not found; DeckSampleApps test is not added")

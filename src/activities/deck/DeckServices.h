@@ -193,6 +193,10 @@ class DeckServices {
   uint32_t textInputOutAddr = 0;
   uint32_t textInputOutCap = 0;
   char lineBuf[512] = {};
+  unsigned long pollBackStart = 0;
+  bool cancelByBack = false;
+
+  bool pollCancel();
 
   // Scratch buffers owned by the runtime; reused across calls, no per-call
   // heap use except temporary text copies for the renderer.

@@ -301,7 +301,7 @@ read and write.
 | 52 | `fs_app_dir(out path)` | 2 | the app's own folder, NUL-terminated; returns its length without the NUL |
 | 53 | `keystore(buf path, buf key, u32 expires)` | 5 | stores a secret for the app, outside its readable files, until `expires` (Unix seconds, 0 for never) |
 | 54 | `fs_read_at(buf path, u32 offset, out data)` | 2 | up to the buffer's capacity from `offset`; returns the bytes read, 0 at the end of the file |
-| 55 | `image_convert(buf src, buf dest, u16 height)` | 4 | a JPEG or PNG made a 1-bit BMP `height` rows tall (2 to 2,048) with the firmware's cover converter, scaled to fill a box 0.6 x `height` wide. A `.bmp` is copied. Blocks while it works. `DSN_ERR_FORMAT` for a picture it cannot read; on any error nothing is left at `dest` |
+| 55 | `image_convert(buf src, buf dest, u16 height)` | 4 | a JPEG or PNG made a 1-bit BMP `height` rows tall (2 to 2,048) with the firmware's cover converter, scaled to fill a box 0.6 x `height` wide. A `.bmp` is copied. Blocks while it works. `DSN_ERR_FORMAT` for a picture it cannot read; on any error nothing is left at `dest`. **CrossDeck defines:** the format is detected from the image bytes (BM, PNG or JPEG magic), `height` outside 2 to 2,048 is `DSN_ERR_INVALID`, and a successful call returns the BMP's length in bytes |
 
 #### Network (56 to 63), asynchronous
 
@@ -311,6 +311,12 @@ then one `Name: value` line per header, lines ended by `\n` or `\r\n`, at most
 method; a URL that is not printable or has a space; a header name that is not a
 token; an unprintable value; the headers `Host`, `Connection`,
 `Content-Length` and `Transfer-Encoding`, which the firmware sets itself.
+**CrossDeck defines:** the final line need not end with a newline; a blank line
+between headers is refused; leading and trailing spaces or tabs around a
+header value are trimmed; `fetch_to_sd` accepts only `GET`; `net_request`
+returns the status and body even for a non-2xx answer; failed requests return
+`DSN_ERR_IO`; Back cancelling `fetch_to_sd` is delivered as a BACK event the
+next time the app waits.
 
 | No. | Call | Phase | Does |
 | --- | --- | --- | --- |
@@ -359,9 +365,9 @@ contains `launcher`.
 | 100 | `book_progress(buf path)` | 3 | **CrossDeck defines:** percent read 0 to 100, or -1 for a book never opened |
 | 101 | `open_home(u8 dest)` | 3 | a home menu item: 0 files, 1 library, 2 plugins, 3 OPDS, 4 transfer, 5 settings |
 | 102 | `open_app(buf path)` | 3 | another app, by the path of its `app.bin` |
-| 103 | `wifi_connect()` | 4, async | joins a saved network |
+| 103 | `wifi_connect()` | 4, async | joins a saved network. **CrossDeck defines:** tries the last connected saved network, then the first saved one; `DSN_ERR_IO` when none is saved or the join fails within 15 seconds; Back or Home returns `DSN_ERR_CANCELLED` |
 | 104 | `recent_shelf(u32 first, u16 count, out list)` | 3 | rows of the shelf (recently opened, then recently added), from row `first`, at most 8 (`count` over 8 is `DSN_ERR_INVALID`). A row is `path\ttitle\tauthor\t-1\n`, or a lone `\n` for an entry that cannot be read; 0 means the end. Allow 1,027 bytes a row |
-| 105 | `book_cover(buf path, u16 height, out pixels)` | 4 | **CrossDeck defines:** the book's cover as 1-bit rows, most significant bit first, `height` rows tall; returns the width in pixels |
+| 105 | `book_cover(buf path, u16 height, out pixels)` | 4 | **CrossDeck defines:** the book's cover as 1-bit rows, most significant bit first, 1 = ink, each row padded to whole bytes, `height` rows tall; returns the width in pixels; uses the same thumbnails as the Home screen |
 
 ## 5. Coordinates and clipping
 

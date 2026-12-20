@@ -10,10 +10,13 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "deck.h"
+#include "deck_http.h"
+#include "deck_paths.h"
 #include "deck_vm.h"
 
 #define DECK_HANDLER HostServices
@@ -92,6 +95,8 @@ struct HostServices {
   int exit_code = 0;
   bool eof_reached = false;
   std::string fs_root;
+  std::string net_root;
+  std::string app_dir = "/app";
 
   bool range_ok(uint32_t addr, uint32_t len) const { return deck_range_ok(addr, len, mem_size) != 0; }
 
@@ -192,6 +197,70 @@ struct HostServices {
 
   std::string map_path(const std::string& guest_path) const {
     return fs_root + guest_path;
+  }
+
+  int32_t resolve_guest_path(uint32_t addr, uint32_t len, DeckPathAccess access, std::string& out) const {
+    if (len == 0 || len > 511 || !range_ok(addr, len)) return DSN_ERR_INVALID;
+    const char* p = reinterpret_cast<const char*>(vm->mem + addr);
+    const DeckPathResult r = deck_check_path(app_dir.c_str(), p, len, access);
+    if (r == DeckPathResult::Invalid) return DSN_ERR_INVALID;
+    if (r == DeckPathResult::Denied) return DSN_ERR_DENIED;
+    out.assign(p, len);
+    return 0;
+  }
+
+  static std::string fixture_path(const std::string& url, int& forced_status) {
+    forced_status = 0;
+    std::string rest = url;
+    const size_t scheme = rest.find("://");
+    if (scheme != std::string::npos) {
+      rest = rest.substr(scheme + 3);
+      const size_t slash = rest.find('/');
+      rest = slash == std::string::npos ? "/" : rest.substr(slash);
+    }
+    const size_t query = rest.find('?');
+    if (query != std::string::npos) rest.resize(query);
+    if (rest.empty()) rest = "/";
+    if (rest.rfind("/status/", 0) == 0) {
+      int code = 0;
+      size_t i = 8;
+      while (i < rest.size() && rest[i] >= '0' && rest[i] <= '9') {
+        code = code * 10 + (rest[i] - '0');
+        ++i;
+      }
+      if (i > 8) {
+        forced_status = code;
+        rest = i < rest.size() ? rest.substr(i) : "/";
+      }
+    }
+    return rest;
+  }
+
+  bool read_fixture(const std::string& url, int& status, std::vector<uint8_t>& body) const {
+    body.clear();
+    if (net_root.empty()) {
+      status = 0;
+      return false;
+    }
+    int forced = 0;
+    std::string path = fixture_path(url, forced);
+    status = forced ? forced : 200;
+    if (path.find("..") != std::string::npos) {
+      status = 404;
+      return true;
+    }
+    const std::string disk = net_root + path;
+    std::ifstream file(disk, std::ios::binary | std::ios::ate);
+    if (!file) {
+      if (!forced) status = 404;
+      return true;
+    }
+    const std::streamoff size = file.tellg();
+    if (size < 0) return false;
+    body.resize(static_cast<size_t>(size));
+    file.seekg(0);
+    if (size > 0 && !file.read(reinterpret_cast<char*>(body.data()), size)) return false;
+    return true;
   }
 
   // ---- Core -------------------------------------------------------------
@@ -541,31 +610,73 @@ struct HostServices {
 
   int32_t call_image_convert(uint32_t src_addr, uint32_t src_len, uint32_t dest_addr, uint32_t dest_len,
                              uint32_t height) {
-    (void)src_addr;
-    (void)src_len;
-    (void)dest_addr;
-    (void)dest_len;
-    (void)height;
+    if (!range_ok(src_addr, src_len) || !range_ok(dest_addr, dest_len)) return DSN_ERR_INVALID;
+    if (height < 2 || height > 2048) return DSN_ERR_INVALID;
+    if (src_len >= 2 && vm->mem[src_addr] == 'B' && vm->mem[src_addr + 1] == 'M') {
+      if (src_len > dest_len) return DSN_ERR_TOO_BIG;
+      std::memmove(vm->mem + dest_addr, vm->mem + src_addr, src_len);
+      return static_cast<int32_t>(src_len);
+    }
     return DSN_ERR_UNAVAILABLE;
   }
 
   int32_t call_net_request(uint32_t head_addr, uint32_t head_len, uint32_t body_addr, uint32_t body_len,
                            uint32_t resp_addr, uint32_t resp_len) {
-    (void)head_addr;
-    (void)head_len;
-    (void)body_addr;
-    (void)body_len;
-    (void)resp_addr;
-    (void)resp_len;
-    return DSN_ERR_UNAVAILABLE;
+    if (!range_ok(head_addr, head_len) || !range_ok(body_addr, body_len) || !range_ok(resp_addr, resp_len)) {
+      return DSN_ERR_INVALID;
+    }
+    if (resp_len < 4) return DSN_ERR_TOO_BIG;
+    auto req = std::make_unique<DeckHttpRequest>();
+    if (!deck_parse_http_request(reinterpret_cast<const char*>(vm->mem + head_addr), head_len, true, *req)) {
+      return DSN_ERR_INVALID;
+    }
+    int status = 0;
+    std::vector<uint8_t> body;
+    read_fixture(req->url(), status, body);
+    if (status == 0) return DSN_ERR_IO;
+    if (4u + body.size() > resp_len) return DSN_ERR_TOO_BIG;
+    vm->mem[resp_addr] = static_cast<uint8_t>(status);
+    vm->mem[resp_addr + 1] = static_cast<uint8_t>(status >> 8);
+    vm->mem[resp_addr + 2] = static_cast<uint8_t>(status >> 16);
+    vm->mem[resp_addr + 3] = static_cast<uint8_t>(status >> 24);
+    if (!body.empty()) std::memcpy(vm->mem + resp_addr + 4, body.data(), body.size());
+    return static_cast<int32_t>(4 + body.size());
   }
 
   int32_t call_fetch_to_sd(uint32_t request_addr, uint32_t request_len, uint32_t dest_addr, uint32_t dest_len) {
-    (void)request_addr;
-    (void)request_len;
-    (void)dest_addr;
-    (void)dest_len;
-    return DSN_ERR_UNAVAILABLE;
+    if (!range_ok(request_addr, request_len) || !range_ok(dest_addr, dest_len)) return DSN_ERR_INVALID;
+    auto req = std::make_unique<DeckHttpRequest>();
+    if (!deck_parse_http_request(reinterpret_cast<const char*>(vm->mem + request_addr), request_len, false, *req)) {
+      return DSN_ERR_INVALID;
+    }
+    std::string path;
+    const int32_t pr = resolve_guest_path(dest_addr, dest_len, DeckPathAccess::Write, path);
+    if (pr < 0) return pr;
+    int status = 0;
+    std::vector<uint8_t> body;
+    if (!read_fixture(req->url(), status, body)) return DSN_ERR_IO;
+    if (status == 401 || status == 403) return DSN_ERR_DENIED;
+    if (status < 200 || status >= 300 || body.empty()) return DSN_ERR_IO;
+    std::error_code ec;
+    const std::string disk = map_path(path);
+    std::filesystem::create_directories(std::filesystem::path(disk).parent_path(), ec);
+    const std::string part = disk + ".part";
+    {
+      std::ofstream out(part, std::ios::binary | std::ios::trunc);
+      if (!out) return DSN_ERR_IO;
+      out.write(reinterpret_cast<const char*>(body.data()), static_cast<std::streamsize>(body.size()));
+      if (!out) {
+        out.close();
+        std::filesystem::remove(part, ec);
+        return DSN_ERR_IO;
+      }
+    }
+    std::filesystem::rename(part, disk, ec);
+    if (ec) {
+      std::filesystem::remove(part, ec);
+      return DSN_ERR_IO;
+    }
+    return static_cast<int32_t>(body.size());
   }
 
   int32_t call_hash(uint32_t algo, uint32_t data_addr, uint32_t data_len, uint32_t digest_addr,
@@ -697,7 +808,7 @@ struct HostServices {
     (void)path_len;
     return DSN_ERR_UNAVAILABLE;
   }
-  int32_t call_wifi_connect() { return DSN_ERR_UNAVAILABLE; }
+  int32_t call_wifi_connect() { return net_root.empty() ? DSN_ERR_IO : 0; }
   int32_t call_recent_shelf(uint32_t first, uint32_t count, uint32_t list_addr, uint32_t list_len) {
     (void)first;
     (void)count;
@@ -778,6 +889,7 @@ int main(int argc, char** argv) {
   services.rng = env_u32("DECK_RANDOM_SEED", 0xC0FFEEu);
   services.refresh_mode = env_u32("DECK_REFRESH_MODE", 2);
   if (const char* root = std::getenv("DECK_FS_ROOT")) services.fs_root = root;
+  if (const char* root = std::getenv("DECK_NET_ROOT")) services.net_root = root;
 
   for (;;) {
     const DeckRunResult result = deck_vm_run(&vm, DECK_VM_SLICE_INSTRUCTIONS);

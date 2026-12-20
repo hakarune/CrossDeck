@@ -49,9 +49,20 @@ Last updated: 2026-12-20. The owner reads this first.
   (verified locally by compiling the same test body with the stub headers).
   Both boards build. Host runtime tests: 8/8 pass.
 
+- **Step 2, runtime phase 4.** `net_request`, `fetch_to_sd` and
+  `wifi_connect` through the firmware's `SecureHttpClient`/`pluginhttp`
+  helpers and saved-network store, with Back/Home cancellation polled during
+  waits and transfers (a Back that cancels `fetch_to_sd` is queued as a BACK
+  event). `image_convert` uses temporary files in the app folder with the
+  existing JPEG/PNG 1-bit converters (BMP copied); `book_cover` generates the
+  Home-screen thumbnails and returns 1-bit ink rows. Request text checks live
+  in `runtime/firmware/deck_http.cpp` with host tests for every refusal; the
+  desktop runner serves `DECK_NET_ROOT` for `net_request`/`fetch_to_sd`/
+  `wifi_connect`, tested by `DeckNetFixture` (a netcheck app also covers old
+  file preservation and denied paths).
+
 ## Not done yet
 
-- Step 2: runtime phases 4 and 5 (network/pictures, hash/aes_cbc/keystore).
 - Step 3: refresh modes (Super, Fast, Normal, Pristine) and shortcut.
 - Step 4: turbo (X4 Pro only, build flag).
 - Step 5: reading speed work and measurements.
@@ -102,3 +113,18 @@ Last updated: 2026-12-20. The owner reads this first.
   - Event hooks: a `device.json` under an app folder with `events` `app` hooks
     writes `app-events.jsonl` in the app's folder; mode `launch` opens the app;
     `reader.end` replaces end of book.
+- Runtime phase 4:
+  - With Wi-Fi saved: `wifi_connect` joins the last network; without Wi-Fi it
+    returns `DSN_ERR_IO`. Pressing Back or Home during the join returns
+    `DSN_ERR_CANCELLED`.
+  - `net_request` GET/POST/PUT against a local test server (craft a response
+    larger than the buffer for `DSN_ERR_TOO_BIG`; check refused requests send
+    nothing); Back during a slow response returns `DSN_ERR_CANCELLED`.
+  - `fetch_to_sd` saves a file, leaves an older file alone on failure or
+    cancel, returns `DSN_ERR_DENIED` on 401/403, and a Back that cancelled it
+    arrives as a BACK event on the next `wait_event`.
+  - `image_convert` on a JPEG/PNG/BMP in app memory (BMP copied, height range
+    checked, bad data returns `DSN_ERR_FORMAT` and writes nothing);
+    `book_cover` on an EPUB, XTC and a TXT with companion cover (pixel
+    polarity, width and height).
+

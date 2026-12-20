@@ -6,7 +6,14 @@
 #include <ArduinoJson.h>
 #include <BoardConfig.h>
 #include <BatteryMonitor.h>
+#include <Bitmap.h>
 #include <EpdFontFamily.h>
+#include <Epub.h>
+#include <FsHelpers.h>
+#include <JpegToBmpConverter.h>
+#include <PngToBmpConverter.h>
+#include <Txt.h>
+#include <Xtc.h>
 #include <HalClock.h>
 #include <HalDisplay.h>
 #include <HalFrontlight.h>
@@ -16,8 +23,11 @@
 #include <LibraryIndexFile.h>
 #include <Logging.h>
 #include <Memory.h>
+#include "util/PluginHttp.h"
 #include <RecentBooksStore.h>
 #include <TrustedTime.h>
+#include <WiFi.h>
+#include <WifiCredentialStore.h>
 #include <esp_mac.h>
 #include <esp_random.h>
 
@@ -30,6 +40,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -38,6 +49,8 @@
 
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "deck_http.h"
+#include "util/TaskWatchdog.h"
 #include "util/BookProgress.h"
 #include "util/PluginLocations.h"
 #include "deck_shelf.h"
@@ -816,17 +829,267 @@ int32_t DeckServices::call_fs_read_at(uint32_t path_addr, uint32_t path_len, uin
   return static_cast<int32_t>(got);
 }
 
-int32_t DeckServices::call_image_convert(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
-  return DSN_ERR_UNAVAILABLE;
+int32_t DeckServices::call_image_convert(uint32_t src_addr, uint32_t src_len, uint32_t dest_addr, uint32_t dest_len,
+                                         uint32_t height) {
+  if (!guest_ok(src_addr, src_len) || !guest_ok(dest_addr, dest_len)) return DSN_ERR_INVALID;
+  if (height < 2 || height > 2048) return DSN_ERR_INVALID;
+  if (src_len < 2) return DSN_ERR_FORMAT;
+  const uint8_t* src = vm.mem + src_addr;
+  // A BMP is copied as it is.
+  if (src[0] == 'B' && src[1] == 'M') {
+    if (src_len > dest_len) return DSN_ERR_TOO_BIG;
+    std::memmove(vm.mem + dest_addr, src, src_len);
+    return static_cast<int32_t>(src_len);
+  }
+  bool isPng = false, isJpeg = false;
+  if (src_len >= 8 && src[0] == 0x89 && src[1] == 'P' && src[2] == 'N' && src[3] == 'G' && src[4] == 0x0D &&
+      src[5] == 0x0A && src[6] == 0x1A && src[7] == 0x0A) {
+    isPng = true;
+  } else if (src_len >= 3 && src[0] == 0xFF && src[1] == 0xD8 && src[2] == 0xFF) {
+    isJpeg = true;
+  }
+  if (!isPng && !isJpeg) return DSN_ERR_FORMAT;
+
+  const std::string srcPath = appDir + "/.deck_img_src";
+  const std::string dstPath = appDir + "/.deck_img_dst";
+  Storage.remove(srcPath.c_str());
+  Storage.remove(dstPath.c_str());
+  {
+    HalFile file;
+    if (!Storage.openFileForWrite("DECK", srcPath, file)) return DSN_ERR_IO;
+    if (file.write(src, src_len) != src_len) {
+      file.close();
+      Storage.remove(srcPath.c_str());
+      return DSN_ERR_IO;
+    }
+    file.close();
+  }
+  bool ok = false;
+  {
+    HalFile in;
+    HalFile out;
+    if (Storage.openFileForRead("DECK", srcPath, in) && Storage.openFileForWrite("DECK", dstPath, out)) {
+      const int targetWidth = static_cast<int>(height * 0.6f);
+      if (isJpeg) {
+        ok = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(in, out, targetWidth, static_cast<int>(height));
+      } else {
+        ok = PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(in, out, targetWidth, static_cast<int>(height));
+      }
+      in.close();
+      out.close();
+    } else {
+      if (in.isOpen()) in.close();
+      if (out.isOpen()) out.close();
+    }
+  }
+  Storage.remove(srcPath.c_str());
+  if (!ok) {
+    Storage.remove(dstPath.c_str());
+    return DSN_ERR_FORMAT;
+  }
+  int32_t result = DSN_ERR_IO;
+  {
+    HalFile file;
+    if (Storage.openFileForRead("DECK", dstPath, file)) {
+      const uint64_t size = file.fileSize64();
+      if (size > dest_len) {
+        result = DSN_ERR_TOO_BIG;
+      } else if (file.read(vm.mem + dest_addr, static_cast<size_t>(size)) != static_cast<int>(size)) {
+        result = DSN_ERR_IO;
+      } else {
+        result = static_cast<int32_t>(size);
+      }
+      file.close();
+    }
+  }
+  Storage.remove(dstPath.c_str());
+  return result;
 }
 
 // ---- Network -------------------------------------------------------------
 
-int32_t DeckServices::call_net_request(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
-  return DSN_ERR_UNAVAILABLE;
+bool DeckServices::pollCancel() {
+  mappedInput.update();
+  cancelByBack = false;
+  if (mappedInput.isPressed(MappedInputManager::Button::Back)) {
+    if (pollBackStart == 0) pollBackStart = millis();
+    if (millis() - pollBackStart >= 1000) {
+      exitRequested = true;
+      cancelByBack = true;
+      return true;
+    }
+  } else {
+    pollBackStart = 0;
+  }
+  if (mappedInput.wasBackGesture()) {
+    cancelByBack = true;
+    return true;
+  }
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    cancelByBack = true;
+    return true;
+  }
+  if (mappedInput.hasTouch()) {
+    int x = 0;
+    int y = 0;
+    if (mappedInput.wasScreenTapped(x, y) && isBackTapLogical(x, y)) {
+      cancelByBack = true;
+      return true;
+    }
+  }
+  if (mappedInput.wasHomeGesture()) return true;
+  return false;
 }
 
-int32_t DeckServices::call_fetch_to_sd(uint32_t, uint32_t, uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
+int32_t DeckServices::call_net_request(uint32_t head_addr, uint32_t head_len, uint32_t body_addr, uint32_t body_len,
+                                       uint32_t resp_addr, uint32_t resp_len) {
+  if (!guest_ok(head_addr, head_len) || !guest_ok(body_addr, body_len) || !guest_ok(resp_addr, resp_len)) {
+    return DSN_ERR_INVALID;
+  }
+  if (resp_len < 4) return DSN_ERR_TOO_BIG;
+  // Temporary request parse (about 4 KB) and response staging so a too-big or
+  // failed call leaves the app's buffer unchanged; both freed on return.
+  auto req = makeUniqueNoThrow<DeckHttpRequest>();
+  if (!req) return DSN_ERR_IO;
+  if (!deck_parse_http_request(reinterpret_cast<const char*>(vm.mem + head_addr), head_len, true, *req)) {
+    return DSN_ERR_INVALID;
+  }
+  auto staged = makeUniqueNoThrow<uint8_t[]>(resp_len);
+  if (!staged) return DSN_ERR_IO;
+  pluginhttp::Headers headers;
+  headers.reserve(req->header_count);
+  for (uint16_t i = 0; i < req->header_count; ++i) {
+    headers.emplace_back(req->name(req->headers[i]), req->value(req->headers[i]));
+  }
+  std::string body;
+  if (body_len > 0) body.assign(reinterpret_cast<const char*>(vm.mem + body_addr), body_len);
+  pollBackStart = 0;
+  bool cancelled = false;
+  bool aborted = false;
+  bool overflow = false;
+  bool complete = false;
+  int status = 0;
+  size_t bodyGot = 0;
+  auto shouldAbort = [&]() {
+    if (pollCancel()) {
+      aborted = true;
+      return true;
+    }
+    return false;
+  };
+  auto onStart = [&](int st, const pluginhttp::Headers&, long) {
+    status = st;
+    return true;
+  };
+  auto onData = [&](const uint8_t* data, size_t len) {
+    if (pollCancel()) {
+      cancelled = true;
+      return false;
+    }
+    if (len > resp_len - 4 - bodyGot) {
+      overflow = true;
+      return false;
+    }
+    std::memcpy(staged.get() + 4 + bodyGot, data, len);
+    bodyGot += len;
+    return true;
+  };
+  const int result = pluginhttp::requestStream(nullptr, req->url(), req->method_name(), body, headers, onStart, onData,
+                                               complete, shouldAbort);
+  const bool byBack = cancelByBack;
+  if (cancelled || aborted) {
+    if (!exitRequested && byBack) pushEvent(DSN_EV_BACK);
+    return DSN_ERR_CANCELLED;
+  }
+  if (overflow) return DSN_ERR_TOO_BIG;
+  if (result < 0 || !complete || status <= 0) return DSN_ERR_IO;
+  write_u32(resp_addr, static_cast<uint32_t>(status));
+  if (bodyGot > 0) std::memcpy(vm.mem + resp_addr + 4, staged.get() + 4, bodyGot);
+  return static_cast<int32_t>(4 + bodyGot);
+}
+
+int32_t DeckServices::call_fetch_to_sd(uint32_t request_addr, uint32_t request_len, uint32_t dest_addr,
+                                       uint32_t dest_len) {
+  if (!guest_ok(request_addr, request_len) || !guest_ok(dest_addr, dest_len)) return DSN_ERR_INVALID;
+  auto req = makeUniqueNoThrow<DeckHttpRequest>();
+  if (!req) return DSN_ERR_IO;
+  if (!deck_parse_http_request(reinterpret_cast<const char*>(vm.mem + request_addr), request_len, false, *req)) {
+    return DSN_ERR_INVALID;
+  }
+  const int32_t pr = resolve_path(dest_addr, dest_len, DeckPathAccess::Write);
+  if (pr < 0) return pr;
+  const std::string destPath(pathBuf);
+  const std::string partPath = destPath + ".part";
+  pluginhttp::Headers headers;
+  headers.reserve(req->header_count);
+  for (uint16_t i = 0; i < req->header_count; ++i) {
+    headers.emplace_back(req->name(req->headers[i]), req->value(req->headers[i]));
+  }
+  Storage.remove(partPath.c_str());
+  HalFile part;
+  if (!Storage.openFileForWrite("DECK", partPath, part)) return DSN_ERR_IO;
+  pollBackStart = 0;
+  bool cancelled = false;
+  bool aborted = false;
+  bool denied = false;
+  bool badStatus = false;
+  bool writeFailed = false;
+  bool complete = false;
+  int status = 0;
+  size_t saved = 0;
+  auto shouldAbort = [&]() {
+    if (pollCancel()) {
+      aborted = true;
+      return true;
+    }
+    return false;
+  };
+  auto onStart = [&](int st, const pluginhttp::Headers&, long) {
+    status = st;
+    if (st == 401 || st == 403) {
+      denied = true;
+      return false;
+    }
+    if (st < 200 || st >= 300) {
+      badStatus = true;
+      return false;
+    }
+    return true;
+  };
+  auto onData = [&](const uint8_t* data, size_t len) {
+    if (pollCancel()) {
+      cancelled = true;
+      return false;
+    }
+    if (part.write(data, len) != len) {
+      writeFailed = true;
+      return false;
+    }
+    saved += len;
+    return true;
+  };
+  pluginhttp::requestStream(nullptr, req->url(), "GET", "", headers, onStart, onData, complete, shouldAbort);
+  part.close();
+  const bool byBack = cancelByBack;
+  if (cancelled || aborted) {
+    Storage.remove(partPath.c_str());
+    if (!exitRequested && byBack) pushEvent(DSN_EV_BACK);
+    return DSN_ERR_CANCELLED;
+  }
+  if (denied) {
+    Storage.remove(partPath.c_str());
+    return DSN_ERR_DENIED;
+  }
+  if (writeFailed || badStatus || status <= 0 || !complete || saved == 0) {
+    Storage.remove(partPath.c_str());
+    return DSN_ERR_IO;
+  }
+  if (!Storage.replaceFile(partPath.c_str(), destPath.c_str())) {
+    Storage.remove(partPath.c_str());
+    return DSN_ERR_IO;
+  }
+  return static_cast<int32_t>(saved);
+}
 
 // ---- Crypto (RSA and PKCS#12 stay unavailable) ---------------------------
 
@@ -1013,7 +1276,47 @@ int32_t DeckServices::call_open_app(uint32_t path_addr, uint32_t path_len) {
   return 0;
 }
 
-int32_t DeckServices::call_wifi_connect() { return DSN_ERR_UNAVAILABLE; }
+int32_t DeckServices::call_wifi_connect() {
+  if (WiFi.status() == WL_CONNECTED) return 0;
+  WIFI_STORE.loadFromFile();
+  if (WIFI_STORE.getCredentialCount() == 0) return DSN_ERR_IO;
+  const std::string last = WIFI_STORE.getLastConnectedSsid();
+  auto cred = last.empty() ? std::nullopt : WIFI_STORE.findCredential(last);
+  if (!cred) cred = WIFI_STORE.getCredentialAt(0);
+  if (!cred) return DSN_ERR_IO;
+  WiFi.mode(WIFI_STA);
+  WiFi.persistent(false);
+  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
+  WiFi.disconnect(true, true);
+  delay(100);
+  WiFi.begin(cred->ssid.c_str(), cred->password.c_str());
+  pollBackStart = 0;
+  bool cancelled = false;
+  const unsigned long deadline = millis() + 15000;
+  while (WiFi.status() != WL_CONNECTED) {
+    if (pollCancel()) {
+      cancelled = true;
+      break;
+    }
+    if (static_cast<long>(millis() - deadline) >= 0) break;
+    resetTaskWatchdogIfSubscribed();
+    delay(50);
+  }
+  if (cancelled) {
+    WiFi.disconnect(false);
+    delay(30);
+    return DSN_ERR_CANCELLED;
+  }
+  if (WiFi.status() != WL_CONNECTED) {
+    WiFi.disconnect(false);
+    delay(30);
+    return DSN_ERR_IO;
+  }
+  WIFI_STORE.setLastConnectedSsid(cred->ssid);
+  WiFi.setSleep(false);
+  return 0;
+}
 
 int32_t DeckServices::call_recent_shelf(uint32_t first, uint32_t count, uint32_t list_addr, uint32_t list_len) {
   if (count > 8) return DSN_ERR_INVALID;
@@ -1070,8 +1373,68 @@ int32_t DeckServices::call_recent_shelf(uint32_t first, uint32_t count, uint32_t
                            reinterpret_cast<char*>(vm.mem + list_addr), list_len);
 }
 
-int32_t DeckServices::call_book_cover(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
-  return DSN_ERR_UNAVAILABLE;
+int32_t DeckServices::call_book_cover(uint32_t path_addr, uint32_t path_len, uint32_t height, uint32_t pixels_addr,
+                                      uint32_t pixels_len) {
+  if (height < 2 || height > 2048) return DSN_ERR_INVALID;
+  if (!guest_ok(pixels_addr, pixels_len)) return DSN_ERR_INVALID;
+  const int32_t pr = resolve_path(path_addr, path_len, DeckPathAccess::Read);
+  if (pr < 0) return pr;
+  const std::string bookPath(pathBuf);
+  if (!Storage.exists(bookPath.c_str())) return DSN_ERR_IO;
+  std::string bmpPath;
+  if (FsHelpers::hasReflowableBookExtension(bookPath)) {
+    auto epub = makeUniqueNoThrow<Epub>(bookPath, "/.crosspoint");
+    if (!epub) return DSN_ERR_IO;
+    if (Txt::isTxtOrMd(bookPath)) {
+      const std::string companion = Txt::findCompanionCoverImage(bookPath);
+      if (companion.empty()) return DSN_ERR_IO;
+      epub->setupCacheDir();
+      bmpPath = epub->getThumbBmpPath(height);
+      if (!Storage.exists(bmpPath.c_str()) &&
+          !Txt::convertCoverImageToBmp(companion, bmpPath, static_cast<int>(height))) {
+        return DSN_ERR_IO;
+      }
+    } else {
+      const bool cacheLoaded = epub->load(false, true);
+      const bool ok = cacheLoaded ? epub->generateThumbBmp(static_cast<int>(height))
+                                  : epub->generateThumbBmpFromSource(static_cast<int>(height));
+      if (!ok) return DSN_ERR_IO;
+      bmpPath = epub->getThumbBmpPath(height);
+    }
+  } else if (FsHelpers::hasXtcExtension(bookPath)) {
+    auto xtc = makeUniqueNoThrow<Xtc>(bookPath, "/.crosspoint");
+    if (!xtc || !xtc->load()) return DSN_ERR_IO;
+    bmpPath = xtc->getThumbBmpPath(height);
+    if (!Storage.exists(bmpPath.c_str()) && !xtc->generateThumbBmp(static_cast<int>(height))) return DSN_ERR_IO;
+  } else {
+    return DSN_ERR_FORMAT;
+  }
+  HalFile file;
+  if (!Storage.openFileForRead("DECK", bmpPath, file)) return DSN_ERR_IO;
+  Bitmap bmp(file);
+  if (bmp.parseHeaders() != BmpReaderError::Ok) return DSN_ERR_FORMAT;
+  const int width = bmp.getWidth();
+  const int srcHeight = bmp.getHeight();
+  if (width <= 0 || srcHeight <= 0) return DSN_ERR_FORMAT;
+  const uint32_t rowBytes = (static_cast<uint32_t>(width) + 7u) / 8u;
+  const uint64_t need = static_cast<uint64_t>(rowBytes) * height;
+  if (need > pixels_len) return DSN_ERR_TOO_BIG;
+  // Temporary row buffers for the BMP reader (row buffer and one grayscale row).
+  auto scratch = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(bmp.getRowBytes()) + static_cast<size_t>(width));
+  if (!scratch) return DSN_ERR_IO;
+  uint8_t* rowBuffer = scratch.get();
+  uint8_t* gray = scratch.get() + bmp.getRowBytes();
+  uint8_t* out = vm.mem + pixels_addr;
+  for (uint32_t y = 0; y < height; ++y) {
+    const int srcY = static_cast<int>((static_cast<uint64_t>(y) * srcHeight) / height);
+    if (bmp.readRowGray(srcY, gray, rowBuffer) != BmpReaderError::Ok) return DSN_ERR_FORMAT;
+    uint8_t* rowOut = out + static_cast<uint64_t>(y) * rowBytes;
+    std::memset(rowOut, 0, rowBytes);
+    for (int x = 0; x < width; ++x) {
+      if (gray[x] < 128) rowOut[x >> 3] |= static_cast<uint8_t>(0x80u >> (x & 7));
+    }
+  }
+  return width;
 }
 
 int32_t DeckServices::call_reading_stats(uint32_t stats_addr, uint32_t stats_len) {
