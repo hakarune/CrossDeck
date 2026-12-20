@@ -1,0 +1,107 @@
+# The app store: catalogs you choose
+
+CrossDeck has no store server of its own and no catalog built in. The reader
+adds **catalog links**: each is the address of a JSON file listing apps. The
+store reads those files only when the reader asks it to (Check for updates,
+or opening a catalog), and downloads only what the reader picks.
+
+This keeps the device local and private: nothing is fetched on a schedule,
+and nothing is sent but the requests for the files themselves.
+
+## A catalog
+
+A catalog is one JSON file anyone can host: a GitHub release asset, GitHub
+Pages, any web server, or a file on the card.
+
+```json
+{
+  "catalog": 1,
+  "name": "CrossDeck Games",
+  "description": "Games ported from CrossRetro.",
+  "homepage": "https://github.com/hakarune/crossdeck-apps",
+  "apps": [
+    {
+      "id": "io.github.hakarune.mancala",
+      "title": "Mancala",
+      "description": "Sow seeds round the board. Three levels, or two players.",
+      "version": "1.0.2",
+      "tags": ["game", "kids"],
+      "requires": [],
+      "min_runtime": "1.0",
+      "size": 48213,
+      "sha256": "9f2c...e1",
+      "url": "https://github.com/hakarune/crossdeck-apps/releases/download/mancala-1.0.2/mancala.zip",
+      "icon": "https://github.com/hakarune/crossdeck-apps/releases/download/mancala-1.0.2/icon.png",
+      "website": "https://github.com/hakarune/crossdeck-apps/tree/main/mancala",
+      "authors": ["Ace Elliott"],
+      "changes": "Fixes the seed count after a capture."
+    }
+  ]
+}
+```
+
+| Key | Needed | Meaning |
+| --- | --- | --- |
+| `catalog` | yes | the format version, `1` |
+| `name` | yes | shown in the store's list of catalogs |
+| `apps[].id` | yes | the app's reverse-DNS id, as in its manifest |
+| `apps[].title`, `description` | yes | shown in the list |
+| `apps[].version` | yes | `major.minor.patch`; newer than the installed one means an update |
+| `apps[].url` | yes | the package (below) |
+| `apps[].sha256` | yes | the package's SHA-256, in hex. A download that does not match is deleted and reported |
+| `apps[].size` | yes | the package's size in bytes, checked before and after download |
+| `apps[].tags`, `requires`, `min_runtime` | no | as in the manifest; apps the board cannot run are shown greyed with the reason |
+| the rest | no | the detail page |
+
+## A package
+
+A zip of the app's folder: `app.bin`, `manifest.json`, and optionally
+`icon.png` and any starting data. The store:
+
+1. downloads it to `/.crossdeck/store/tmp/`;
+2. checks the size and the SHA-256;
+3. checks that the zip holds `app.bin` and a `manifest.json` whose `id` and
+   `version` match the catalog entry, and no path that is absolute or has
+   `..`;
+4. unpacks it to `/plugins/<id>/`, **keeping the files the app wrote** (any
+   file not in the package stays), so an update keeps saves and settings;
+5. deletes the temporary file.
+
+Removing an app deletes its folder after asking, saying that its saves go
+with it.
+
+## On the device
+
+**Home, Store**:
+
+- **Catalogs**: the list of catalog links. Add one by typing it on the
+  keyboard, or from the web page (below). Each can be removed.
+- **Browse**: every app from every catalog, filtered by tag (Games, Apps,
+  Kids...) and by what this board can run. The same id in two catalogs shows
+  once, from the catalog added first.
+- **Updates**: installed apps with a newer version in a catalog. Update one,
+  or all.
+- **Installed**: everything in `/plugins/`, with Remove.
+
+Catalog links live in `/.crossdeck/store/catalogs.json`. Downloaded catalogs
+are cached there too, so Browse works without Wi-Fi until the next check.
+
+## From the computer
+
+CrossPoint's web page on the device (File Transfer) gets a Store tab: paste a
+catalog link, see what is installed, install a package zip from the computer
+without a catalog.
+
+## Trust
+
+A catalog's apps run in the sandbox (spec 2.2 and 7): they cannot reach
+firmware memory, other apps' folders or the firmware's settings. The SHA-256
+in the catalog only proves the package is the one the catalog meant. It is
+not a signature. Signed catalogs (an Ed25519 key per catalog, pinned when the
+link is added) are a later step.
+
+## Compatibility with CrossPoint's Plugin Hub
+
+CrossPoint's Plugin Hub uses its own catalog format for browser and
+`device.json` plugins. A later step can let the store read those catalogs as
+well, listing only entries that contain an `app.bin`.

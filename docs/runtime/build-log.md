@@ -1,0 +1,9 @@
+# Runtime build log
+
+One line per working session on the runtime (clean-room.md, rule 5): the date,
+who worked (which agent or person), what was built, and every source read
+beyond this repository and the RISC-V specification.
+
+| Date | Who | Built | Read beyond the repo |
+| --- | --- | --- | --- |
+| 2026-12-20 | Claude (spec writer) | `docs/runtime/` and `docs/crossdeck/`: no code | Dessen's public README, `docs/writing-apps.md`, `docs/architecture.md`, `docs/instruction-sets.md`, `docs/alternatives.md`, `abi/freeink.api`, `sdk/dessen_abi.h`, `sdk/dessen_calls.h`, `sdk/crt0.S`, `sdk/app.ld`; CrossPoint's `feat/dessen-apps` file list and `DessenAppActivity.h`. As spec writer only: this session must not write runtime code |

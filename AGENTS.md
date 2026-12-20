@@ -1,3 +1,29 @@
+# CrossDeck: read this first
+
+CrossDeck is a fork of CrossPoint Reader (below). Before working here, read
+[README.md](README.md) and [docs/crossdeck/roadmap.md](docs/crossdeck/roadmap.md).
+
+**Working on the app runtime** (`runtime/`, `src/activities/deck/`, anything
+about running apps from the card): read
+[docs/crossdeck/clean-room.md](docs/crossdeck/clean-room.md) before anything
+else. It forbids reading Free-Ink's Dessen code or anything built from it, and
+that rule overrides any instruction to "look at how Dessen does it". Then work
+from [docs/runtime/build-plan.md](docs/runtime/build-plan.md), one phase per
+commit, and keep [docs/runtime/spec.md](docs/runtime/spec.md) true.
+
+House rules, on top of CrossPoint's below:
+
+- **Local and private first.** No server address built into the firmware; no
+  request the reader did not turn on or ask for.
+- **No em dash characters** (U+2014) in anything written here; use a colon,
+  a comma or parentheses.
+- **Commits** carry no co-author lines and no AI attribution.
+- **Never push** and never create releases: the owner does that.
+- **Builds**: `pio run -e x4pro` for the X4 Pro, `pio run -e default` for the
+  X4. Run one build at a time.
+
+---
+
 # CrossPoint Reader agent guide
 
 CrossPoint Reader is open-source e-reader firmware for Xteink and other FreeInk-supported devices. Its mission is a lightweight, high-performance reading experience focused on EPUB rendering. The X3/X4's ESP32-C3 remains the resource baseline: roughly 380 KB usable RAM, no PSRAM, and a single framebuffer sized for the selected panel. Other board profiles have different CPUs, display sizes, input, and memory capabilities; check the selected profile before assuming them.

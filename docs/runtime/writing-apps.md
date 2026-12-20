@@ -1,0 +1,192 @@
+# Writing a CrossDeck app
+
+A CrossDeck app is a small C program compiled for RISC-V and copied to the SD
+card. The firmware runs it in a sandbox and lends it the screen, the keys and
+the touch panel. You never reflash the device to add or update one.
+
+The calls and their exact behaviour are in [spec.md](spec.md). This page is how
+to use them.
+
+## What you need
+
+- **The RISC-V compiler that PlatformIO already installs** for the ESP32-C3:
+  `~/.platformio/packages/toolchain-riscv32-esp/bin/riscv32-esp-elf-gcc`
+  (on Windows, under `%USERPROFILE%\.platformio\packages\`). Building CrossDeck
+  for the X4 once fetches it.
+- **The app SDK in this repository**, `runtime/sdk/`: `deck.h` (the calls and
+  constants), `start.S` (the image header and start-up code) and `app.ld` (the
+  memory layout). Phase 1 of [build-plan.md](build-plan.md) writes them.
+- **The desktop runner**, `runtime/host/`, which runs an app on your computer
+  and prints what it draws. Also phase 1.
+
+## Hello
+
+```c
+#include "deck.h"
+
+int main(void) {
+  int w = dsn_screen_width();
+  int h = dsn_screen_height();
+  int lh = dsn_line_height(DSN_FONT_TITLE);
+
+  dsn_clear();
+  dsn_text_box(0, (h - lh) / 2, w, lh, "Hello", 5,
+               DSN_FONT_TITLE, DSN_ALIGN_CENTER, 1, 0);
+  dsn_refresh();
+  return (int)dsn_wait_event();   /* any key or tap ends it */
+}
+```
+
+Build it:
+
+```sh
+riscv32-esp-elf-gcc -march=rv32im -mabi=ilp32 -Os -ffreestanding -nostdlib \
+  -ffunction-sections -fdata-sections -Iruntime/sdk \
+  -T runtime/sdk/app.ld -Wl,--gc-sections \
+  runtime/sdk/start.S hello.c -o hello.elf
+riscv32-esp-elf-objcopy -O binary hello.elf app.bin
+```
+
+`runtime/apps/Makefile` does this for every app in `runtime/apps/`.
+
+Run it on the desktop: `runtime/host/deck-run app.bin`. Type `c` (confirm),
+`b` (back), `p` (previous), `n` (next) or `t120,300;` (a tap) and press Enter.
+
+Put it on the card: make `/plugins/org.example.hello/`, copy `app.bin` into it
+with a `manifest.json`:
+
+```json
+{ "title": "Hello", "description": "Says hello.", "id": "org.example.hello", "version": "1.0.0" }
+```
+
+Then **Home, Plugins, Hello**.
+
+## The shape of an app
+
+E-ink is not a game console. Every refresh is visible, so an app draws only
+when something changed, and sleeps the rest of the time:
+
+```c
+#include "deck.h"
+
+static int cursor;
+
+static void draw(void) {
+  dsn_clear();
+  /* draw the whole screen from the state */
+  dsn_refresh();
+}
+
+int main(void) {
+  draw();
+  for (;;) {
+    unsigned e = dsn_wait_event();
+    switch (DSN_EV_TYPE(e)) {
+      case DSN_EV_BACK:   return 0;
+      case DSN_EV_PREV:   cursor--; break;
+      case DSN_EV_NEXT:   cursor++; break;
+      case DSN_EV_CONFIRM: /* act on the cursor */ break;
+      case DSN_EV_TAP: {
+        int x = DSN_EV_X(e), y = DSN_EV_Y(e);
+        /* find what is at x, y */
+        break;
+      }
+      default: continue;   /* nothing changed: no redraw */
+    }
+    draw();
+  }
+}
+```
+
+- **Draw the whole screen from the state**, every time. The same state must
+  give the same picture.
+- **Give every action a key path and a touch path.** The X4 has no touch, and
+  the X4 Pro has both. Up and Down move a selection; Confirm acts; a tap acts
+  on what it touches; vertical swipes page.
+- **Back leaves the screen you are on**, and on the first screen it leaves the
+  app. Holding Back for a second always quits, so nobody is trapped.
+- **Show a "Loading" screen yourself** before anything slow (a download, a
+  picture conversion). The firmware draws nothing over your app.
+
+## Screens
+
+(0, 0) is the top-left of the safe area, and `dsn_screen_width/height()` is
+its size, so nothing you draw lands under the bezel. Panels range from 480 to
+1,448 pixels a side and turn both ways, so:
+
+- **Measure; never hard-code sizes.** Heights come from
+  `dsn_line_height(font)`, widths from `dsn_measure_text`. A text box shorter
+  than one line draws nothing and returns `-1`.
+- **One margin everywhere**, about 28 pixels.
+- **A bar at the top**: one body line plus 16 pixels, with the screen's name
+  on the left and at most three small actions on the right, and a thin rule
+  under it.
+- **One line of guidance at the bottom**, when the screen needs one, saying
+  the most useful next thing.
+- **Button hints**: on a board with keys, call
+  `dsn_button_hints("Back\nPick\nUp\nDown", len)` after drawing and before
+  refreshing, and keep `hint_height` pixels free at the bottom
+  (`dsn_device`).
+- **No animation and no spinners.** Large black areas ghost; keep black for
+  lines, shapes and text.
+- **Let the firmware choose the refresh.** `dsn_refresh` uses the reader's
+  refresh mode. Call `dsn_refresh_full()` (CrossDeck only) when a screen
+  really needs a clean redraw; check for `-1` so the app still runs elsewhere.
+
+## Memory
+
+An app has **one block of memory**, 64 KB unless `app.ld` asks for more (up to
+128 KB on the X4 and 4 MB on the X4 Pro). Code, data, the stack and anything
+you keep all share it.
+
+- There is no `malloc`. Use static arrays and the stack.
+- There is no C library: no `printf`, `strlen`, `memcpy` or 64-bit division
+  unless you write it. `runtime/sdk/deck_util.h` has small ones (number to
+  text, string length, copy, compare).
+- There is no floating point. Use integers, or fixed point (value x 256).
+- To read a file bigger than memory, read it in pieces with `dsn_fs_read_at`.
+
+## Saving
+
+`dsn_fs_app_dir` gives your folder. Keep settings and saves there as small
+files you read whole at start and write whole on change:
+
+```c
+char path[160];
+int n = dsn_fs_app_dir(path, sizeof path);
+n = deck_append(path, n, sizeof path, "/save.bin");
+dsn_fs_write(path, n, &game, sizeof game);
+```
+
+Write a save after every move that matters, not only on exit: the reader can
+leave at any time.
+
+## Board differences
+
+`dsn_device` fills a record with the screen, the insets, `has_touch`,
+`has_buttons`, `has_psram` and `hint_height`. Adapt to it while running. An
+app that cannot work at all without touch says so in its manifest
+(`"requires": ["touch"]`) and is not offered on the X4.
+
+## Shelves
+
+CrossDeck lists apps on shelves by the `tags` in their manifests: `game`,
+`app`, `kids`, `reading`, `tool`. Give each app the tags it belongs under:
+
+```json
+{ "tags": ["game", "kids"] }
+```
+
+## Testing
+
+Every app keeps a test the build runs:
+
+- **Logic** in plain C files with no `dsn_` calls, compiled for the computer
+  and tested there (`runtime/apps/<app>/test_<app>.c`).
+- **Screens** with the desktop runner: a list of inputs and the text each
+  screen must show, run at 480 x 800, 800 x 480 and 1,448 x 1,072.
+
+## Publishing
+
+An app is published as a zip of its folder plus an entry in a catalog: see
+[app-store.md](../crossdeck/app-store.md).
