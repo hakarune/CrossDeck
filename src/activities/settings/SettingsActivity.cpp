@@ -35,6 +35,7 @@
 #include "StatusBarSettingsActivity.h"
 #include "TextSettingsActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "activities/util/ConfirmationActivity.h"
 #include "activities/util/IntervalSelectionActivity.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -307,6 +308,42 @@ void SettingsActivity::toggleSelectedSetting() {
     openSleepTimeoutPicker();
     return;
   }
+
+#if defined(CROSSDECK_TURBO) && CROSSDECK_TURBO
+  if (setting.valuePtr == &CrossPointSettings::turbo) {
+    if (SETTINGS.turbo) {
+      SETTINGS.turbo = 0;
+      SETTINGS.saveToFile();
+      {
+        RenderLock lock;
+        display.setTurbo(false);
+        renderer.promoteNextRefresh(HalDisplay::HALF_REFRESH);
+      }
+      rebuildSettings();
+      requestUpdate();
+      return;
+    }
+    auto confirm = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_TURBO), tr(STR_TURBO_WARNING),
+                                                          tr(STR_CANCEL), tr(STR_TURN_ON));
+    if (!confirm) {
+      LOG_ERR("SET", "OOM: turbo warning");
+      return;
+    }
+    startActivityForResult(std::move(confirm), [this](const ActivityResult& result) {
+      if (result.isCancelled) return;
+      SETTINGS.turbo = 1;
+      SETTINGS.saveToFile();
+      {
+        RenderLock lock;
+        display.setTurbo(true);
+        renderer.promoteNextRefresh(HalDisplay::HALF_REFRESH);
+      }
+      rebuildSettings();
+      requestUpdate();
+    });
+    return;
+  }
+#endif
 
   if (setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) {
     // Toggle the boolean value using the member pointer

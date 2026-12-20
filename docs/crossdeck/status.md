@@ -74,7 +74,6 @@ Last updated: 2026-12-20. The owner reads this first.
 ## Not done yet
 
 - Step 3: refresh modes (Super, Fast, Normal, Pristine) and shortcut.
-- Step 4: turbo (X4 Pro only, build flag).
 - Step 5: reading speed work and measurements.
 - Step 6: store, shelves, Home changes.
 - Step 7: CrossDeck-apps repository and CrossRetro ports.
@@ -158,3 +157,8 @@ Last updated: 2026-12-20. The owner reads this first.
   - Pristine: every page and menu refresh is FULL; no ghosting.
   - Runtime: an app sees 1026 change 0..3 with the mode and 1025 forces a FULL
     refresh in every mode.
+- Turbo (X4 Pro build): Settings -> Display -> Turbo is off after every
+  reboot; turning it on shows the warning, Cancel leaves it off, confirm
+  applies turbo; page turns and menus feel faster with more ghosting; turning
+  it off restores stock timing and a clean refresh; the X4 build has no Turbo
+  row and still builds.

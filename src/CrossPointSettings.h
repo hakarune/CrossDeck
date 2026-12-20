@@ -345,6 +345,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t sleepTimeoutMinutes = 10;
   // E-ink refresh frequency (default 15 pages)
   uint8_t refreshMode = REFRESH_MODE_NORMAL;
+#if defined(CROSSDECK_TURBO) && CROSSDECK_TURBO
+  uint8_t turbo = 0;  // RAM-only in practice: reset to 0 at every boot
+#endif
   uint8_t refreshFrequency = REFRESH_15;
   uint8_t hyphenationEnabled = 0;
 

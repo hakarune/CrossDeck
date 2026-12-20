@@ -78,6 +78,12 @@ class HalDisplay {
   void setInverted(bool inverted);
   bool isInverted() const;
 
+#if defined(CROSSDECK_TURBO) && CROSSDECK_TURBO
+  // X4 Pro panel timing overdrive (PLL, scaled DU waveform, SPI clock).
+  // Off at boot; call with no refresh running.
+  void setTurbo(bool enabled);
+#endif
+
   // Power management
   void deepSleep();
   // How light the panel's four image gray levels look (black, dark, light, white; 0-255).

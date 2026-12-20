@@ -108,6 +108,14 @@ void HalDisplay::setInverted(bool inverted) { einkDisplay.setInverted(inverted);
 
 bool HalDisplay::isInverted() const { return einkDisplay.isInverted(); }
 
+#if defined(CROSSDECK_TURBO) && CROSSDECK_TURBO
+void HalDisplay::setTurbo(const bool enabled) {
+  einkDisplay.setFastRefreshTuning(0, enabled ? 0x0F : 0);
+  einkDisplay.setFastRefreshDuScale(enabled ? 40 : 0);
+  einkDisplay.setDisplaySpiHz(enabled ? 20000000u : 0u);
+}
+#endif
+
 void HalDisplay::deepSleep() { einkDisplay.deepSleep(); }
 
 void HalDisplay::controllerIdle() { einkDisplay.controllerIdle(); }

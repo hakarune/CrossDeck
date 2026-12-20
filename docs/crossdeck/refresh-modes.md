@@ -42,3 +42,17 @@ the chord is held, other input is ignored so a page turn cannot fire from it.
 - Call 2 (`refresh`) follows the mode, including Super's fast-only pages, the
   20-page clean interval in Fast, the normal cycle in Normal, and a FULL
   refresh on every call in Pristine.
+
+## Turbo (X4 Pro only)
+
+Built only when the `x4pro` environment defines `-DCROSSDECK_TURBO=1` (the
+firmware uses the owner's `hakarune/freeink-sdk` fork, branch `gb/main`, for
+the `Uc8279X4Driver` turbo support; the submodule points at fork commit
+`c351cbd`). A **Turbo** toggle sits next to Refresh in Settings -> Display and
+is off by default. Turning it on first shows a warning screen (the panel is
+driven faster than its rated timing, which may shorten the panel's life and
+increase ghosting); cancelling leaves it off. While on, every fast refresh uses
+the fork's tuned PLL, the shortened DU waveform (40% frame count) and the
+20 MHz display SPI clock; full-quality refreshes stay at the rated timing and a
+clean refresh is forced when it changes. It turns itself off at every boot (the
+setting is reset to off after loading and never survives a reboot).

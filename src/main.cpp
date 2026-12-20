@@ -796,6 +796,12 @@ void setup() {
     SETTINGS.readerMenuStyle = CrossPointSettings::READER_MENU_TOOLBAR;
   }
   SETTINGS.loadFromFile();
+#if defined(CROSSDECK_TURBO) && CROSSDECK_TURBO
+  if (SETTINGS.turbo) {
+    SETTINGS.turbo = 0;
+    SETTINGS.saveToFile();
+  }
+#endif
   renderer.setRefreshModeSetting(SETTINGS.refreshMode);
   // Push the saved timezone's POSIX rule into the clock (migrating the legacy
   // UTC-offset setting on first boot after the update).

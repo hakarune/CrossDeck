@@ -49,6 +49,9 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                          {StrId::STR_REFRESH_SUPER, StrId::STR_REFRESH_FAST, StrId::STR_NORMAL,
                           StrId::STR_REFRESH_PRISTINE},
                          "refreshMode", StrId::STR_CAT_DISPLAY));
+#if defined(CROSSDECK_TURBO) && CROSSDECK_TURBO
+  emit(SettingInfo::Toggle(StrId::STR_TURBO, &CrossPointSettings::turbo, "turbo", StrId::STR_CAT_DISPLAY).withWebHidden());
+#endif
   emit(SettingInfo::Enum(StrId::STR_REFRESH_FREQ, &CrossPointSettings::refreshFrequency,
                          {StrId::STR_PAGES_1, StrId::STR_PAGES_5, StrId::STR_PAGES_10, StrId::STR_PAGES_15,
                           StrId::STR_PAGES_30, StrId::STR_NEVER},
