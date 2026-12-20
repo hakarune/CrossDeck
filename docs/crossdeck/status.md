@@ -60,6 +60,13 @@ Last updated: 2026-12-20. The owner reads this first.
   desktop runner serves `DECK_NET_ROOT` for `net_request`/`fetch_to_sd`/
   `wifi_connect`, tested by `DeckNetFixture` (a netcheck app also covers old
   file preservation and denied paths).
+- **Step 2, runtime phase 5 (as requested, SHA/AES/keystore only).**
+  `hash` (SHA-1, SHA-256 via mbedTLS), `aes_cbc` (AES-128/192/256 CBC with
+  optional PKCS#7 via mbedTLS) and `keystore` (secrets in
+  `/.crosspoint/keystore/`, unreachable through the app path policy). RSA
+  (66 to 69) and PKCS#12 (70) return `DSN_ERR_UNAVAILABLE`.
+  Host runtime tests: 10/10 pass. `docs/runtime/build-log.md` has the session
+  lines. Both boards build.
 
 ## Not done yet
 
@@ -127,4 +134,10 @@ Last updated: 2026-12-20. The owner reads this first.
     checked, bad data returns `DSN_ERR_FORMAT` and writes nothing);
     `book_cover` on an EPUB, XTC and a TXT with companion cover (pixel
     polarity, width and height).
-
+- Runtime phase 5:
+  - `hash` against known SHA-1/SHA-256 vectors; `aes_cbc` encrypt/decrypt with
+    and without padding, bad padding returns `DSN_ERR_FORMAT`, short buffers
+    return `DSN_ERR_TOO_BIG`.
+  - `keystore` writes a secret; an app attempt to read `/.crosspoint/...`
+    still returns `DSN_ERR_DENIED`; RSA/PKCS#12 calls return
+    `DSN_ERR_UNAVAILABLE` (`-4`).

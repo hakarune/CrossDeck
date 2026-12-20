@@ -30,6 +30,9 @@
 #include <WifiCredentialStore.h>
 #include <esp_mac.h>
 #include <esp_random.h>
+#include <mbedtls/aes.h>
+#include <mbedtls/sha1.h>
+#include <mbedtls/sha256.h>
 
 #if FREEINK_CAP_IMU
 #include <Imu.h>
@@ -810,8 +813,38 @@ int32_t DeckServices::call_fs_app_dir(uint32_t path_addr, uint32_t path_len) {
   return static_cast<int32_t>(n);
 }
 
-int32_t DeckServices::call_keystore(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
-  return DSN_ERR_UNAVAILABLE;
+int32_t DeckServices::call_keystore(uint32_t path_addr, uint32_t path_len, uint32_t key_addr, uint32_t key_len,
+                                    uint32_t expires) {
+  if (!guest_ok(path_addr, path_len) || !guest_ok(key_addr, key_len)) return DSN_ERR_INVALID;
+  if (path_len == 0 || path_len > 511) return DSN_ERR_INVALID;
+  const char* path = reinterpret_cast<const char*>(vm.mem + path_addr);
+  for (uint32_t i = 0; i < path_len; ++i) {
+    if (path[i] == '\0') return DSN_ERR_INVALID;
+    if (i + 1 < path_len && path[i] == '.' && path[i + 1] == '.') return DSN_ERR_INVALID;
+  }
+  const auto fnv64 = [](const uint8_t* data, size_t len) {
+    uint64_t h = 1469598103934665603ULL;
+    for (size_t i = 0; i < len; ++i) {
+      h ^= data[i];
+      h *= 1099511628211ULL;
+    }
+    return h;
+  };
+  const uint64_t appHash = fnv64(reinterpret_cast<const uint8_t*>(appDir.data()), appDir.size());
+  const uint64_t keyHash = fnv64(reinterpret_cast<const uint8_t*>(path), path_len);
+  char dir[96];
+  std::snprintf(dir, sizeof(dir), "/.crosspoint/keystore/%016llx", static_cast<unsigned long long>(appHash));
+  if (!Storage.ensureDirectoryExists(dir)) return DSN_ERR_IO;
+  char filePath[128];
+  std::snprintf(filePath, sizeof(filePath), "%s/%016llx.bin", dir, static_cast<unsigned long long>(keyHash));
+  HalFile file;
+  if (!Storage.openFileForWrite("DECK", filePath, file)) return DSN_ERR_IO;
+  char header[4];
+  for (int i = 0; i < 4; ++i) header[i] = static_cast<char>((expires >> (8 * i)) & 0xFF);
+  bool ok = file.write(header, 4) == 4;
+  if (ok && key_len > 0) ok = file.write(vm.mem + key_addr, key_len) == key_len;
+  file.close();
+  return ok ? 0 : DSN_ERR_IO;
 }
 
 int32_t DeckServices::call_fs_read_at(uint32_t path_addr, uint32_t path_len, uint32_t offset, uint32_t data_addr,
@@ -1093,9 +1126,133 @@ int32_t DeckServices::call_fetch_to_sd(uint32_t request_addr, uint32_t request_l
 
 // ---- Crypto (RSA and PKCS#12 stay unavailable) ---------------------------
 
-int32_t DeckServices::call_hash(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
-int32_t DeckServices::call_aes_cbc(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
-  return DSN_ERR_UNAVAILABLE;
+int32_t DeckServices::call_hash(uint32_t algo, uint32_t data_addr, uint32_t data_len, uint32_t digest_addr,
+                                uint32_t digest_len) {
+  if (algo != 1 && algo != 2) return DSN_ERR_INVALID;
+  if (!guest_ok(data_addr, data_len) || !guest_ok(digest_addr, digest_len)) return DSN_ERR_INVALID;
+  const uint32_t need = algo == 1 ? 20 : 32;
+  if (digest_len < need) return DSN_ERR_TOO_BIG;
+  uint8_t digest[32] = {};
+  if (algo == 1) {
+    mbedtls_sha1_context ctx;
+    mbedtls_sha1_init(&ctx);
+    mbedtls_sha1_starts(&ctx);
+    if (data_len > 0) mbedtls_sha1_update(&ctx, vm.mem + data_addr, data_len);
+    mbedtls_sha1_finish(&ctx, digest);
+    mbedtls_sha1_free(&ctx);
+  } else {
+    mbedtls_sha256_context ctx;
+    mbedtls_sha256_init(&ctx);
+    mbedtls_sha256_starts(&ctx, 0);
+    if (data_len > 0) mbedtls_sha256_update(&ctx, vm.mem + data_addr, data_len);
+    mbedtls_sha256_finish(&ctx, digest);
+    mbedtls_sha256_free(&ctx);
+  }
+  std::memcpy(vm.mem + digest_addr, digest, need);
+  return static_cast<int32_t>(need);
+}
+
+int32_t DeckServices::call_aes_cbc(uint32_t flags, uint32_t keyiv_addr, uint32_t keyiv_len, uint32_t data_addr,
+                                   uint32_t data_len, uint32_t dst_addr, uint32_t dst_len) {
+  if (flags > 3) return DSN_ERR_INVALID;
+  if (!guest_ok(keyiv_addr, keyiv_len) || !guest_ok(data_addr, data_len) || !guest_ok(dst_addr, dst_len)) {
+    return DSN_ERR_INVALID;
+  }
+  if (keyiv_len < 32 || keyiv_len > 48) return DSN_ERR_INVALID;
+  const uint32_t keyLen = keyiv_len - 16;
+  if (keyLen != 16 && keyLen != 24 && keyLen != 32) return DSN_ERR_INVALID;
+  const bool encrypt = (flags & 1u) != 0;
+  const bool noPadding = (flags & 2u) != 0;
+  if (data_len > 0 && !guest_ok(data_addr, data_len)) return DSN_ERR_INVALID;
+
+  uint32_t outLen = 0;
+  if (encrypt) {
+    if (noPadding && (data_len % 16u) != 0) return DSN_ERR_INVALID;
+    const uint64_t blocks = static_cast<uint64_t>(data_len) / 16u + (noPadding ? 0u : 1u);
+    const uint64_t len = blocks * 16u;
+    if (len > dst_len) return DSN_ERR_TOO_BIG;
+    outLen = static_cast<uint32_t>(len);
+  } else {
+    if ((data_len % 16u) != 0) return DSN_ERR_INVALID;
+    if (data_len == 0) {
+      return noPadding ? 0 : DSN_ERR_FORMAT;
+    }
+    if (noPadding) {
+      if (data_len > dst_len) return DSN_ERR_TOO_BIG;
+      outLen = data_len;
+    } else {
+      outLen = data_len;  // refined after padding validation
+    }
+  }
+
+  // AES context (~300 bytes) allocated for this call and freed on return.
+  auto aes = makeUniqueNoThrow<mbedtls_aes_context>();
+  if (!aes) return DSN_ERR_IO;
+  mbedtls_aes_init(aes.get());
+  ScopedCleanup cleanup{[&] { mbedtls_aes_free(aes.get()); }};
+  const uint8_t* key = vm.mem + keyiv_addr;
+  uint8_t iv[16];
+  std::memcpy(iv, vm.mem + keyiv_addr + keyLen, 16);
+  if (encrypt) {
+    if (mbedtls_aes_setkey_enc(aes.get(), key, keyLen * 8) != 0) return DSN_ERR_IO;
+    const uint32_t inputBlocks = data_len / 16u;
+    const uint32_t totalBlocks = outLen / 16u;
+    uint8_t in[64];
+    uint8_t out[64];
+    uint32_t block = 0;
+    while (block < totalBlocks) {
+      const uint32_t group = (totalBlocks - block > 4) ? 4 : (totalBlocks - block);
+      for (uint32_t g = 0; g < group; ++g) {
+        const uint32_t b = block + g;
+        if (b < inputBlocks) {
+          std::memcpy(in + g * 16, vm.mem + data_addr + b * 16, 16);
+        } else {
+          const uint32_t remaining = data_len - inputBlocks * 16u;
+          const uint32_t pad = noPadding ? 0 : 16u - remaining;
+          if (remaining > 0) std::memcpy(in + g * 16, vm.mem + data_addr + inputBlocks * 16u, remaining);
+          std::memset(in + g * 16 + remaining, static_cast<int>(pad), pad);
+        }
+      }
+      if (mbedtls_aes_crypt_cbc(aes.get(), MBEDTLS_AES_ENCRYPT, group * 16, iv, in, out) != 0) return DSN_ERR_IO;
+      std::memcpy(vm.mem + dst_addr + block * 16u, out, group * 16);
+      block += group;
+    }
+    return static_cast<int32_t>(outLen);
+  }
+
+  if (mbedtls_aes_setkey_dec(aes.get(), key, keyLen * 8) != 0) return DSN_ERR_IO;
+  if (!noPadding) {
+    uint8_t lastPlain[16];
+    uint8_t lastIv[16];
+    if (data_len >= 32) {
+      std::memcpy(lastIv, vm.mem + data_addr + data_len - 32, 16);
+    } else {
+      std::memcpy(lastIv, vm.mem + keyiv_addr + keyLen, 16);
+    }
+    if (mbedtls_aes_crypt_cbc(aes.get(), MBEDTLS_AES_DECRYPT, 16, lastIv, vm.mem + data_addr + data_len - 16,
+                              lastPlain) != 0) {
+      return DSN_ERR_IO;
+    }
+    const uint8_t pad = lastPlain[15];
+    if (pad == 0 || pad > 16) return DSN_ERR_FORMAT;
+    for (uint8_t i = 0; i < pad; ++i) {
+      if (lastPlain[15 - i] != pad) return DSN_ERR_FORMAT;
+    }
+    outLen = data_len - pad;
+    if (outLen > dst_len) return DSN_ERR_TOO_BIG;
+  }
+  uint8_t in[64];
+  uint8_t out[64];
+  uint32_t written = 0;
+  for (uint32_t offset = 0; offset < data_len; offset += 64) {
+    const uint32_t chunk = (data_len - offset > 64) ? 64 : (data_len - offset);
+    std::memcpy(in, vm.mem + data_addr + offset, chunk);
+    if (mbedtls_aes_crypt_cbc(aes.get(), MBEDTLS_AES_DECRYPT, chunk, iv, in, out) != 0) return DSN_ERR_IO;
+    const uint32_t take = (written + chunk > outLen) ? (outLen > written ? outLen - written : 0) : chunk;
+    if (take > 0) std::memcpy(vm.mem + dst_addr + written, out, take);
+    written += chunk;
+  }
+  return static_cast<int32_t>(outLen);
 }
 int32_t DeckServices::call_rsa_keygen(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
   return DSN_ERR_UNAVAILABLE;

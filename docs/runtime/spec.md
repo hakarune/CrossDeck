@@ -299,7 +299,7 @@ read and write.
 | 50 | `fs_write(buf path, buf data)` | 2 | replaces the file with `data`; returns its length |
 | 51 | `fs_delete(buf path)` | 2 | deletes a file; returns 0 |
 | 52 | `fs_app_dir(out path)` | 2 | the app's own folder, NUL-terminated; returns its length without the NUL |
-| 53 | `keystore(buf path, buf key, u32 expires)` | 5 | stores a secret for the app, outside its readable files, until `expires` (Unix seconds, 0 for never) |
+| 53 | `keystore(buf path, buf key, u32 expires)` | 5 | stores a secret for the app, outside its readable files, until `expires` (Unix seconds, 0 for never). **CrossDeck defines:** the path is an opaque name up to 511 bytes; secrets are kept under `/.crosspoint/keystore/`, which apps cannot read |
 | 54 | `fs_read_at(buf path, u32 offset, out data)` | 2 | up to the buffer's capacity from `offset`; returns the bytes read, 0 at the end of the file |
 | 55 | `image_convert(buf src, buf dest, u16 height)` | 4 | a JPEG or PNG made a 1-bit BMP `height` rows tall (2 to 2,048) with the firmware's cover converter, scaled to fill a box 0.6 x `height` wide. A `.bmp` is copied. Blocks while it works. `DSN_ERR_FORMAT` for a picture it cannot read; on any error nothing is left at `dest`. **CrossDeck defines:** the format is detected from the image bytes (BM, PNG or JPEG magic), `height` outside 2 to 2,048 is `DSN_ERR_INVALID`, and a successful call returns the BMP's length in bytes |
 
@@ -327,8 +327,8 @@ next time the app waits.
 
 | No. | Call | Phase | Does |
 | --- | --- | --- | --- |
-| 64 | `hash(u8 algo, buf data, out digest)` | 5 | algo 1 SHA-1, 2 SHA-256; returns the digest length |
-| 65 | `aes_cbc(u8 flags, buf keyiv, buf data, out dst)` | 5 | flags: bit 0 encrypt (else decrypt), bit 1 no PKCS#7 padding. `keyiv` is the key then the 16-byte IV |
+| 64 | `hash(u8 algo, buf data, out digest)` | 5 | algo 1 SHA-1, 2 SHA-256; returns the digest length. **CrossDeck defines:** a digest buffer smaller than the digest gets `DSN_ERR_TOO_BIG` (nothing written); another algo gets `DSN_ERR_INVALID` |
+| 65 | `aes_cbc(u8 flags, buf keyiv, buf data, out dst)` | 5 | flags: bit 0 encrypt (else decrypt), bit 1 no PKCS#7 padding. `keyiv` is the key then the 16-byte IV. **CrossDeck defines:** the key is 16, 24 or 32 bytes (the rest of `keyiv` is the IV); without padding the data length must be a multiple of 16; bad padding is `DSN_ERR_FORMAT`; a short `dst` is `DSN_ERR_TOO_BIG` |
 | 66 | `rsa_keygen(u16 bits, out pub, out priv)` | 5, async | |
 | 67 | `rsa_encrypt(buf cert, buf data, out ct)` | 5 | |
 | 68 | `rsa_decrypt(u8 flags, buf priv, buf data, out pt)` | 5 | flags 0 strip PKCS#1 v1.5 padding, 1 raw |
