@@ -8,7 +8,9 @@
 #include <algorithm>
 #include <cstdlib>
 
+#if CROSSDECK_TIMING
 #include <TimingLog.h>
+#endif
 
 #include "CrossPointSettings.h"
 #include "components/HeaderBackTapTarget.h"
@@ -19,6 +21,7 @@ namespace fui = freeink::ui;
 void MappedInputManager::update(const bool deferHomeButtonAction) const {
   remoteInput.reset();
   gpio.update();
+#if CROSSDECK_TIMING
   if (gpio.hasHomeKey() &&
       (gpio.wasHomeKeyPressed() || gpio.wasHomeKeyTapped() || gpio.wasHomeKeyLongPressed())) {
     crossdeck_timing::noteInput(crossdeck_timing::Input::Home);
@@ -27,6 +30,7 @@ void MappedInputManager::update(const bool deferHomeButtonAction) const {
   } else if (gpio.wasAnyPressed() || gpio.wasAnyReleased()) {
     crossdeck_timing::noteInput(crossdeck_timing::Input::Button);
   }
+#endif
   const bool powerHeld = gpio.isPressed(HalGPIO::BTN_POWER);
   const bool powerReleased = gpio.wasReleased(HalGPIO::BTN_POWER);
   const bool sharedConfirmRelease =
