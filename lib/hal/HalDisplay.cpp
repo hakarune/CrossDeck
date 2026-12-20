@@ -1,5 +1,6 @@
 #include <HalDisplay.h>
 #include <HalGPIO.h>
+#include <TimingLog.h>
 
 // Global HalDisplay instance
 HalDisplay display;
@@ -59,7 +60,10 @@ void HalDisplay::displayBuffer(HalDisplay::RefreshMode mode, bool turnOffScreen)
     einkDisplay.requestResync(1);
   }
 
+  crossdeck_timing::refreshFinished();  // a pending async refresh ends here
+  crossdeck_timing::refreshStarted();
   einkDisplay.displayBuffer(convertRefreshMode(mode), turnOffScreen);
+  crossdeck_timing::refreshFinished();
 }
 
 void HalDisplay::displayWindow(uint16_t x, uint16_t y, uint16_t w, uint16_t h, bool turnOffScreen) {
@@ -68,7 +72,10 @@ void HalDisplay::displayWindow(uint16_t x, uint16_t y, uint16_t w, uint16_t h, b
   if ((controller == Controller::UC8279 && !gpio.deviceIsX3()) ||
       (controller == Controller::UC8179 && (BoardConfig::isX4Pro() || BoardConfig::isX4Classic())) ||
       BoardConfig::isEegoA4()) {
+    crossdeck_timing::refreshFinished();
+    crossdeck_timing::refreshStarted();
     einkDisplay.displayWindow(x, y, w, h, turnOffScreen);
+    crossdeck_timing::refreshFinished();
     return;
   }
   displayBuffer(FAST_REFRESH, turnOffScreen);
@@ -79,10 +86,17 @@ void HalDisplay::displayBufferAsync(HalDisplay::RefreshMode mode) {
     einkDisplay.requestResync(1);
   }
 
+  crossdeck_timing::refreshFinished();
+  crossdeck_timing::refreshStarted();
   einkDisplay.displayBufferAsyncNoShadow(convertRefreshMode(mode));
+  // Drivers without deferral complete the refresh inside the call above.
+  if (!einkDisplay.supportsAsyncRefresh()) crossdeck_timing::refreshFinished();
 }
 
-void HalDisplay::waitRefreshComplete() { einkDisplay.waitRefreshComplete(); }
+void HalDisplay::waitRefreshComplete() {
+  einkDisplay.waitRefreshComplete();
+  crossdeck_timing::refreshFinished();
+}
 
 bool HalDisplay::supportsAsyncRefresh() const { return einkDisplay.supportsAsyncRefresh(); }
 
@@ -106,7 +120,12 @@ void HalDisplay::returnFrameBufferStorage() { einkDisplay.returnBuildStorage(); 
 
 bool HalDisplay::displayGrayscaleBase(GrayscaleMode mode, RefreshMode fallback, bool turnOffScreen) {
   if (gpio.deviceIsX3() && fallback == HALF_REFRESH) einkDisplay.requestResync();
-  return einkDisplay.displayGrayscaleBase(mode, static_cast<EInkDisplay::RefreshMode>(fallback), turnOffScreen);
+  crossdeck_timing::refreshFinished();
+  crossdeck_timing::refreshStarted();
+  const bool result =
+      einkDisplay.displayGrayscaleBase(mode, static_cast<EInkDisplay::RefreshMode>(fallback), turnOffScreen);
+  crossdeck_timing::refreshFinished();
+  return result;
 }
 
 void HalDisplay::displayGrayscaleBase(RefreshMode fallback, bool turnOffScreen) {
@@ -121,7 +140,10 @@ void HalDisplay::displayGrayscaleBase(RefreshMode fallback, bool turnOffScreen) 
     einkDisplay.requestResync(1);
   }
 
+  crossdeck_timing::refreshFinished();
+  crossdeck_timing::refreshStarted();
   einkDisplay.displayGrayscaleBase(convertRefreshMode(fallback), turnOffScreen);
+  crossdeck_timing::refreshFinished();
 }
 
 void HalDisplay::preconditionGrayscale() { einkDisplay.preconditionGrayscale(); }
@@ -136,7 +158,12 @@ void HalDisplay::copyGrayscaleMsbBuffers(const uint8_t* msbBuffer) { einkDisplay
 
 void HalDisplay::cleanupGrayscaleBuffers(const uint8_t* bwBuffer) { einkDisplay.cleanupGrayscaleBuffers(bwBuffer); }
 
-void HalDisplay::displayGrayBuffer(bool turnOffScreen) { einkDisplay.displayGrayBuffer(turnOffScreen); }
+void HalDisplay::displayGrayBuffer(bool turnOffScreen) {
+  crossdeck_timing::refreshFinished();
+  crossdeck_timing::refreshStarted();
+  einkDisplay.displayGrayBuffer(turnOffScreen);
+  crossdeck_timing::refreshFinished();
+}
 
 void HalDisplay::writeGrayscalePlaneStrip(bool lsbPlane, const uint8_t* rows, uint16_t yStart, uint16_t numRows) {
   einkDisplay.writeGrayscalePlaneStrip(lsbPlane ? EInkDisplay::GRAY_PLANE_LSB : EInkDisplay::GRAY_PLANE_MSB, rows,

@@ -1,2 +1,5 @@
 # Preserve the original whitespace in copied license texts.
 licenses/*.txt -whitespace
+
+# Patch files are applied by git apply, which needs LF line endings.
+*.patch text eol=lf
