@@ -23,7 +23,7 @@
 namespace {
 
 constexpr const char* EVENT_NAMES[] = {"reader.open", "reader.exit", "reader.session", "book.downloaded",
-                                       "sleep.enter"};
+                                       "sleep.enter", "reader.end"};
 static_assert(sizeof(EVENT_NAMES) / sizeof(EVENT_NAMES[0]) == static_cast<size_t>(pluginevents::Event::COUNT),
               "event name table out of sync");
 
@@ -49,6 +49,12 @@ struct Subscriber {
   // Hash of each handler's "require_meta" key, 0 = unfiltered. A hash keeps
   // emit() free of manifest reads; a collision only queues an extra event.
   uint32_t metaKeyHash[static_cast<size_t>(pluginevents::Event::COUNT)] = {};
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+  uint8_t outboxMask = 0;       // events handled by request/download handlers
+  uint8_t appMask = 0;          // events handled by a Deck app hook
+  uint8_t appLaunchMask = 0;    // app hooks with mode "launch"
+  uint8_t appReplacesMask = 0;  // reader.end hooks with "replaces": "end of book"
+#endif
 };
 Subscriber subscribers[MAX_EVENT_PLUGINS];
 
@@ -75,6 +81,11 @@ const char* eventBook(JsonVariantConst vars) {
   const char* book = vars["book"] | "";
   return book[0] != '\0' ? book : (vars["path"] | "");
 }
+
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+std::string pendingAppDir;
+std::string pendingAppTitle;
+#endif
 
 }  // namespace
 
@@ -108,6 +119,12 @@ void refreshSubscriptions(const std::vector<PluginLocations::Entry>& discovered)
     if (deserializeJson(doc, raw, DeserializationOption::Filter(filter)) != DeserializationError::Ok) continue;
     uint8_t mask = 0;
     uint8_t connectMask = 0;
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+    uint8_t outboxMask = 0;
+    uint8_t appMask = 0;
+    uint8_t appLaunchMask = 0;
+    uint8_t appReplacesMask = 0;
+#endif
     uint32_t metaHashes[static_cast<size_t>(Event::COUNT)] = {};
     for (JsonPairConst kv : doc["events"].as<JsonObjectConst>()) {
       const int e = eventFromName(kv.key().c_str());
@@ -121,10 +138,27 @@ void refreshSubscriptions(const std::vector<PluginLocations::Entry>& discovered)
         LOG_ERR("PEVT", "%s: %s require_meta is not a string; handler ignored", entry.name.c_str(), kv.key().c_str());
         continue;
       }
-      mask |= static_cast<uint8_t>(1u << e);
-      if (kv.value()["connect"] | false) connectMask |= static_cast<uint8_t>(1u << e);
       const char* requiredMeta = requireMeta | "";
       if (requiredMeta[0] != '\0') metaHashes[e] = metaKeyHash(requiredMeta);
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+      const char* appName = kv.value()["app"] | "";
+      if (appName[0] != '\0') {
+        mask |= static_cast<uint8_t>(1u << e);
+        appMask |= static_cast<uint8_t>(1u << e);
+        const char* mode = kv.value()["mode"] | "read";
+        if (strcmp(mode, "launch") == 0) appLaunchMask |= static_cast<uint8_t>(1u << e);
+        const char* replaces = kv.value()["replaces"] | "";
+        if (e == static_cast<int>(Event::ReaderEnd) && strcmp(replaces, "end of book") == 0) {
+          appReplacesMask |= static_cast<uint8_t>(1u << e);
+        }
+        continue;
+      }
+#endif
+      mask |= static_cast<uint8_t>(1u << e);
+      if (kv.value()["connect"] | false) connectMask |= static_cast<uint8_t>(1u << e);
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+      outboxMask |= static_cast<uint8_t>(1u << e);
+#endif
     }
     // sleep.enter exists to act before the chip powers down (sleep image,
     // pre-sleep sync), so subscribing implies "connect": true; requiring the
@@ -137,6 +171,12 @@ void refreshSubscriptions(const std::vector<PluginLocations::Entry>& discovered)
     strncpy(sub.dir, entry.dir.c_str(), sizeof(sub.dir) - 1);
     sub.mask = mask;
     sub.connectMask = connectMask;
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+    sub.outboxMask = outboxMask;
+    sub.appMask = appMask;
+    sub.appLaunchMask = appLaunchMask;
+    sub.appReplacesMask = appReplacesMask;
+#endif
     memcpy(sub.metaKeyHash, metaHashes, sizeof(metaHashes));
     LOG_DBG("PEVT", "%s subscribes mask=0x%02x", sub.name, sub.mask);
   }
@@ -204,8 +244,36 @@ void emit(const Event e, const Var* vars, const size_t varCount) {
   // The book's sidecar, read once and shared by every filtered handler.
   pluginhttp::Headers meta;
   bool metaLoaded = false;
+  const auto appendLine = [&line](const std::string& path, const char* name, const char* tag) {
+    HalFile file = Storage.open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND);
+    if (!file || !file.isOpen()) {
+      LOG_ERR("PEVT", "%s: %s open failed", name, tag);
+      return;
+    }
+    if (file.fileSize() > MAX_OUTBOX_BYTES) {
+      file.close();
+      Storage.remove(path.c_str());
+      file = Storage.open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND);
+      if (!file || !file.isOpen()) return;
+      LOG_DBG("PEVT", "%s: %s over cap, dropped", name, tag);
+    }
+    const uint64_t before = file.fileSize64();
+    if (file.write(reinterpret_cast<const uint8_t*>(line.data()), line.size()) != line.size()) {
+      LOG_ERR("PEVT", "%s: short %s append; event dropped", name, tag);
+      file.truncate(before);
+    }
+    file.flush();
+  };
   for (const auto& sub : subscribers) {
     if (sub.name[0] == '\0' || !(sub.mask & eventBit(e))) continue;
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+    const bool wantsOutbox = (sub.outboxMask & eventBit(e)) != 0;
+    const bool wantsApp = (sub.appMask & eventBit(e)) != 0;
+#else
+    const bool wantsOutbox = true;
+    const bool wantsApp = false;
+#endif
+    if (!wantsOutbox && !wantsApp) continue;
     const uint32_t wanted = sub.metaKeyHash[static_cast<size_t>(e)];
     if (wanted != 0) {
       // Filtered at queue time, so other books' events take no outbox space
@@ -224,28 +292,19 @@ void emit(const Event e, const Var* vars, const size_t varCount) {
       }
       if (!matched) continue;
     }
-    const std::string path = outboxPath(sub);
-    HalFile file = Storage.open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND);
-    if (!file || !file.isOpen()) {
-      LOG_ERR("PEVT", "%s: outbox open failed", sub.name);
-      continue;
+    if (wantsOutbox) appendLine(outboxPath(sub), sub.name, "outbox");
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+    if (wantsApp) {
+      appendLine(std::string(sub.dir) + "/app-events.jsonl", sub.name, "app-events");
+      if ((sub.appLaunchMask & eventBit(e)) && e != Event::SleepEnter &&
+          !(e == Event::ReaderEnd && (sub.appReplacesMask & eventBit(e)))) {
+        if (pendingAppDir.empty()) {
+          pendingAppDir = sub.dir;
+          pendingAppTitle = sub.name;
+        }
+      }
     }
-    if (file.fileSize() > MAX_OUTBOX_BYTES) {
-      // Drop-oldest wholesale (see MAX_OUTBOX_BYTES).
-      file.close();  // explicit: remove follows on the same path
-      Storage.remove(path.c_str());
-      file = Storage.open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND);
-      if (!file || !file.isOpen()) continue;
-      LOG_DBG("PEVT", "%s: outbox over cap, dropped", sub.name);
-    }
-    const uint64_t before = file.fileSize64();
-    if (file.write(reinterpret_cast<const uint8_t*>(line.data()), line.size()) != line.size()) {
-      // A torn line would glue the next event onto it and the drain would drop
-      // both as corrupt: cut back to the last complete line, losing only this one.
-      LOG_ERR("PEVT", "%s: short outbox append; event dropped", sub.name);
-      file.truncate(before);
-    }
-    file.flush();
+#endif
   }
 }
 
@@ -521,5 +580,28 @@ void drain(GfxRenderer* renderer, const size_t maxEvents, const DrainLimits limi
     LOG_DBG("PEVT", "%s: drained (stalled=%d)", sub.name, stalled);
   }
 }
+
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+bool takePendingAppLaunch(std::string& dir, std::string& title) {
+  if (pendingAppDir.empty()) return false;
+  dir = pendingAppDir;
+  title = pendingAppTitle;
+  pendingAppDir.clear();
+  pendingAppTitle.clear();
+  return true;
+}
+
+bool appHookReplacesEndOfBook(std::string& dir, std::string& title) {
+  const uint8_t bit = eventBit(Event::ReaderEnd);
+  for (const auto& sub : subscribers) {
+    if (sub.name[0] != '\0' && (sub.appReplacesMask & bit)) {
+      dir = sub.dir;
+      title = sub.name;
+      return true;
+    }
+  }
+  return false;
+}
+#endif
 
 }  // namespace pluginevents

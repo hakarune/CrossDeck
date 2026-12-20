@@ -29,11 +29,16 @@ class DeckServices {
   uint32_t refreshModeValue = 2;  // normal until refresh modes land (step 3)
 
   enum class WaitKind : uint8_t { None, Event, Timeout };
+  enum class LauncherTarget : uint8_t { None, Book, Settings, Browser, Home, App };
   WaitKind waitKind = WaitKind::None;
   unsigned long waitDeadline = 0;
 
   bool exitRequested = false;
   int32_t exitCode = 0;
+
+  // Launcher and asynchronous requests set by the calls; the activity acts on them.
+  bool takeLauncherRequest(LauncherTarget& target, std::string& arg, int& dest);
+  bool takeTextInputRequest(std::string& prompt, uint32_t& outAddr, uint32_t& outCap);
 
   // Input events queued between wait_event calls.
   void pushEvent(uint32_t ev) {
@@ -180,6 +185,14 @@ class DeckServices {
   int pagesUntilFullRefresh = 1;
   bool imuBegun = false;
   bool hapticBegun = false;
+  LauncherTarget launcherTarget = LauncherTarget::None;
+  std::string launcherArg;
+  int launcherDest = 0;
+  bool textInputPending = false;
+  std::string textInputPrompt;
+  uint32_t textInputOutAddr = 0;
+  uint32_t textInputOutCap = 0;
+  char lineBuf[512] = {};
 
   // Scratch buffers owned by the runtime; reused across calls, no per-call
   // heap use except temporary text copies for the renderer.

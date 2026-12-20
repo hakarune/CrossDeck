@@ -37,6 +37,7 @@ class DeckAppActivity final : public Activity {
   uint32_t blockSize = 0;
   std::unique_ptr<DeckServices> services;
   Phase phase = Phase::Message;
+  bool isHomeLauncher = false;
 
   int savedClip[4] = {0, 0, 0, 0};
   GfxRenderer::Orientation savedOrientation = GfxRenderer::Orientation::Portrait;

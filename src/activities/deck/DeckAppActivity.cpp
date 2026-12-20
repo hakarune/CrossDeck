@@ -3,6 +3,7 @@
 #include "DeckAppActivity.h"
 
 #include <Arduino.h>
+#include <ArduinoJson.h>
 #include <BoardConfig.h>
 #include <HalDisplay.h>
 #include <HalStorage.h>
@@ -13,6 +14,8 @@
 #include <cstring>
 
 #include "DeckServices.h"
+#include "activities/ActivityManager.h"
+#include "activities/util/KeyboardEntryActivity.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UITheme.h"
 #include "deck_types.h"
@@ -165,6 +168,24 @@ void DeckAppActivity::onEnter() {
 #else
   services->hasPsram = false;
 #endif
+  isHomeLauncher = false;
+  {
+    std::string manifest;
+    if (Storage.readFileToString("DECK", appDir + "/manifest.json", 8192, manifest)) {
+      JsonDocument filter;
+      filter["tags"] = true;
+      JsonDocument doc;
+      if (deserializeJson(doc, manifest, DeserializationOption::Filter(filter)) == DeserializationError::Ok) {
+        for (JsonVariantConst tag : doc["tags"].as<JsonArrayConst>()) {
+          const char* name = tag.as<const char*>();
+          if (name && std::strcmp(name, "launcher") == 0) {
+            isHomeLauncher = true;
+            break;
+          }
+        }
+      }
+    }
+  }
   phase = Phase::Running;
   LOG_INF("DECK", "running %s (%s) mem=%u entry=0x%08x", title.c_str(), appDir.c_str(),
           static_cast<unsigned>(memSize), static_cast<unsigned>(entry));
@@ -357,6 +378,93 @@ void DeckAppActivity::loop() {
     endApp();
     return;
   }
+  std::string textPrompt;
+  uint32_t textOutAddr = 0;
+  uint32_t textOutCap = 0;
+  if (services->takeTextInputRequest(textPrompt, textOutAddr, textOutCap)) {
+    lock.unlock();
+    auto keyboard = makeUniqueNoThrow<KeyboardEntryActivity>(
+        renderer, mappedInput, textPrompt.empty() ? std::string("Enter Text") : textPrompt, std::string(),
+        textOutCap == 0 ? size_t(1) : static_cast<size_t>(textOutCap), InputType::Text);
+    if (!keyboard) {
+      vm.x[10] = static_cast<uint32_t>(DSN_ERR_IO);
+      return;
+    }
+    startActivityForResult(std::move(keyboard), [this, textOutAddr, textOutCap](const ActivityResult& result) {
+      if (result.isCancelled) {
+        vm.x[10] = static_cast<uint32_t>(DSN_ERR_CANCELLED);
+        return;
+      }
+      const auto& kb = std::get<KeyboardResult>(result.data);
+      if (kb.text.size() > textOutCap) {
+        vm.x[10] = static_cast<uint32_t>(DSN_ERR_TOO_BIG);
+        return;
+      }
+      if (!kb.text.empty()) std::memcpy(vm.mem + textOutAddr, kb.text.data(), kb.text.size());
+      vm.x[10] = static_cast<uint32_t>(kb.text.size());
+    });
+    return;
+  }
+
+  DeckServices::LauncherTarget launcher = DeckServices::LauncherTarget::None;
+  std::string launcherArg;
+  int launcherDest = 0;
+  if (services->takeLauncherRequest(launcher, launcherArg, launcherDest)) {
+    const bool returnToApp = isHomeLauncher &&
+                             (launcher == DeckServices::LauncherTarget::Book ||
+                              launcher == DeckServices::LauncherTarget::App);
+    const std::string returnDir = appDir;
+    const std::string returnTitle = title;
+    restoreClip();
+    HeaderBackTapTarget::clear();
+    if (block) {
+      heap_caps_free(block);
+      block = nullptr;
+    }
+    blockSize = 0;
+    services.reset();
+    lock.unlock();
+    if (returnToApp) activityManager.setDeckReturnApp(returnDir, returnTitle);
+    switch (launcher) {
+      case DeckServices::LauncherTarget::Book:
+        activityManager.goToReader(launcherArg);
+        break;
+      case DeckServices::LauncherTarget::Settings:
+        activityManager.goToSettings();
+        break;
+      case DeckServices::LauncherTarget::Browser:
+        activityManager.goToFileBrowser("/");
+        break;
+      case DeckServices::LauncherTarget::Home:
+        switch (launcherDest) {
+          case DSN_HOME_FILES: activityManager.goToFileBrowser("/"); break;
+          case DSN_HOME_LIBRARY: activityManager.goToLibrary(); break;
+          case DSN_HOME_PLUGINS: activityManager.goToPlugins(); break;
+          case DSN_HOME_OPDS: activityManager.goToBrowser(); break;
+          case DSN_HOME_TRANSFER: activityManager.goToFileTransfer(); break;
+          case DSN_HOME_SETTINGS: activityManager.goToSettings(); break;
+          default: break;
+        }
+        break;
+      case DeckServices::LauncherTarget::App: {
+        std::string newTitle = launcherArg;
+        const size_t slash = newTitle.rfind('/');
+        if (slash != std::string::npos) newTitle = newTitle.substr(slash + 1);
+        auto next = makeUniqueNoThrow<DeckAppActivity>(renderer, mappedInput, launcherArg, newTitle);
+        if (next) {
+          activityManager.replaceActivity(std::move(next));
+        } else {
+          LOG_ERR("DECK", "OOM: next app activity");
+          finish();
+        }
+        break;
+      }
+      default:
+        break;
+    }
+    return;
+  }
+
   if (services->waitKind == DeckServices::WaitKind::Event) {
     phase = Phase::WaitEvent;
   } else if (services->waitKind == DeckServices::WaitKind::Timeout) {

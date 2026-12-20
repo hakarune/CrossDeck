@@ -3,6 +3,7 @@
 #include "DeckServices.h"
 
 #include <Arduino.h>
+#include <ArduinoJson.h>
 #include <BoardConfig.h>
 #include <BatteryMonitor.h>
 #include <EpdFontFamily.h>
@@ -11,8 +12,11 @@
 #include <HalFrontlight.h>
 #include <HalStorage.h>
 #include <I18n.h>
+#include <LibraryBuilder.h>
+#include <LibraryIndexFile.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <RecentBooksStore.h>
 #include <TrustedTime.h>
 #include <esp_mac.h>
 #include <esp_random.h>
@@ -34,7 +38,9 @@
 
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "util/BookProgress.h"
 #include "util/PluginLocations.h"
+#include "deck_shelf.h"
 
 #include <deck_dispatch.inc>
 
@@ -52,6 +58,26 @@ DeckServices::DeckServices(DeckVM& vmRef, GfxRenderer& rendererRef, MappedInputM
 
 int32_t DeckServices::dispatch(uint32_t callNo, const uint32_t* regs) {
   return deck_dispatch_call(callNo, regs, *this);
+}
+
+bool DeckServices::takeLauncherRequest(LauncherTarget& target, std::string& arg, int& dest) {
+  if (launcherTarget == LauncherTarget::None) return false;
+  target = launcherTarget;
+  arg = launcherArg;
+  dest = launcherDest;
+  launcherTarget = LauncherTarget::None;
+  launcherArg.clear();
+  return true;
+}
+
+bool DeckServices::takeTextInputRequest(std::string& prompt, uint32_t& outAddr, uint32_t& outCap) {
+  if (!textInputPending) return false;
+  textInputPending = false;
+  prompt = textInputPrompt;
+  outAddr = textInputOutAddr;
+  outCap = textInputOutCap;
+  textInputPrompt.clear();
+  return true;
 }
 
 bool DeckServices::guest_ok(uint32_t addr, uint32_t len) const { return deck_range_ok(addr, len, vm.mem_size) != 0; }
@@ -679,7 +705,15 @@ int32_t DeckServices::call_locale(uint32_t code_addr, uint32_t code_len) {
   return static_cast<int32_t>(length);
 }
 
-int32_t DeckServices::call_text_input(uint32_t, uint32_t, uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
+int32_t DeckServices::call_text_input(uint32_t prompt_addr, uint32_t prompt_len, uint32_t text_addr,
+                                      uint32_t text_len) {
+  if (!guest_ok(prompt_addr, prompt_len) || !guest_ok(text_addr, text_len)) return DSN_ERR_INVALID;
+  textInputPrompt.assign(reinterpret_cast<const char*>(vm.mem + prompt_addr), prompt_len > 255 ? 255 : prompt_len);
+  textInputOutAddr = text_addr;
+  textInputOutCap = text_len;
+  textInputPending = true;
+  return 0;
+}
 
 // ---- Storage -------------------------------------------------------------
 
@@ -903,19 +937,217 @@ int32_t DeckServices::call_accel(uint32_t xyz_addr, uint32_t xyz_len) {
 
 // ---- Launcher (phase 3) --------------------------------------------------
 
-int32_t DeckServices::call_open_book(uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
-int32_t DeckServices::call_open_settings() { return DSN_ERR_UNAVAILABLE; }
-int32_t DeckServices::call_open_browser() { return DSN_ERR_UNAVAILABLE; }
-int32_t DeckServices::call_recents(uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
-int32_t DeckServices::call_book_progress(uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
-int32_t DeckServices::call_open_home(uint32_t) { return DSN_ERR_UNAVAILABLE; }
-int32_t DeckServices::call_open_app(uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
+int32_t DeckServices::call_open_book(uint32_t path_addr, uint32_t path_len) {
+  const int32_t pr = resolve_path(path_addr, path_len, DeckPathAccess::Read);
+  if (pr < 0) return pr;
+  if (!Storage.exists(pathBuf)) return DSN_ERR_IO;
+  launcherTarget = LauncherTarget::Book;
+  launcherArg = pathBuf;
+  return 0;
+}
+
+int32_t DeckServices::call_open_settings() {
+  launcherTarget = LauncherTarget::Settings;
+  return 0;
+}
+
+int32_t DeckServices::call_open_browser() {
+  launcherTarget = LauncherTarget::Browser;
+  return 0;
+}
+
+int32_t DeckServices::call_recents(uint32_t list_addr, uint32_t list_len) {
+  if (!guest_ok(list_addr, list_len)) return DSN_ERR_INVALID;
+  uint32_t offset = 0;
+  for (const auto& book : RECENT_BOOKS.getBooks()) {
+    const uint32_t n = static_cast<uint32_t>(book.path.size());
+    if (n + 1 > list_len - offset) return DSN_ERR_TOO_BIG;
+    std::memcpy(vm.mem + list_addr + offset, book.path.data(), n);
+    offset += n;
+    vm.mem[list_addr + offset++] = '\n';
+  }
+  return static_cast<int32_t>(offset);
+}
+
+int32_t DeckServices::call_book_progress(uint32_t path_addr, uint32_t path_len) {
+  const int32_t pr = resolve_path(path_addr, path_len, DeckPathAccess::Read);
+  if (pr < 0) return pr;
+  const int progress = loadBookProgress(std::string(pathBuf));
+  return progress < 0 ? -1 : progress;
+}
+
+int32_t DeckServices::call_open_home(uint32_t dest) {
+  if (dest > DSN_HOME_SETTINGS) return DSN_ERR_INVALID;
+  launcherTarget = LauncherTarget::Home;
+  launcherDest = static_cast<int>(dest);
+  return 0;
+}
+
+int32_t DeckServices::call_open_app(uint32_t path_addr, uint32_t path_len) {
+  if (path_len == 0 || path_len > sizeof(pathBuf) - 1 || !guest_ok(path_addr, path_len)) return DSN_ERR_INVALID;
+  std::memcpy(pathBuf, vm.mem + path_addr, path_len);
+  pathBuf[path_len] = '\0';
+  for (uint32_t i = 0; i < path_len; ++i) {
+    if (pathBuf[i] == '\0') return DSN_ERR_INVALID;
+  }
+  if (pathBuf[0] != '/' || std::strstr(pathBuf, "..") != nullptr) return DSN_ERR_INVALID;
+  static constexpr const char* roots[] = {"/.crosspoint/plugins", "/plugins", "/.plugins"};
+  bool inRoot = false;
+  for (const char* root : roots) {
+    const size_t rlen = std::strlen(root);
+    if (std::strncmp(pathBuf, root, rlen) == 0 && pathBuf[rlen] == '/') {
+      inRoot = true;
+      break;
+    }
+  }
+  if (!inRoot) return DSN_ERR_DENIED;
+  const size_t plen = std::strlen(pathBuf);
+  static constexpr const char* suffix = "/app.bin";
+  const size_t slen = std::strlen(suffix);
+  if (plen <= slen || std::strcmp(pathBuf + plen - slen, suffix) != 0) return DSN_ERR_INVALID;
+  if (!Storage.exists(pathBuf)) return DSN_ERR_IO;
+  std::string dir(pathBuf, plen - slen);
+  if (dir.empty() || dir == "/plugins" || dir == "/.plugins" || dir == "/.crosspoint/plugins") return DSN_ERR_INVALID;
+  launcherTarget = LauncherTarget::App;
+  launcherArg = dir;
+  return 0;
+}
+
 int32_t DeckServices::call_wifi_connect() { return DSN_ERR_UNAVAILABLE; }
-int32_t DeckServices::call_recent_shelf(uint32_t, uint32_t, uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
+
+int32_t DeckServices::call_recent_shelf(uint32_t first, uint32_t count, uint32_t list_addr, uint32_t list_len) {
+  if (count > 8) return DSN_ERR_INVALID;
+  if (!guest_ok(list_addr, list_len)) return DSN_ERR_INVALID;
+  struct ShelfRow {
+    std::string path, title, author;
+    bool readable;
+  };
+  std::vector<ShelfRow> rows;
+  rows.reserve(count);
+  uint32_t pos = 0;
+  const auto consider = [&](std::string p, std::string t, std::string a, bool readable) {
+    if (pos >= first && rows.size() < count) rows.push_back({std::move(p), std::move(t), std::move(a), readable});
+    ++pos;
+  };
+  const auto& recents = RECENT_BOOKS.getBooks();
+  for (const auto& book : recents) {
+    if (pos >= first + count) break;
+    consider(book.path, book.title, book.author, Storage.exists(book.path.c_str()));
+  }
+  if (pos < first + count) {
+    library::LibraryIndexFile index;
+    if (index.open(library::libraryIndexPath())) {
+      const uint16_t total = index.bookCount();
+      for (uint16_t row = 0; row < total && pos < first + count; ++row) {
+        const uint16_t ord = index.ordinalForRow(library::SortOrder::RecentDesc, row);
+        if (ord == 0xFFFF) continue;
+        library::ClixRecord rec{};
+        std::string p, t, a;
+        if (!index.readRecord(ord, rec) || !index.readPath(rec, p)) {
+          consider("", "", "", false);
+          continue;
+        }
+        if (!index.readTitle(rec, t)) t.clear();
+        if (!index.readAuthor(rec, a)) a.clear();
+        bool duplicate = false;
+        for (const auto& book : recents) {
+          if (book.path == p) {
+            duplicate = true;
+            break;
+          }
+        }
+        if (duplicate) continue;
+        consider(p, t, a, Storage.exists(p.c_str()));
+      }
+      index.close();
+    }
+  }
+  DeckShelfItem items[8];
+  for (size_t i = 0; i < rows.size(); ++i) {
+    items[i] = {rows[i].path.c_str(), rows[i].title.c_str(), rows[i].author.c_str(), rows[i].readable};
+  }
+  return deck_format_shelf(items, static_cast<uint32_t>(rows.size()), 0, static_cast<uint16_t>(rows.size()),
+                           reinterpret_cast<char*>(vm.mem + list_addr), list_len);
+}
+
 int32_t DeckServices::call_book_cover(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {
   return DSN_ERR_UNAVAILABLE;
 }
-int32_t DeckServices::call_reading_stats(uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
+
+int32_t DeckServices::call_reading_stats(uint32_t stats_addr, uint32_t stats_len) {
+  if (!guest_ok(stats_addr, stats_len)) return DSN_ERR_INVALID;
+  if (stats_len < sizeof(DsnReadingStats)) return DSN_ERR_TOO_BIG;
+  DsnReadingStats stats{};
+  // 1 KB temporary hash set (128 paths) to count distinct books without heap per session.
+  auto hashes = makeUniqueNoThrow<uint64_t[]>(128);
+  uint32_t used = 0;
+  const auto noteBook = [&](const char* path) {
+    if (!hashes || *path == '\0') return;
+    uint64_t h = 1469598103934665603ULL;
+    for (const char* c = path; *c; ++c) {
+      h ^= static_cast<uint8_t>(*c);
+      h *= 1099511628211ULL;
+    }
+    if (h == 0) h = 1;
+    uint32_t slot = static_cast<uint32_t>(h) & 127u;
+    for (uint32_t probe = 0; probe < 128; ++probe) {
+      const uint32_t idx = (slot + probe) & 127u;
+      if (hashes[idx] == 0) {
+        if (used < 128) {
+          hashes[idx] = h;
+          ++used;
+          stats.book_count = used;
+        }
+        return;
+      }
+      if (hashes[idx] == h) return;
+    }
+  };
+  HalFile file;
+  if (Storage.openFileForRead("DECK", "/.crosspoint/reading_sessions.jsonl", file)) {
+    uint32_t offset = 0;
+    auto readLine = [&](char* line, const size_t size, size_t& length) {
+      size_t next = offset;
+      bool overlong = false;
+      for (;;) {
+        if (!file.seek(next)) return false;
+        const int got = file.read(line, size - 1);
+        if (got <= 0) return false;
+        const char* nl = static_cast<const char*>(std::memchr(line, '\n', got));
+        if (nl) {
+          length = static_cast<size_t>(nl - line);
+          if (overlong) length = 0;
+          line[length] = '\0';
+          offset = static_cast<uint32_t>(next + (nl - line) + 1);
+          return true;
+        }
+        if (static_cast<size_t>(got) < size - 1) return false;
+        overlong = true;
+        next += static_cast<size_t>(got);
+      }
+    };
+    size_t length = 0;
+    while (readLine(lineBuf, sizeof(lineBuf), length)) {
+      if (length == 0) continue;
+      JsonDocument filter;
+      filter["start"] = true;
+      filter["secs"] = true;
+      filter["path"] = true;
+      JsonDocument doc;
+      if (deserializeJson(doc, lineBuf, DeserializationOption::Filter(filter)) != DeserializationError::Ok) continue;
+      const uint32_t secs = doc["secs"] | 0u;
+      const uint32_t start = doc["start"] | 0u;
+      const char* path = doc["path"] | "";
+      const uint64_t total = static_cast<uint64_t>(stats.total_seconds) + secs;
+      stats.total_seconds = total > 0xFFFFFFFFull ? 0xFFFFFFFFu : static_cast<uint32_t>(total);
+      if (stats.session_count < 0xFFFFFFFFu) ++stats.session_count;
+      if (start > stats.last_read_time) stats.last_read_time = start;
+      noteBook(path);
+    }
+  }
+  std::memcpy(vm.mem + stats_addr, &stats, sizeof(stats));
+  return static_cast<int32_t>(sizeof(stats));
+}
 int32_t DeckServices::call_sound(uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
 
 #endif  // CROSSDECK_RUNTIME

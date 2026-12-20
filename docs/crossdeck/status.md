@@ -33,9 +33,25 @@ Last updated: 2026-12-20. The owner reads this first.
   Known limitation: text flag `DSN_TEXT_ROTATE_CCW` currently draws rotated
   clockwise like `DSN_TEXT_ROTATE_CW`.
 
+- **Step 2, runtime phase 3.** `text_input` via CrossPoint's keyboard
+  (resuming the app with the text or `DSN_ERR_CANCELLED`), `open_book`,
+  `open_settings`, `open_browser`, `open_home`, `open_app` (ending the app,
+  freeing its block before the next activity is created), `recents`,
+  `book_progress`, `recent_shelf` (recents then library recently added,
+  deduplicated; formatter in `runtime/firmware/deck_shelf.cpp` with host
+  tests) and `reading_stats` (16-byte `DsnReadingStats` record defined in spec
+  6.3). Apps tagged `launcher` return after `open_book` or `open_app` closes.
+  Plugin event hooks: `device.json` `events` entries with `app` and mode
+  `read` or `launch` append to the app's `app-events.jsonl`; `launch` requests
+  an app open (not for `sleep.enter`); `reader.end` with `replaces: "end of
+  book"` opens the app instead of the end-of-book menu. Host test
+  `test/plugin_event_budget`'s sibling `AppHookTest` covers the queue file
+  (verified locally by compiling the same test body with the stub headers).
+  Both boards build. Host runtime tests: 8/8 pass.
+
 ## Not done yet
 
-- Step 2: runtime phases 3 to 5 (launcher calls, network/pictures, hash/aes_cbc/keystore).
+- Step 2: runtime phases 4 and 5 (network/pictures, hash/aes_cbc/keystore).
 - Step 3: refresh modes (Super, Fast, Normal, Pristine) and shortcut.
 - Step 4: turbo (X4 Pro only, build flag).
 - Step 5: reading speed work and measurements.
@@ -74,3 +90,15 @@ Last updated: 2026-12-20. The owner reads this first.
     with pc and address.
   - Both boards: X4 buttons-only and X4 Pro with touch (taps, swipes, long
     press; Home key exits; top-edge swipe may open the frontlight panel).
+- Runtime phase 3:
+  - An app calling `text_input`: keyboard appears with the prompt, typed text
+    comes back, Back returns `DSN_ERR_CANCELLED`.
+  - `open_book` opens the book and Back from the reader returns to Home (or
+    to the app again if its manifest tags include `launcher`); `open_settings`,
+    `open_browser`, `open_home` destinations, `open_app` to another app.
+  - `recents`, `recent_shelf` paging (first/count, unreadable rows are blank
+    lines), `book_progress` on an opened and an unopened book, `reading_stats`
+    matching `reading_sessions.jsonl` totals.
+  - Event hooks: a `device.json` under an app folder with `events` `app` hooks
+    writes `app-events.jsonl` in the app's folder; mode `launch` opens the app;
+    `reader.end` replaces end of book.

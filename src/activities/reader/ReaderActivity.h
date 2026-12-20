@@ -53,6 +53,8 @@ class ReaderActivity : public Activity {
   // A Bluetooth remote asks for the reader menu (true) or a new clipping (false).
   virtual bool remoteShortcut(bool /*readerMenu*/) { return false; }
   virtual bool isAtEndOfBook() const = 0;
+  bool atEndOfBookForEvents() const { return isAtEndOfBook(); }
+  const std::string& bookPathForEvents() const { return bookPath; }
   virtual void onReturnFromEndOfBook() {}
 
   virtual void renderBook() = 0;

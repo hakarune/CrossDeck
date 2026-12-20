@@ -106,6 +106,14 @@ typedef struct __attribute__((packed)) DsnDevice {
   uint16_t hint_height;
 } DsnDevice;
 
+// Reading statistics record (call 1028), 16 bytes.
+typedef struct __attribute__((packed)) DsnReadingStats {
+  uint32_t total_seconds;
+  uint32_t session_count;
+  uint32_t book_count;
+  uint32_t last_read_time;
+} DsnReadingStats;
+
 // Clock record (spec 6.2), 8 bytes.
 typedef struct __attribute__((packed)) DsnClock {
   uint16_t year;

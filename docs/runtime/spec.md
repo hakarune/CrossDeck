@@ -347,6 +347,8 @@ may leave them `DSN_ERR_UNAVAILABLE` for good if no app needs them.
 The `open_*` calls end the app and open a firmware screen. They return only on
 failure. When the screen opened by `open_book` or `open_app` closes, the
 firmware returns to the app that opened it if that app is the home launcher.
+**CrossDeck defines:** an app is the home launcher when its manifest's `tags`
+contains `launcher`.
 
 | No. | Call | Phase | Does |
 | --- | --- | --- | --- |
@@ -419,6 +421,15 @@ All records are little-endian and packed (no padding beyond what is listed).
 | 6 | u8 | second |
 | 7 | u8 | weekday, 0 Sunday to 6 Saturday |
 
+### 6.3 The reading statistics record (16 bytes)
+
+| Offset | Type | Field |
+| --- | --- | --- |
+| 0 | u32 | total_seconds: sum of active reading seconds, saturating at 0xFFFFFFFF |
+| 4 | u32 | session_count: number of recorded sessions |
+| 8 | u32 | book_count: distinct book paths with at least one session |
+| 12 | u32 | last_read_time: Unix time of the newest recorded session, 0 if none |
+
 ## 7. What an app may touch on the card
 
 **CrossDeck defines** this policy; Dessen's own rules were not published.
@@ -447,7 +458,7 @@ call) and falls back, so it still runs on Dessen.
 | 1025 | `refresh_full()` | 2 | like `refresh`, but asks for a full, clean refresh (no ghosting) whatever the refresh mode. For a screen change that matters, such as a new page of a picture |
 | 1026 | `refresh_mode()` | 2 | the reader's refresh mode: 0 super, 1 fast, 2 normal, 3 pristine. For an app that wants to skip optional ink in super |
 | 1027 | `wait_event_timeout(u32 ms)` | 2 | `wait_event`, but returns 0 when `ms` passes with no event. For clocks and timers. The device may still sleep on its own sleep timer |
-| 1028 | `reading_stats(out stats)` | 3 | totals the firmware already keeps, so an app need not parse the session log: a record defined when the call is built (Reading Quest and PET need it) |
+| 1028 | `reading_stats(out stats)` | 3 | totals the firmware already keeps, so an app need not parse the session log. **CrossDeck defines:** the 16-byte record in 6.3, summed from `/.crosspoint/reading_sessions.jsonl`; returns `DSN_ERR_TOO_BIG` when the buffer is under 16 bytes |
 | 1029 | `sound(u16 hz, u16 ms)` | later | a tone, where the board has a buzzer |
 
 Add a call here first, with its number, before building it.
@@ -489,7 +500,7 @@ An app is a folder in one of CrossPoint's plugin roots (`/plugins/`,
 | `id` | for the store | reverse-DNS, never changes |
 | `version` | for the store | `major.minor.patch` |
 | `requires` | no | any of `touch`, `buttons`, `psram`. A board without one does not offer the app. An unknown word means "not runnable here" |
-| `tags` | no | **CrossDeck:** which shelves list it: `game`, `app`, `kids`, `reading`, `tool`, and any others a shelf asks for |
+| `tags` | no | **CrossDeck:** which shelves list it: `game`, `app`, `kids`, `reading`, `tool`, and any others a shelf asks for; `launcher` marks a home launcher app (4.3) |
 | `website`, `authors`, `contributors`, `icon` | no | for the store's detail page |
 | `deck` | no | **CrossDeck:** `min_runtime`, the lowest `deck_version` it needs |
 

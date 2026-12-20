@@ -36,8 +36,23 @@
 #include "util/BmpViewerActivity.h"
 #include "util/FrontlightPanelActivity.h"
 #include "util/FullScreenMessageActivity.h"
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+#include "activities/deck/DeckAppActivity.h"
+#include "util/PluginEvents.h"
+#endif
 
 static portMUX_TYPE activityManagerSpinlock = portMUX_INITIALIZER_UNLOCKED;
+
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+static std::string deckReturnAppDir;
+static std::string deckReturnAppTitle;
+static const Activity* deckEndHookReader = nullptr;
+
+void ActivityManager::setDeckReturnApp(const std::string& dir, const std::string& title) {
+  deckReturnAppDir = dir;
+  deckReturnAppTitle = title;
+}
+#endif
 
 ActivityManager::ActivityManager(GfxRenderer& renderer, MappedInputManager& mappedInput)
     : renderer(renderer), mappedInput(mappedInput), renderingMutex(xSemaphoreCreateMutex()) {
@@ -106,6 +121,38 @@ void ActivityManager::renderTaskLoop() {
 }
 
 void ActivityManager::loop() {
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+  if (pendingAction == PendingAction::None && (!currentActivity || currentActivity->name != "DeckApp")) {
+    std::string appDir;
+    std::string appTitle;
+    if (pluginevents::takePendingAppLaunch(appDir, appTitle)) {
+      auto app = makeUniqueNoThrow<DeckAppActivity>(renderer, mappedInput, appDir, appTitle);
+      if (app) {
+        replaceActivity(std::move(app));
+        return;
+      }
+      LOG_ERR("ACT", "OOM: launched Deck app");
+    }
+  }
+  if (pendingAction == PendingAction::None && currentActivity && currentActivity->isReaderActivity()) {
+    auto* reader = static_cast<ReaderActivity*>(currentActivity.get());
+    if (reader->atEndOfBookForEvents() && deckEndHookReader != currentActivity.get()) {
+      deckEndHookReader = currentActivity.get();
+      pluginevents::Var vars[] = {{"book", reader->bookPathForEvents().c_str()}};
+      pluginevents::emit(pluginevents::Event::ReaderEnd, vars, 1);
+      std::string appDir;
+      std::string appTitle;
+      if (pluginevents::appHookReplacesEndOfBook(appDir, appTitle)) {
+        auto app = makeUniqueNoThrow<DeckAppActivity>(renderer, mappedInput, appDir, appTitle);
+        if (app) {
+          pushActivity(std::move(app));
+          return;
+        }
+        LOG_ERR("ACT", "OOM: end-of-book Deck app");
+      }
+    }
+  }
+#endif
 #if CROSSPOINT_VECTOR_FONTS
   if (sdFontSystem.uiTtfFailed()) {
     RenderLock lock(RenderLock::Mode::Try);
@@ -390,6 +437,20 @@ void ActivityManager::goToFullScreenMessage(std::string message, EpdFontFamily::
 }
 
 void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefresh) {
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+  if (!deckReturnAppDir.empty()) {
+    const std::string dir = deckReturnAppDir;
+    const std::string title = deckReturnAppTitle;
+    deckReturnAppDir.clear();
+    deckReturnAppTitle.clear();
+    auto app = makeUniqueNoThrow<DeckAppActivity>(renderer, mappedInput, dir, title);
+    if (app) {
+      replaceActivity(std::move(app));
+      return;
+    }
+    LOG_ERR("ACT", "OOM: returning to Deck app");
+  }
+#endif
   if (initialMenuItem == HomeMenuItem::NONE && currentActivity) {
     const auto& activityName = currentActivity->name;
     if (activityName == "FileBrowser") {

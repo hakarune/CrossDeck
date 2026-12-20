@@ -129,6 +129,11 @@ class ActivityManager {
   bool skipLoopDelay() const;
   ScreenshotInfo getScreenshotInfo() const;
   void prepareForSleep();
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+  // An app tagged "launcher" set this before opening a book or another app;
+  // closing that screen opens the app again.
+  void setDeckReturnApp(const std::string& dir, const std::string& title);
+#endif
 
   // If immediate is true, the update will be triggered immediately.
   // Otherwise, it will be deferred until the end of the current loop iteration.
