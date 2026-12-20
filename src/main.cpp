@@ -62,6 +62,7 @@
 #include "sync/SyncEngine.h"
 #include "util/ButtonNavigator.h"
 #include "util/PluginEvents.h"
+#include "util/RefreshModePolicy.h"
 #include "util/ScreenshotUtil.h"
 #include "util/SlideSwitch.h"
 #include "util/TaskWatchdog.h"
@@ -795,6 +796,7 @@ void setup() {
     SETTINGS.readerMenuStyle = CrossPointSettings::READER_MENU_TOOLBAR;
   }
   SETTINGS.loadFromFile();
+  renderer.setRefreshModeSetting(SETTINGS.refreshMode);
   // Push the saved timezone's POSIX rule into the clock (migrating the legacy
   // UTC-offset setting on first boot after the update).
   timezones::applyToClock();
@@ -1056,6 +1058,7 @@ void loop() {
   }
 
   renderer.setFadingFix(SETTINGS.fadingFix && CrossPointSettings::fadingFixSupported());
+  renderer.setRefreshModeSetting(SETTINGS.refreshMode);
 
   // The ROM console does not depend on Arduino USB CDC's connection state.
   if ((Serial || FREEINK_LOG_TRANSPORT == FREEINK_LOG_TRANSPORT_ROM_PRINTF) && millis() - lastMemPrint >= 10000) {
@@ -1235,6 +1238,38 @@ void loop() {
     }
     screenshotButtonsReleased = true;
     screenshotComboActive = false;
+  }
+
+  // Refresh-mode shortcut: hold the physical Left and Right front buttons
+  // together for 0.7 s. No existing action uses this pair on either board.
+  {
+    static unsigned long refreshChordStart = 0;
+    static bool refreshChordFired = false;
+    static bool refreshNoticeActive = false;
+    static unsigned long refreshNoticeUntil = 0;
+    if (refreshNoticeActive && static_cast<long>(millis() - refreshNoticeUntil) >= 0) {
+      refreshNoticeActive = false;
+      activityManager.requestUpdate();
+    }
+    const bool refreshChord = gpio.isPressed(HalGPIO::BTN_LEFT) && gpio.isPressed(HalGPIO::BTN_RIGHT);
+    if (refreshChord) {
+      if (refreshChordStart == 0) refreshChordStart = millis();
+      if (!refreshChordFired && millis() - refreshChordStart >= 700) {
+        refreshChordFired = true;
+        SETTINGS.refreshMode = (SETTINGS.refreshMode + 1) % CrossPointSettings::REFRESH_MODE_COUNT;
+        renderer.setRefreshModeSetting(SETTINGS.refreshMode);
+        SETTINGS.saveToFile();
+        LOG_INF("MAIN", "Refresh mode: %d", SETTINGS.refreshMode);
+        const std::string notice = std::string(tr(STR_REFRESH_MODE)) + ": " + I18N.get(refreshmode::modeLabelId());
+        RenderLock lock;
+        GUI.drawPopup(renderer, notice.c_str());
+        refreshNoticeActive = true;
+        refreshNoticeUntil = millis() + 1500;
+      }
+      return;
+    }
+    refreshChordStart = 0;
+    refreshChordFired = false;
   }
 
   if (mappedInputManager.wasPowerReleaseConsumed()) {

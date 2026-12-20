@@ -144,3 +144,17 @@ Last updated: 2026-12-20. The owner reads this first.
   - `keystore` writes a secret; an app attempt to read `/.crosspoint/...`
     still returns `DSN_ERR_DENIED`; RSA/PKCS#12 calls return
     `DSN_ERR_UNAVAILABLE` (`-4`).
+- Refresh modes:
+  - Settings -> Display -> Refresh offers Super, Fast, Normal, Pristine;
+    Normal matches stock CrossPoint (check a text page, an image page, and the
+    15-page clean cadence).
+  - Hold front Left + Right for 0.7 s on Home, Settings and inside a book: the
+    mode cycles and the notice appears; release both before pressing anything
+    else; confirm the setting persists across a reboot.
+  - Super: turns are fast, text has no anti-aliased grey; force refresh
+    (power-button Refresh action or control center tile) still gives a clean
+    refresh.
+  - Fast: clean refresh lands every 20 page turns; text anti-aliasing stays on.
+  - Pristine: every page and menu refresh is FULL; no ghosting.
+  - Runtime: an app sees 1026 change 0..3 with the mode and 1025 forces a FULL
+    refresh in every mode.

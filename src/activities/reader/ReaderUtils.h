@@ -13,6 +13,7 @@
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "activities/ActivityManager.h"
+#include "util/RefreshModePolicy.h"
 
 namespace ReaderUtils {
 
@@ -191,14 +192,15 @@ inline bool isTouchMenuGesture(const GfxRenderer& renderer, const MappedInputMan
 // renderer.waitRefreshComplete() and must rebuild the differential baseline
 // before the next page turn (the tiled grayscale cleanup does).
 inline void displayWithRefreshCycle(const GfxRenderer& renderer, int& pagesUntilFullRefresh, bool async = false) {
-  const auto mode = (pagesUntilFullRefresh <= 1) ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH;
+  const bool clean = pagesUntilFullRefresh <= 1;
+  const auto mode = refreshmode::pageRefreshMode(pagesUntilFullRefresh);
   if (async) {
     renderer.displayBufferAsync(mode);
   } else {
     renderer.displayBuffer(mode);
   }
-  if (pagesUntilFullRefresh <= 1) {
-    pagesUntilFullRefresh = SETTINGS.getRefreshFrequency();
+  if (clean) {
+    pagesUntilFullRefresh = refreshmode::pageFullRefreshInterval();
   } else {
     pagesUntilFullRefresh--;
   }
@@ -214,10 +216,11 @@ inline void displayBaseWithRefreshCycle(const GfxRenderer& renderer, int& pagesU
     displayWithRefreshCycle(renderer, pagesUntilFullRefresh);
     return;
   }
-  const auto mode = (pagesUntilFullRefresh <= 1) ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH;
+  const bool clean = pagesUntilFullRefresh <= 1;
+  const auto mode = refreshmode::pageRefreshMode(pagesUntilFullRefresh);
   renderer.displayGrayscaleBase(mode);
-  if (pagesUntilFullRefresh <= 1) {
-    pagesUntilFullRefresh = SETTINGS.getRefreshFrequency();
+  if (clean) {
+    pagesUntilFullRefresh = refreshmode::pageFullRefreshInterval();
   } else {
     pagesUntilFullRefresh--;
   }

@@ -21,12 +21,13 @@
 #include "activities/RenderLock.h"
 #include "sync/ReadingSessionLog.h"
 #include "util/PluginEvents.h"
+#include "util/RefreshModePolicy.h"
 
 ReaderActivity::ReaderActivity(const char* name, GfxRenderer& renderer, MappedInputManager& mappedInput,
                                std::string bookPath, const bool allowFastInitialRefresh)
     : Activity(name, renderer, mappedInput), bookPath(std::move(bookPath)) {
   if (allowFastInitialRefresh) {
-    const int refreshFrequency = SETTINGS.getRefreshFrequency();
+    const int refreshFrequency = refreshmode::pageFullRefreshInterval();
     pagesUntilFullRefresh = refreshFrequency > 1 ? refreshFrequency : 2;
   }
 }

@@ -12,6 +12,7 @@
 #include "ProgressFile.h"
 #include "ReaderActivity.h"
 #include "ReaderUtils.h"
+#include "util/RefreshModePolicy.h"
 #include "XtcReaderChapterSelectionActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -209,14 +210,14 @@ void XtcReaderActivity::renderPage() {
       // Combined-base panels (Paper Mono) instead defer the base so the gray
       // planes below join it in one waveform.
       if (renderer.grayscaleCapabilities().base == HalDisplay::GrayscaleBase::Combined) {
-        renderer.displayGrayscaleBase(HalDisplay::HALF_REFRESH);
+        renderer.displayGrayscaleBase(refreshmode::pageRefreshMode(pagesUntilFullRefresh));
       } else {
-        renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+        renderer.displayBuffer(refreshmode::pageRefreshMode(pagesUntilFullRefresh));
         renderer.preconditionGrayscale();
       }
-      pagesUntilFullRefresh = SETTINGS.getRefreshFrequency();
+      pagesUntilFullRefresh = refreshmode::pageFullRefreshInterval();
     } else {
-      renderer.displayGrayscaleBase(HalDisplay::FAST_REFRESH);
+      renderer.displayGrayscaleBase(refreshmode::pageRefreshMode(pagesUntilFullRefresh));
       pagesUntilFullRefresh--;
     }
 

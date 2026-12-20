@@ -2007,6 +2007,11 @@ void GfxRenderer::invertScreen() const {
   }
 }
 
+HalDisplay::RefreshMode GfxRenderer::applyRefreshModeSetting(const HalDisplay::RefreshMode mode) const {
+  if (refreshModeSetting_ == 3 && mode != HalDisplay::FULL_REFRESH) return HalDisplay::FULL_REFRESH;
+  return mode;
+}
+
 HalDisplay::RefreshMode GfxRenderer::applyPromotedRefresh(const HalDisplay::RefreshMode refreshMode) const {
   if (!promotedRefreshPending_) return refreshMode;
   promotedRefreshPending_ = false;
@@ -2016,12 +2021,12 @@ HalDisplay::RefreshMode GfxRenderer::applyPromotedRefresh(const HalDisplay::Refr
 void GfxRenderer::displayBuffer(HalDisplay::RefreshMode refreshMode) const {
   auto elapsed = millis() - start_ms;
   LOG_DBG("GFX", "Time = %lu ms from clearScreen to displayBuffer", elapsed);
-  refreshMode = applyPromotedRefresh(refreshMode);
+  refreshMode = applyRefreshModeSetting(applyPromotedRefresh(refreshMode));
   display.displayBuffer(refreshMode, fadingFix);
 }
 
 void GfxRenderer::displayWindow(int x, int y, int width, int height) const {
-  if (promotedRefreshPending_) {
+  if (promotedRefreshPending_ || refreshModeSetting_ == 3) {
     displayBuffer();
     return;
   }
@@ -2030,7 +2035,7 @@ void GfxRenderer::displayWindow(int x, int y, int width, int height) const {
 }
 
 void GfxRenderer::displayBufferAsync(HalDisplay::RefreshMode refreshMode) const {
-  refreshMode = applyPromotedRefresh(refreshMode);
+  refreshMode = applyRefreshModeSetting(applyPromotedRefresh(refreshMode));
   // The async path has no turn-off-screen hook, which the sunlight fading fix
   // relies on; keep those users on the blocking path.
   if (fadingFix) {
@@ -2786,13 +2791,13 @@ size_t GfxRenderer::getBufferSize() const { return frameBufferSize; }
 
 void GfxRenderer::displayGrayscaleBase(HalDisplay::RefreshMode fallback) const {
   absoluteGrayPlanes = false;
-  display.displayGrayscaleBase(applyPromotedRefresh(fallback), fadingFix);
+  display.displayGrayscaleBase(applyRefreshModeSetting(applyPromotedRefresh(fallback)), fadingFix);
 }
 
 bool GfxRenderer::displayGrayscaleBase(HalDisplay::GrayscaleMode mode, HalDisplay::RefreshMode fallback) const {
   absoluteGrayPlanes = false;
-  if (!display.displayGrayscaleBase(mode, promotedRefreshPending_ ? promotedRefresh_ : fallback, fadingFix))
-    return false;
+  const HalDisplay::RefreshMode chosen = promotedRefreshPending_ ? promotedRefresh_ : fallback;
+  if (!display.displayGrayscaleBase(mode, applyRefreshModeSetting(chosen), fadingFix)) return false;
   promotedRefreshPending_ = false;
   absoluteGrayPlanes = mode != HalDisplay::GrayscaleMode::Overlay;
   return true;

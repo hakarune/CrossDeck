@@ -56,6 +56,7 @@
 #include "util/TaskWatchdog.h"
 #include "util/BookProgress.h"
 #include "util/PluginLocations.h"
+#include "util/RefreshModePolicy.h"
 #include "deck_shelf.h"
 
 #include <deck_dispatch.inc>
@@ -247,14 +248,15 @@ void DeckServices::present(bool full) {
   draw_hints();
   if (full) {
     renderer.displayBuffer(HalDisplay::FULL_REFRESH);
-    pagesUntilFullRefresh = SETTINGS.getRefreshFrequency();
+    pagesUntilFullRefresh = refreshmode::pageFullRefreshInterval();
     return;
   }
+  const bool superMode = SETTINGS.refreshMode == CrossPointSettings::REFRESH_MODE_SUPER;
   const HalDisplay::RefreshMode mode =
-      (pagesUntilFullRefresh <= 1) ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH;
+      superMode ? HalDisplay::FAST_REFRESH : refreshmode::pageRefreshMode(pagesUntilFullRefresh);
   renderer.displayBuffer(mode);
-  if (pagesUntilFullRefresh <= 1) {
-    pagesUntilFullRefresh = SETTINGS.getRefreshFrequency();
+  if (superMode || pagesUntilFullRefresh <= 1) {
+    pagesUntilFullRefresh = refreshmode::pageFullRefreshInterval();
   } else {
     --pagesUntilFullRefresh;
   }
@@ -270,7 +272,7 @@ int32_t DeckServices::call_refresh_full() {
   return 0;
 }
 
-int32_t DeckServices::call_refresh_mode() { return static_cast<int32_t>(refreshModeValue); }
+int32_t DeckServices::call_refresh_mode() { return static_cast<int32_t>(SETTINGS.refreshMode); }
 int32_t DeckServices::call_deck_version() { return static_cast<int32_t>(DSN_DECK_VERSION); }
 
 int32_t DeckServices::call_screen() {

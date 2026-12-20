@@ -76,6 +76,10 @@ class GfxRenderer {
   // as before, concentrated in a single pointer instead of four fields.
   mutable FontCacheManager* fontCacheManager_ = nullptr;
 
+  // Refresh mode setting (0 super, 1 fast, 2 normal, 3 pristine). Pristine
+  // upgrades every B/W refresh to the complete waveform.
+  uint8_t refreshModeSetting_ = 2;
+  HalDisplay::RefreshMode applyRefreshModeSetting(HalDisplay::RefreshMode mode) const;
   // One-shot refresh promotion (see promoteNextRefresh). Mutable because
   // Display entry points are const but must consume the flag.
   mutable bool promotedRefreshPending_ = false;
@@ -236,6 +240,7 @@ class GfxRenderer {
 
   // Fading fix control
   void setFadingFix(const bool enabled) { fadingFix = enabled; }
+  void setRefreshModeSetting(const uint8_t mode) { refreshModeSetting_ = mode; }
 
   // Screen ops
   int getScreenWidth() const;

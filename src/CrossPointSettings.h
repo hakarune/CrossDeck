@@ -153,6 +153,16 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     SLEEP_TIMEOUT_COUNT
   };
 
+  // Overall screen refresh mode (roadmap phase 1): how menus and pages
+  // choose waveforms, anti-aliasing and full refreshes.
+  enum REFRESH_MODE {
+    REFRESH_MODE_SUPER = 0,
+    REFRESH_MODE_FAST = 1,
+    REFRESH_MODE_NORMAL = 2,
+    REFRESH_MODE_PRISTINE = 3,
+    REFRESH_MODE_COUNT
+  };
+
   // E-ink refresh frequency (pages between full refreshes).
   enum REFRESH_FREQUENCY {
     REFRESH_1 = 0,
@@ -334,6 +344,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Auto-sleep timeout setting (default 10 minutes). Legacy sleepTimeout enum values are migration-only.
   uint8_t sleepTimeoutMinutes = 10;
   // E-ink refresh frequency (default 15 pages)
+  uint8_t refreshMode = REFRESH_MODE_NORMAL;
   uint8_t refreshFrequency = REFRESH_15;
   uint8_t hyphenationEnabled = 0;
 
