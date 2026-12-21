@@ -156,6 +156,9 @@ well, listing only entries that contain an `app.bin`.
   releases the rebuildable SD-font caches and checks the `HttpDownloader` TLS
   heap floor (`MIN_TLS_FREE_HEAP`, `MIN_TLS_MAX_ALLOC`); below it the store
   reports a memory error instead of starting TLS.
+- **Package size.** A download stops as soon as the server's announced length
+  differs from the catalog's `size` or more bytes than `size` arrive, and the
+  temporary file is deleted; the SHA-256 and exact size are checked after.
 - **Limitation of the cover grid Home theme.** Shelves, Store and Tools are
   rows in the standard Home menu. The Cover Grid theme keeps its five existing
   tabs and does not show those rows.

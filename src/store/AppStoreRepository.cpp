@@ -347,10 +347,18 @@ bool installStoreApp(const CatalogApp& app, std::string& error, std::string* ins
   }
   const std::string tmpPath = std::string(TMP_DIR) + "/" + app.id + ".zip";
   Storage.remove(tmpPath.c_str());
-  const HttpDownloader::DownloadError err = HttpDownloader::downloadToFile(app.url, tmpPath);
-  if (err != HttpDownloader::OK) {
+  // Stop as soon as the server announces or sends more than the catalog's
+  // size, so a wrong or hostile server cannot fill the card.
+  bool sizeMismatch = false;
+  const auto checkSize = [&](const size_t downloaded, const size_t total) {
+    if (downloaded > app.size || (total != 0 && total != app.size)) sizeMismatch = true;
+  };
+  const HttpDownloader::DownloadError err = HttpDownloader::downloadToFile(app.url, tmpPath, checkSize, &sizeMismatch);
+  if (err != HttpDownloader::OK || sizeMismatch) {
     Storage.remove(tmpPath.c_str());
-    if (err == HttpDownloader::HTTP_ERROR) {
+    if (sizeMismatch) {
+      error = "package size does not match catalog";
+    } else if (err == HttpDownloader::HTTP_ERROR) {
       error = HttpDownloader::lastStatus() > 0 ? "HTTP " + std::to_string(HttpDownloader::lastStatus())
                                                : "download failed";
     } else {
