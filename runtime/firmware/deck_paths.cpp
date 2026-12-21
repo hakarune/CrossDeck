@@ -71,6 +71,16 @@ DeckPathResult deck_check_path(const char* appDir, const char* path, uint32_t le
   for (uint32_t i = 0; i + 1 < len; ++i) {
     if (path[i] == '.' && path[i + 1] == '.') return DeckPathResult::Invalid;
   }
+  // SdFat collapses repeated slashes, skips leading spaces and trims trailing
+  // dots and spaces in each name, so "//.crosspoint" or "/.crosspoint." would
+  // open a protected folder. Refuse names the card would read differently.
+  for (uint32_t start = 1; start < len;) {
+    uint32_t end = start;
+    while (end < len && path[end] != '/') ++end;
+    if (end == start) return DeckPathResult::Invalid;
+    if (path[start] == ' ' || path[end - 1] == ' ' || path[end - 1] == '.') return DeckPathResult::Invalid;
+    start = end + 1;
+  }
 
   // The app's own folder is always readable and writable.
   if (appDir && appDir[0] == '/' && under_app_dir(path, len, appDir)) return DeckPathResult::Ok;
@@ -92,6 +102,10 @@ DeckPathResult deck_check_path(const char* appDir, const char* path, uint32_t le
     if (same_bytes(path, len, READING_SESSIONS) && access == DeckPathAccess::Read) return DeckPathResult::Ok;
     return DeckPathResult::Denied;
   }
+
+  // The store's catalog links, cached catalogs and downloads: an app that could
+  // write them could make the store install a package of its choosing.
+  if (under_dir(path, len, "/.crossdeck") || is_dir_itself(path, len, "/.crossdeck")) return DeckPathResult::Denied;
 
   return DeckPathResult::Ok;
 }

@@ -90,6 +90,29 @@ int main() {
   expect(app, "/..", Invalid, Invalid);
   expect(app, "/a..b", Invalid, Invalid);
   expect(app, "/books/..", Invalid, Invalid);
+  // The SD library collapses repeated slashes, skips leading spaces and trims
+  // trailing dots and spaces in each name, so these would reach protected
+  // folders; they are refused before the policy runs.
+  expect(app, "//.crosspoint/wifi.json", Invalid, Invalid);
+  expect(app, "/.crosspoint./wifi.json", Invalid, Invalid);
+  expect(app, "/.crosspoint /wifi.json", Invalid, Invalid);
+  expect(app, "/ .crosspoint/wifi.json", Invalid, Invalid);
+  expect(app, "/plugins./org.other.app/app.bin", Invalid, Invalid);
+  expect(app, "/plugins//org.other.app/app.bin", Invalid, Invalid);
+  expect(app, "/plugins/org.other.app. /app.bin", Invalid, Invalid);
+  expect(app, "/./.crosspoint/wifi.json", Invalid, Invalid);
+  expect(app, "/books/./a.epub", Invalid, Invalid);
+  expect(app, "/books/a.epub.", Invalid, Invalid);
+  expect(app, "/books/", Ok, Ok);
+  expect(app, "/My Books/one two.epub", Ok, Ok);
+  expect(app, "/books/.hidden", Ok, Ok);
+
+  // The store's own state (catalog links, cached catalogs, downloads).
+  expect(app, "/.crossdeck/store/catalogs.json", Denied, Denied);
+  expect(app, "/.crossdeck/store/cache/0123456789abcdef.json", Denied, Denied);
+  expect(app, "/.crossdeck", Denied, Denied);
+  expect(app, "/.CrossDeck/store/tmp/x.zip", Denied, Denied);
+
   std::string over(512, 'a');
   over[0] = '/';
   expect(app, over, Invalid, Invalid);

@@ -446,11 +446,15 @@ All records are little-endian and packed (no padding beyond what is listed).
 | books, `/sleep`, `/puzzles`, other user folders | yes | yes, except the paths below |
 | `/.crosspoint/reading_sessions.jsonl` | yes | no |
 | the rest of `/.crosspoint/` (settings, Wi-Fi, tokens, caches) | no | no |
+| `/.crossdeck/` (the store's catalog links, cache and downloads) | no | no |
 | another app's folder | no | no |
 | `/plugins/` itself (installing apps) | yes | no: only the store does that |
 
 `..` anywhere in a path, a path not starting with `/`, a NUL inside the given
-length, or a path over 511 bytes is `DSN_ERR_INVALID`. A denied path is
+length, or a path over 511 bytes is `DSN_ERR_INVALID`. So is an empty name (`//`), and a
+name that starts with a space or ends with a dot or a space: the card's file
+system would read those as a different name (`/.crosspoint./x` as
+`/.crosspoint/x`). One trailing `/` is allowed. A denied path is
 `DSN_ERR_DENIED`.
 
 ## 8. CrossDeck's own calls (1024 and up)
