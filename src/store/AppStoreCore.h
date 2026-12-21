@@ -15,6 +15,10 @@ constexpr const char* CATALOGS_FILE = "/.crossdeck/store/catalogs.json";
 constexpr const char* CACHE_DIR = "/.crossdeck/store/cache";
 constexpr const char* TMP_DIR = "/.crossdeck/store/tmp";
 constexpr const char* PLUGINS_DIR = "/plugins";
+// Catalog offered until the reader saves their own list (removing it saves an
+// empty one). Only fetched when the reader opens the store or its updates.
+constexpr const char* DEFAULT_CATALOG_URL =
+    "https://raw.githubusercontent.com/hakarune/CrossDeck-apps/main/catalog.json";
 
 // Runtime version as dsn_deck_version() reports it (docs/runtime/spec.md):
 // major << 16 | minor. The catalog min_runtime strings compare against this.

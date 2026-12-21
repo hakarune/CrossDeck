@@ -3,3 +3,7 @@ licenses/*.txt -whitespace
 
 # Patch files are applied by git apply, which needs LF line endings.
 *.patch text eol=lf
+
+# Test fixtures are compared byte for byte.
+runtime/tests/fixtures/** text eol=lf
+runtime/tests/expected/** text eol=lf

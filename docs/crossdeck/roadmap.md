@@ -8,8 +8,9 @@ firmware.
 
 Rules carried over from CrossRetro:
 
-- **Local and private first.** No server addresses built in. Anything that
-  goes online is something the reader turned on or asked for.
+- **Local and private first.** No server addresses built in, apart from the
+  store's one preset catalog link, read only when the reader opens the store.
+  Anything that goes online is something the reader turned on or asked for.
 - **No ROMs or copyrighted game data shipped.**
 - **Unused features cost nothing**: optional parts are behind build flags
   (CrossPoint's own rule).

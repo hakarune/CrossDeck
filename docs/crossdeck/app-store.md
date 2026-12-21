@@ -1,7 +1,10 @@
 # The app store: catalogs you choose
 
-CrossDeck has no store server of its own and no catalog built in. The reader
-adds **catalog links**: each is the address of a JSON file listing apps. The
+CrossDeck has no store server of its own. The store works from **catalog
+links**: each is the address of a JSON file listing apps. One link comes
+preset, the [CrossDeck Apps](https://github.com/hakarune/CrossDeck-apps)
+catalog on GitHub, where every app's source can be read; the reader can
+remove it and add others. The
 store reads those files only when the reader asks it to (Check for updates,
 or opening a catalog), and downloads only what the reader picks.
 
@@ -110,7 +113,10 @@ well, listing only entries that contain an `app.bin`.
 
 - **Where things live.** Catalog links are stored in
   `/.crossdeck/store/catalogs.json` as `{"catalogs":[{"url":"..."}]}` (at most
-  32 links). A downloaded catalog is cached at
+  32 links). Until that file exists the list is the one preset link,
+  `https://raw.githubusercontent.com/hakarune/CrossDeck-apps/main/catalog.json`
+  (`DEFAULT_CATALOG_URL` in `src/store/AppStoreCore.h`); adding or removing a
+  link writes the file, so a removed preset stays removed. A downloaded catalog is cached at
   `/.crossdeck/store/cache/<fnv64hex(url)>.json` (files up to 128 KB).
   Packages are downloaded to `/.crossdeck/store/tmp/<id>.zip` and deleted
   after install or failure. A new app unpacks to `/plugins/<id>/`; if an app

@@ -120,6 +120,10 @@ std::string catalogCachePath(const std::string& url) {
 bool loadCatalogLinks(std::vector<std::string>& urls, std::string& error) {
   urls.clear();
   error.clear();
+  if (!Storage.exists(CATALOGS_FILE)) {
+    urls.emplace_back(DEFAULT_CATALOG_URL);
+    return true;
+  }
   std::string raw;
   if (!readSmallFile(CATALOGS_FILE, 32 * 1024, raw, error)) return false;
   if (raw.empty()) return true;

@@ -155,6 +155,10 @@ Last updated: 2026-12-20. The owner reads this first.
   image page bases. Both boards build and the host tests pass after the
   fixes. The rest are listed under "Known issues" below.
 
+- **Preset catalog.** The store starts with one catalog link,
+  CrossDeck-apps on GitHub (`DEFAULT_CATALOG_URL`), until the reader saves
+  their own list; it is read only when the reader opens it.
+
 ## Not done yet
 
 - Step 7 remaining ports: the apps not listed as ported above. The repository
@@ -192,6 +196,11 @@ Last updated: 2026-12-20. The owner reads this first.
 
 ## To test on a device
 
+- Store preset catalog: on a card with no `/.crossdeck/store/catalogs.json`,
+  Store -> Catalogs lists the CrossDeck Apps link and nothing is fetched
+  until it is opened; opening it lists the apps and installs one. Remove the
+  link, restart: it stays removed. Add a link on a fresh card: the preset
+  link stays beside it.
 - Review fixes, first:
   - Path policy: an app calling `fs_read` on `//.crosspoint/wifi.json`,
     `/.crosspoint./wifi.json` and `/ .crosspoint/wifi.json` gets
