@@ -174,6 +174,18 @@ TEST(AppStoreCatalog, ZipPathRules) {
   EXPECT_TRUE(isSafeZipPath(std::string(255, 'a')));
 }
 
+TEST(AppStoreCatalog, AppIdRules) {
+  EXPECT_TRUE(isValidAppId("io.github.hakarune.mancala"));
+  EXPECT_TRUE(isValidAppId("org.example.game-2_b"));
+  EXPECT_FALSE(isValidAppId(""));
+  EXPECT_FALSE(isValidAppId(".hidden"));
+  EXPECT_FALSE(isValidAppId("org..x"));
+  EXPECT_FALSE(isValidAppId("org/x"));
+  EXPECT_FALSE(isValidAppId("org x"));
+  // The card trims a trailing dot, which would alias "org.x".
+  EXPECT_FALSE(isValidAppId("org.x."));
+}
+
 TEST(AppStoreCatalog, Sha256VectorsAndChecks) {
   const auto* empty = reinterpret_cast<const uint8_t*>("");
   EXPECT_EQ(sha256Hex(empty, 0), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");

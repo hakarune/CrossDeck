@@ -203,6 +203,8 @@ bool isValidAppId(const std::string& id) {
     if (!std::isalnum(c) && c != '.' && c != '-' && c != '_') return false;
   }
   if (id.find("..") != std::string::npos) return false;
+  // The card trims trailing dots, so "org.x." would open the folder of "org.x".
+  if (id.back() == '.') return false;
   return true;
 }
 

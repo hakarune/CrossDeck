@@ -231,6 +231,27 @@ bool findInstalledAppDir(const std::string& id, std::string& outDir) {
   return false;
 }
 
+// True when `root` holds a folder whose name equals `name` ignoring ASCII
+// case but not exactly: the card would open that folder for `name`.
+bool caseVariantFolderExists(const char* root, const std::string& name) {
+  HalFile dir = Storage.open(root);
+  if (!dir || !dir.isDirectory()) return false;
+  char found[128];
+  for (HalFile entry = dir.openNextFile(); entry; entry = dir.openNextFile()) {
+    if (!entry.isDirectory()) continue;
+    const size_t len = entry.getName(found, sizeof(found));
+    if (len != name.size() || name.compare(0, len, found, len) == 0) continue;
+    bool same = true;
+    for (size_t i = 0; i < len && same; ++i) {
+      const char a = (found[i] >= 'A' && found[i] <= 'Z') ? static_cast<char>(found[i] - 'A' + 'a') : found[i];
+      const char b = (name[i] >= 'A' && name[i] <= 'Z') ? static_cast<char>(name[i] - 'A' + 'a') : name[i];
+      same = a == b;
+    }
+    if (same) return true;
+  }
+  return false;
+}
+
 bool removeRecursive(const std::string& path, int depth) {
   if (depth > 8) return false;
   HalFile dir = Storage.open(path.c_str());
@@ -364,6 +385,12 @@ bool installPackageZip(const std::string& zipPath, const CatalogApp* expected, c
   std::string targetDir;
   if (!findInstalledAppDir(summary.id, targetDir)) {
     targetDir = std::string(PLUGINS_DIR) + "/" + summary.id;
+    // Folder names are case-insensitive on the card: "Org.X" would unpack
+    // over the installed "org.x", whose id differs.
+    if (caseVariantFolderExists(PLUGINS_DIR, summary.id)) {
+      error = "another app uses this folder";
+      return false;
+    }
   }
   if (!ensureDirectory(targetDir)) {
     error = "cannot create app folder";
