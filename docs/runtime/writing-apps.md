@@ -58,8 +58,25 @@ above is the plain build, and it costs nothing in an app that calls no helper.
 
 `runtime/apps/Makefile` does this for every app in `runtime/apps/`.
 
-Run it on the desktop: `runtime/host/deck-run app.bin`. Type `c` (confirm),
-`b` (back), `p` (previous), `n` (next) or `t120,300;` (a tap) and press Enter.
+Run it on the desktop: `runtime/host/deck-run app.bin`. Type an input and press
+Enter: `c` (confirm), `C` (confirm held), `b` (back), `p` (previous), `n`
+(next), `l` and `r` (the left and right keys), `t120,300;` (a tap),
+`T120,300;` (a long press), `^`, `v`, `<` or `>` (a swipe), or `w5000` (five
+seconds pass with no input).
+
+The runner measures text with the reader's own fonts: a line is 25 pixels high
+in the small font, 40 in the body font and 51 in the title font. Like the
+reader, it draws nothing in a text box shorter than one line. It says so on
+the error output (`text not drawn`), and also when text is cut (`text cut`).
+Set these in the environment to try an app under other conditions:
+
+| Variable | Does |
+| --- | --- |
+| `DECK_TOUCH=0` | a reader with buttons only, such as the X4, with its 40-pixel hint bar |
+| `DECK_SCREEN=480x800` | the screen size |
+| `DECK_TIME=1773259200` | a set clock, in Unix time; without it the clock is not set |
+| `DECK_FS_ROOT=folder` | the folder that stands in for the card |
+| `DECK_STATS=1` | prints how many instructions ran between two inputs, to find slow moves |
 
 Put it on the card: make `/plugins/org.example.hello/`, copy `app.bin` into it
 with a `manifest.json`:

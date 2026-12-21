@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "device_fonts.h"
 #include "deck.h"
 #include "deck_http.h"
 #include "deck_paths.h"
@@ -63,22 +64,47 @@ const char* align_name(uint32_t align) {
   }
 }
 
-int line_height_for(uint32_t font) {
-  switch (font) {
-    case 0: return 14;
-    case 1: return 20;
-    case 2: return 28;
-    default: return 0;
+int line_height_for(uint32_t font) { return font > 2 ? 0 : kDeviceLineHeight[font]; }
+
+// Width in pixels without kerning, as near the reader's as the runner needs.
+int text_width(const std::string& text, uint32_t font, uint32_t flags) {
+  const uint16_t* advance = kDeviceAdvance[font][(flags & DSN_TEXT_BOLD) ? 1 : 0];
+  int sum = 0;
+  for (const char c : text) {
+    const unsigned char u = (unsigned char)c;
+    if (u >= 0x80 && u < 0xC0) continue;  // the rest of a UTF-8 letter
+    sum += advance[(u >= 0x20 && u < 0x7F) ? u - 0x20 : 'n' - 0x20];
   }
+  return (sum + 8) / 16;
 }
 
-int char_width_for(uint32_t font) {
-  switch (font) {
-    case 0: return 6;
-    case 1: return 8;
-    case 2: return 12;
-    default: return 0;
+// Lines the reader would wrap the text into at this width.
+int wrapped_lines(const std::string& text, int width, uint32_t font, uint32_t flags) {
+  int lines = 0;
+  size_t start = 0;
+  while (start <= text.size()) {
+    size_t end = text.find('\n', start);
+    if (end == std::string::npos) end = text.size();
+    std::string line;
+    ++lines;
+    size_t at = start;
+    while (at < end) {
+      size_t space = text.find(' ', at);
+      if (space == std::string::npos || space > end) space = end;
+      const std::string word = text.substr(at, space - at);
+      const std::string longer = line.empty() ? word : line + " " + word;
+      if (!line.empty() && text_width(longer, font, flags) > width) {
+        ++lines;
+        line = word;
+      } else {
+        line = longer;
+      }
+      if (text_width(word, font, flags) > width) return 1000;  // a word is cut
+      at = space + 1;
+    }
+    start = end + 1;
   }
+  return lines;
 }
 
 }  // namespace
@@ -90,6 +116,10 @@ struct HostServices {
   int screen_h = 800;
   uint32_t rng = 0xC0FFEEu;
   uint32_t refresh_mode = 2;
+  bool has_touch = true;
+  uint32_t idle_timeouts = 0;
+  uint32_t waiting_ms = 0;
+  uint64_t elapsed_ms = 0;
   int32_t backlight_brightness = 0;
   int32_t backlight_warm = 0;
   bool exit_requested = false;
@@ -153,9 +183,16 @@ struct HostServices {
     return x;
   }
 
+  // The next event, 0 when timeout_ms passes first, 0xFFFFFFFF out of input.
+  // Time stands still but for waits: "w5000" lets five seconds pass.
   uint32_t read_event(uint32_t timeout_ms) {
-    (void)timeout_ms;
-    if (eof_reached) return 0;
+    if (timeout_ms != 0 && waiting_ms != 0) {
+      const uint32_t step = waiting_ms < timeout_ms ? waiting_ms : timeout_ms;
+      waiting_ms -= step;
+      elapsed_ms += step;
+      return 0;
+    }
+    if (eof_reached) return 0xFFFFFFFFu;
     std::string line;
     for (;;) {
       if (!std::getline(std::cin, line)) {
@@ -172,10 +209,22 @@ struct HostServices {
         break;
       }
     }
+    unsigned pause = 0;
+    if (line[0] == 'w' && std::sscanf(line.c_str() + 1, "%u", &pause) == 1) {
+      if (timeout_ms != 0) {
+        waiting_ms = pause;
+      } else {
+        elapsed_ms += pause;
+      }
+      return read_event(timeout_ms);
+    }
     if (line == "c") return DSN_EV_CONFIRM;
     if (line == "b") return DSN_EV_BACK;
     if (line == "p") return DSN_EV_PREV;
     if (line == "n") return DSN_EV_NEXT;
+    if (line == "l") return DSN_EV_PREV | DSN_EV_HORIZONTAL;
+    if (line == "r") return DSN_EV_NEXT | DSN_EV_HORIZONTAL;
+    if (line == "C") return DSN_EV_CONFIRM | DSN_EV_LONG_PRESS_FLAG;
     if (line == "^") return DSN_EV_SWIPE_UP;
     if (line == "v") return DSN_EV_SWIPE_DOWN;
     if (line == "<") return DSN_EV_SWIPE_LEFT;
@@ -193,7 +242,7 @@ struct HostServices {
     }
     std::printf("event ignored: %s\n", line.c_str());
     std::fflush(stdout);
-    return read_event(0);
+    return read_event(timeout_ms);
   }
 
   std::string map_path(const std::string& guest_path) const {
@@ -286,7 +335,15 @@ struct HostServices {
 
   int32_t call_wait_event_timeout(uint32_t ms) {
     const uint32_t ev = read_event(ms);
-    if (ev == 0xFFFFFFFFu) return 0;
+    if (ev == 0xFFFFFFFFu) {
+      // Out of input: let timers run on for a while, then stop.
+      elapsed_ms += ms;
+      if (++idle_timeouts > 2000) {
+        exit_requested = true;
+        exit_code = 0;
+      }
+      return 0;
+    }
     return (int32_t)ev;
   }
 
@@ -315,11 +372,11 @@ struct HostServices {
     dev.panel_width = (uint16_t)screen_w;
     dev.panel_height = (uint16_t)screen_h;
     dev.min_touch = 44;
-    dev.has_touch = 1;
+    dev.has_touch = has_touch ? 1 : 0;
     dev.has_buttons = 1;
     dev.orientation = 0;
     dev.has_psram = 0;
-    dev.hint_height = 0;
+    dev.hint_height = (uint16_t)(has_touch ? 0 : 40);
     uint32_t n = info_len < sizeof(dev) ? info_len : (uint32_t)sizeof(dev);
     if (!write_guest(info_addr, &dev, n)) return DSN_ERR_INVALID;
     return (int32_t)n;
@@ -384,7 +441,18 @@ struct HostServices {
     const std::string text = read_text(s_addr, s_len, &ok);
     if (!ok) return -1;
     const int lh = line_height_for(font);
-    if (h < lh) return -1;
+    if (h < lh) {
+      std::fprintf(stderr, "text not drawn, box %dx%d is under the %d line height: \"%s\"\n", (int)w, (int)h, lh,
+                   escaped(text).c_str());
+      return -1;
+    }
+    if (!(flags & (DSN_TEXT_ROTATE_CW | DSN_TEXT_ROTATE_CCW)) && !text.empty()) {
+      const int fit = std::min((int)max_lines, (int)h / lh);
+      if (wrapped_lines(text, (int)w, font, flags) > fit) {
+        std::fprintf(stderr, "text cut, does not fit %dx%d in %d line(s) of %s: \"%s\"\n", (int)w, (int)h, fit,
+                     font_name(font), escaped(text).c_str());
+      }
+    }
     std::printf("text_box %d,%d %dx%d \"%s\" font=%s align=%s lines=%u flags=%u\n", (int)x, (int)y, (int)w, (int)h,
                 escaped(text).c_str(), font_name(font), align_name(align), max_lines, flags);
     return 0;
@@ -393,7 +461,8 @@ struct HostServices {
   int32_t call_measure_text(uint32_t s_addr, uint32_t s_len, uint32_t font, uint32_t flags) {
     if (font > 2 || flags > 15) return 0;
     if (!range_ok(s_addr, s_len)) return 0;
-    const uint32_t width = (uint32_t)(s_len * (uint32_t)char_width_for(font));
+    const std::string text(reinterpret_cast<const char*>(vm->mem + s_addr), s_len);
+    const uint32_t width = (uint32_t)text_width(text, font, flags);
     const uint32_t height = (uint32_t)line_height_for(font);
     return (int32_t)((width << 16) | height);
   }
@@ -466,7 +535,7 @@ struct HostServices {
 
   int32_t call_time() {
     const uint32_t t = env_u32("DECK_TIME", 0);
-    return (int32_t)t;
+    return t == 0 ? 0 : (int32_t)(t + (uint32_t)(elapsed_ms / 1000));
   }
 
   int32_t call_device_id(uint32_t id_addr, uint32_t id_len) {
@@ -489,8 +558,26 @@ struct HostServices {
       if (!write_guest(t_addr, &clock, t_len < (uint32_t)sizeof(clock) ? t_len : 0)) return DSN_ERR_INVALID;
       return DSN_ERR_TOO_BIG;
     }
+    const uint32_t now = (uint32_t)call_time();
+    if (now != 0) {
+      // The runner's reader lives in UTC.
+      int32_t days = (int32_t)(now / 86400u);
+      clock.weekday = (uint8_t)((days + 4) % 7);
+      int year = 1970;
+      const auto year_days = [](int y) { return (y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)) ? 366 : 365; };
+      while (days >= year_days(year)) days -= year_days(year++);
+      const int lengths[12] = {31, year_days(year) - 337, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+      int month = 0;
+      while (days >= lengths[month]) days -= lengths[month++];
+      clock.year = (uint16_t)year;
+      clock.month = (uint8_t)(month + 1);
+      clock.day = (uint8_t)(days + 1);
+      clock.hour = (uint8_t)(now / 3600u % 24u);
+      clock.minute = (uint8_t)(now / 60u % 60u);
+      clock.second = (uint8_t)(now % 60u);
+    }
     if (!write_guest(t_addr, &clock, sizeof(clock))) return DSN_ERR_INVALID;
-    return env_u32("DECK_TIME", 0) == 0 ? DSN_ERR_UNAVAILABLE : 0;
+    return now == 0 ? DSN_ERR_UNAVAILABLE : 0;
   }
 
   int32_t call_locale(uint32_t code_addr, uint32_t code_len) {
@@ -906,12 +993,21 @@ int main(int argc, char** argv) {
   }
   services.rng = env_u32("DECK_RANDOM_SEED", 0xC0FFEEu);
   services.refresh_mode = env_u32("DECK_REFRESH_MODE", 2);
+  // DECK_TOUCH=0 is a reader with buttons only, with the hint bar they bring.
+  services.has_touch = env_u32("DECK_TOUCH", 1) != 0;
   if (const char* root = std::getenv("DECK_FS_ROOT")) services.fs_root = root;
   if (const char* root = std::getenv("DECK_NET_ROOT")) services.net_root = root;
 
+  // DECK_STATS=1 prints the work between two waits for input, in millions of
+  // instructions, when it is over a million: the reader's owner sits it out.
+  const bool stats = env_u32("DECK_STATS", 0) != 0;
+  uint32_t slices = 0;
   for (;;) {
     const DeckRunResult result = deck_vm_run(&vm, DECK_VM_SLICE_INSTRUCTIONS);
-    if (result == DECK_RUN_BUDGET) continue;
+    if (result == DECK_RUN_BUDGET) {
+      ++slices;
+      continue;
+    }
     if (result == DECK_RUN_FAULT) {
       std::printf("fault: %s pc=0x%08" PRIx32 " addr=0x%08" PRIx32 "\n", deck_vm_fault_string(vm.fault),
                   vm.fault_pc, vm.fault_addr);
@@ -921,6 +1017,12 @@ int main(int argc, char** argv) {
     uint32_t regs[7];
     for (int i = 0; i < 7; ++i) regs[i] = vm.x[10 + i];
     const uint32_t call_no = vm.x[17];
+    // wait_event and wait_event_timeout (spec 4).
+    if (call_no == 1u || call_no == 1027u) {
+      const uint32_t millions = (uint32_t)((uint64_t)slices * DECK_VM_SLICE_INSTRUCTIONS / 1000000u);
+      if (stats && millions > 0) std::fprintf(stderr, "work: %u million instructions\n", millions);
+      slices = 0;
+    }
     const int32_t ret = deck_dispatch_call(call_no, regs, services);
     vm.x[10] = (uint32_t)ret;
     vm.x[0] = 0;

@@ -1,4 +1,4 @@
 clear
-text_box 0,0 480x28 "selftest ok" font=title align=centre lines=1 flags=0
+text_box 0,0 480x51 "selftest ok" font=title align=centre lines=1 flags=0
 refresh
 exit 0
