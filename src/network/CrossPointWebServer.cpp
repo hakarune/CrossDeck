@@ -3661,7 +3661,7 @@ void CrossPointWebServer::handleStoreInstallUpload() {
       storeUpload.id.clear();
       storeUpload.title.clear();
       storeUpload.version.clear();
-      if (!Storage.mkdir(appstore::TMP_DIR, true)) {
+      if (!appstore::ensureDirectory(appstore::TMP_DIR)) {
         storeUpload.failed = true;
         storeUpload.error = "cannot create store temp folder";
         break;
@@ -3678,7 +3678,7 @@ void CrossPointWebServer::handleStoreInstallUpload() {
     }
     case UPLOAD_FILE_WRITE: {
       if (!storeUpload.started || storeUpload.failed) break;
-      static constexpr size_t MAX_UPLOAD = 32u * 1024u * 1024u;
+      static constexpr size_t MAX_UPLOAD = appstore::MAX_PACKAGE_TOTAL_BYTES + 65536u;
       if (storeUpload.bytes + upload.currentSize > MAX_UPLOAD) {
         storeUpload.failed = true;
         storeUpload.error = "package too large";

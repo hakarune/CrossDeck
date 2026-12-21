@@ -55,6 +55,6 @@ std::vector<StoreApp> collectUpdates(const std::vector<std::string>& urls, const
 bool installStoreApp(const CatalogApp& app, std::string& error, std::string* installedId = nullptr);
 
 bool appMatchesTagFilter(const CatalogApp& app, const std::string& tagFilter);
-std::vector<std::string> collectTags(const std::vector<Catalog>& catalogs, const std::string& onlyCatalogUrl);
+std::vector<std::string> collectTags(const std::vector<Catalog>& catalogs);
 
 }  // namespace appstore

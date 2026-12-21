@@ -10,6 +10,9 @@
 // the rules live in one place.
 namespace appstore {
 
+// Creates path and missing parents; an existing directory counts as success.
+bool ensureDirectory(const std::string& path);
+
 // Streams the file through SHA-256 and checks its exact size and digest.
 bool verifyPackageFile(const char* path, uint64_t expectedSize, const std::string& expectedSha, std::string& error);
 

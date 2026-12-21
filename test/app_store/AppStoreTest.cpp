@@ -1,5 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cctype>
+
 #include <string>
 #include <vector>
 
@@ -136,6 +139,10 @@ TEST(AppStoreCatalog, Compatibility) {
   app.requiresList.clear();
   app.minRuntime = "1.0";
   EXPECT_TRUE(isCompatible(app, false, true, false, RUNTIME_VERSION, reason));
+  app.minRuntime = "1.0.0";
+  EXPECT_TRUE(isCompatible(app, false, true, false, RUNTIME_VERSION, reason));
+  app.minRuntime = "1.0.1";
+  EXPECT_FALSE(isCompatible(app, false, true, false, RUNTIME_VERSION, reason));
   app.minRuntime = "1.1";
   EXPECT_FALSE(isCompatible(app, false, true, false, RUNTIME_VERSION, reason));
   app.minRuntime = "2.0";

@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <BoardConfig.h>
+#include <FontCacheManager.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <Logging.h>
@@ -24,6 +25,7 @@
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "network/HttpDownloader.h"
 #include "store/AppStorePackage.h"
 
 namespace fui = freeink::ui;
@@ -132,9 +134,23 @@ void StoreListActivity::showError(const char* title, const std::string& error) {
   showNotice(title, error.empty() ? std::string(tr(STR_STORE_INSTALL_FAILED)) : error);
 }
 
+bool StoreListActivity::readyForTls() {
+  // Rebuildable SD-font caches can hold tens of KB the TLS session needs on
+  // the X4; release them before checking the pre-flight floor.
+  if (auto* fcm = renderer.getFontCacheManager()) fcm->releaseSdFontCaches();
+  if (ESP.getFreeHeap() < HttpDownloader::MIN_TLS_FREE_HEAP ||
+      ESP.getMaxAllocHeap() < HttpDownloader::MIN_TLS_MAX_ALLOC) {
+    LOG_ERR("STORE", "Low heap for network (%u free, %u max block)", static_cast<unsigned>(ESP.getFreeHeap()),
+            static_cast<unsigned>(ESP.getMaxAllocHeap()));
+    showError(tr(STR_MEMORY_ERROR), "");
+    return false;
+  }
+  return true;
+}
+
 void StoreListActivity::withWifi(std::function<void()> action) {
   if (wifiConnected()) {
-    action();
+    if (readyForTls()) action();
     return;
   }
   WiFi.mode(WIFI_STA);
@@ -149,6 +165,7 @@ void StoreListActivity::withWifi(std::function<void()> action) {
       onWifiCancelled();
       return;
     }
+    if (!readyForTls()) return;
     action();
   });
 }
@@ -265,14 +282,10 @@ void StoreCatalogsActivity::onEnter() {
 void StoreCatalogsActivity::reload() {
   urls_.clear();
   clearRows();
-  addRowIndex_ = -1;
-  infoRowIndex_ = -1;
   std::string error;
   if (!appstore::loadCatalogLinks(urls_, error)) {
-    infoRowIndex_ = 0;
     addRow(tr(STR_STORE_NO_CATALOGS), error, "", false, -1);
   } else if (urls_.empty()) {
-    infoRowIndex_ = 0;
     addRow(tr(STR_STORE_NO_CATALOGS), "", "", false, -1);
   }
   for (size_t i = 0; i < urls_.size(); ++i) {
@@ -281,7 +294,6 @@ void StoreCatalogsActivity::reload() {
     const bool named = appstore::loadCachedCatalog(urls_[i], cached, ignore) && !cached.name.empty();
     addRow(named ? cached.name.c_str() : urls_[i].c_str(), named ? urls_[i] : "", "", true, static_cast<int>(i));
   }
-  addRowIndex_ = static_cast<int>(rows_.size());
   addRow(tr(STR_STORE_ADD_CATALOG), "", "", true, static_cast<int>(urls_.size()));
 }
 
@@ -343,13 +355,11 @@ void StoreCatalogsActivity::openCatalog(const std::string& url) {
     const bool ok = appstore::refreshCatalog(url, catalog, error);
     busy_ = false;
     if (!ok) {
-      clearBusy();
       showError(tr(STR_STORE_CATALOG_FETCH_FAILED), error);
       return;
     }
     auto child = makeUniqueNoThrow<StoreBrowseActivity>(renderer, mappedInput, url, catalog.name);
     if (!child) {
-      clearBusy();
       showError(tr(STR_MEMORY_ERROR), "");
       return;
     }
@@ -414,7 +424,11 @@ void StoreBrowseActivity::reload() {
 
   // Filters: All, then the common shelves in order, then any other tags.
   if (filterTags_.empty()) filterTags_.emplace_back();
-  const std::vector<std::string> allTags = appstore::collectTags(catalogs_, onlyCatalogUrl_);
+  std::vector<appstore::Catalog> tagCatalogs;
+  for (size_t ci = 0; ci < catalogs_.size() && ci < urls_.size(); ++ci) {
+    if (onlyCatalogUrl_.empty() || urls_[ci] == onlyCatalogUrl_) tagCatalogs.push_back(catalogs_[ci]);
+  }
+  const std::vector<std::string> allTags = appstore::collectTags(tagCatalogs);
   auto addTag = [this, &allTags](const char* tag) {
     if (std::find(allTags.begin(), allTags.end(), tag) == allTags.end()) return;
     if (std::find(filterTags_.begin(), filterTags_.end(), tag) == filterTags_.end()) filterTags_.emplace_back(tag);
@@ -494,7 +508,6 @@ void StoreBrowseActivity::installApp(appstore::CatalogApp app, const std::string
     const bool ok = appstore::installStoreApp(app, error);
     busy_ = false;
     if (!ok) {
-      clearBusy();
       showError(tr(STR_STORE_INSTALL_FAILED), error);
       return;
     }
@@ -502,7 +515,6 @@ void StoreBrowseActivity::installApp(appstore::CatalogApp app, const std::string
     char body[192];
     const char* format = I18N.get(update ? StrId::STR_STORE_UPDATED_APP : StrId::STR_STORE_INSTALLED_APP);
     snprintf(body, sizeof(body), format, title.c_str());
-    clearBusy();
     showNotice(tr(STR_STORE), body);
   };
   if (isLocalUrl(app.url)) {
@@ -602,7 +614,6 @@ void StoreUpdatesActivity::refreshAll() {
   busy_ = false;
   reload();
   if (succeeded == 0 && !lastError_.empty()) {
-    clearBusy();
     showError(tr(STR_STORE_CATALOG_FETCH_FAILED), lastError_);
     return;
   }
@@ -655,8 +666,11 @@ void StoreUpdatesActivity::installUpdates(std::vector<appstore::CatalogApp> apps
     const BoardCaps caps = boardCaps(mappedInput);
     updates_ = appstore::collectUpdates(urls_, catalogs_, installed_, caps.touch, caps.buttons, caps.psram);
     reload();
-    clearBusy();
-    if (!firstError.empty()) showError(tr(STR_STORE_UPDATE_ALL_FAILED), firstError);
+    if (!firstError.empty()) {
+      showError(tr(STR_STORE_UPDATE_ALL_FAILED), firstError);
+    } else {
+      clearBusy();
+    }
   };
   bool needsNetwork = false;
   for (const appstore::CatalogApp& app : apps) {
@@ -786,7 +800,13 @@ void ShelfActivity::activateIndex(const int index) {
 #endif
 }
 
-void ShelfActivity::onBackButton() { activityManager.goHome(); }
+void ShelfActivity::onBackButton() {
+  HomeMenuItem item = HomeMenuItem::NONE;
+  if (tag_ == "game") item = HomeMenuItem::SHELF_GAMES;
+  else if (tag_ == "app") item = HomeMenuItem::SHELF_APPS;
+  else if (tag_ == "kids") item = HomeMenuItem::SHELF_KIDS;
+  activityManager.goHome(item);
+}
 
 // --- Tools (second Home page) ---
 

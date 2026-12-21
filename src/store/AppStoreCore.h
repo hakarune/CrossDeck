@@ -89,8 +89,8 @@ bool hasTag(const CatalogApp& app, const char* tag);
 
 // Board capability check for catalog entries and manifest summaries.
 // `requires` supports touch, buttons and psram; an unknown word is reported as
-// unsupported. minRuntime compares against runtimeVersion using major.minor.patch
-// (a "1.0" minimum is read as 1.0.0).
+// unsupported. minRuntime is major.minor (a ".0" patch is accepted); a minimum
+// with a non-zero patch can never be met because deck_version has no patch.
 bool isCompatible(const CatalogApp& app, bool hasTouch, bool hasButtons, bool hasPsram, uint32_t runtimeVersion,
                   std::string& reason);
 bool isCompatible(const InstalledApp& app, bool hasTouch, bool hasButtons, bool hasPsram, uint32_t runtimeVersion,

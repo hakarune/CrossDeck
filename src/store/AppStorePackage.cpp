@@ -19,6 +19,23 @@ struct ZipEntry {
   uint32_t uncompressedSize = 0;
 };
 
+// Counts the bytes an extraction actually wrote; the file size is not reliable
+// until HalFile::close() has flushed the last cluster.
+class CountingSink final : public Print {
+ public:
+  explicit CountingSink(HalFile& file) : file_(file) {}
+  size_t write(uint8_t b) override { return write(&b, 1); }
+  size_t write(const uint8_t* data, size_t len) override {
+    const size_t n = file_.write(data, len);
+    written += n;
+    return n;
+  }
+  size_t written = 0;
+
+ private:
+  HalFile& file_;
+};
+
 uint16_t le16(const uint8_t* p) {
   return static_cast<uint16_t>(p[0] | (static_cast<uint16_t>(p[1]) << 8));
 }
@@ -28,13 +45,14 @@ uint32_t le32(const uint8_t* p) {
          (static_cast<uint32_t>(p[3]) << 24);
 }
 
-bool findEocd(HalFile& file, uint64_t fileSize, uint8_t eocd[22]) {
+bool findEocd(HalFile& file, uint64_t fileSize, uint8_t eocd[22], uint16_t* commentLenOut) {
   if (fileSize < 22) return false;
   constexpr uint64_t MAX_EOCD_SEARCH = 22 + 65535;
   const uint64_t tailStart = fileSize > MAX_EOCD_SEARCH ? fileSize - MAX_EOCD_SEARCH : 0;
   // 4 KB chunk plus 21 bytes so a signature crossing a chunk edge is still seen.
   auto buf = makeUniqueNoThrow<uint8_t[]>(4096 + 22);
   if (!buf) return false;
+  bool found = false;
   for (uint64_t pos = tailStart; pos < fileSize; pos += 4096) {
     const uint64_t remaining = fileSize - pos;
     const size_t want = static_cast<size_t>(std::min<uint64_t>(remaining, 4096 + 22));
@@ -44,17 +62,19 @@ bool findEocd(HalFile& file, uint64_t fileSize, uint8_t eocd[22]) {
     const size_t len = static_cast<size_t>(got);
     const size_t searchLimit = std::min<size_t>(len >= 22 ? len - 21 : 0, 4096);
     for (size_t i = 0; i < searchLimit; ++i) {
-      if (le32(buf.get() + i) != 0x06054b50u) continue;
-      if (i + 22 > len) continue;
+      if (le32(buf.get() + i) != 0x06054b50u || i + 22 > len) continue;
       const uint16_t disk = le16(buf.get() + i + 4);
       const uint16_t cdDisk = le16(buf.get() + i + 6);
       if (disk != 0 || cdDisk != 0) continue;
+      const uint16_t commentLen = le16(buf.get() + i + 20);
+      if (pos + i + 22 + commentLen != fileSize) continue;
       std::memcpy(eocd, buf.get() + i, 22);
-      return true;
+      if (commentLenOut) *commentLenOut = commentLen;
+      found = true;
     }
     if (pos + 4096 >= fileSize) break;
   }
-  return false;
+  return found;
 }
 
 bool readZipEntries(const std::string& zipPath, std::vector<ZipEntry>& files, std::string& error) {
@@ -66,8 +86,15 @@ bool readZipEntries(const std::string& zipPath, std::vector<ZipEntry>& files, st
   }
   const uint64_t fileSize = file.fileSize64();
   uint8_t eocd[22];
-  if (!findEocd(file, fileSize, eocd)) {
+  uint16_t commentLen = 0;
+  if (!findEocd(file, fileSize, eocd, &commentLen)) {
     error = "not a zip file";
+    return false;
+  }
+  // ZipFile searches the last 1024 bytes for the end record; keep the archive
+  // inside that range so validation and extraction agree.
+  if (commentLen > 1000) {
+    error = "zip comment too long";
     return false;
   }
   const uint16_t totalEntries = le16(eocd + 10);
@@ -159,22 +186,49 @@ bool readZipEntries(const std::string& zipPath, std::vector<ZipEntry>& files, st
 bool readZipText(const std::string& zipPath, const char* name, size_t cap, std::string& out, std::string& error) {
   ZipFile zip(zipPath);
   size_t size = 0;
+  if (!zip.getInflatedFileSize(name, &size)) {
+    error = std::string("cannot read ") + name;
+    return false;
+  }
+  if (size > cap) {
+    error = std::string(name) + " too large";
+    return false;
+  }
   uint8_t* data = zip.readFileToMemory(name, &size, true);
   if (!data) {
     error = std::string("cannot read ") + name;
     return false;
   }
-  const bool ok = size <= cap;
-  if (ok) out.assign(reinterpret_cast<const char*>(data), size);
+  out.assign(reinterpret_cast<const char*>(data), size);
   free(data);
-  if (!ok) error = std::string(name) + " too large";
-  return ok;
+  return true;
 }
 
 bool ensureParentDir(const std::string& filePath) {
   const size_t slash = filePath.rfind('/');
   if (slash == std::string::npos || slash == 0) return true;
-  return Storage.mkdir(filePath.substr(0, slash).c_str(), true);
+  return ensureDirectory(filePath.substr(0, slash));
+}
+
+bool findInstalledAppDir(const std::string& id, std::string& outDir) {
+  const std::vector<PluginLocations::Entry> entries = PluginLocations::scanPluginsOnDisk();
+  for (const auto& entry : entries) {
+    if (entry.name == id) {
+      outDir = entry.dir;
+      return true;
+    }
+  }
+  for (const auto& entry : entries) {
+    if (!entry.hasManifest) continue;
+    std::string manifest;
+    InstalledApp summary;
+    if (Storage.readFileToString("STORE", entry.dir + "/manifest.json", 8192, manifest) &&
+        parseManifestSummary(manifest, entry.name, entry.dir, summary) && summary.id == id) {
+      outDir = entry.dir;
+      return true;
+    }
+  }
+  return false;
 }
 
 bool removeRecursive(const std::string& path, int depth) {
@@ -211,6 +265,18 @@ bool removeRecursive(const std::string& path, int depth) {
 }
 
 }  // namespace
+
+bool ensureDirectory(const std::string& path) {
+  if (path.empty() || path[0] != '/') return false;
+  if (Storage.exists(path.c_str())) {
+    HalFile probe = Storage.open(path.c_str());
+    const bool dir = probe && probe.isDirectory();
+    probe.close();
+    return dir;
+  }
+  if (Storage.ensureDirectoryExists(path.c_str())) return true;
+  return Storage.mkdir(path.c_str(), true);
+}
 
 bool verifyPackageFile(const char* path, const uint64_t expectedSize, const std::string& expectedSha,
                        std::string& error) {
@@ -295,15 +361,22 @@ bool installPackageZip(const std::string& zipPath, const CatalogApp* expected, c
     error = "manifest id invalid";
     return false;
   }
-  const std::string targetDir = std::string(PLUGINS_DIR) + "/" + summary.id;
-  if (!Storage.mkdir(targetDir.c_str(), true)) {
+  std::string targetDir;
+  if (!findInstalledAppDir(summary.id, targetDir)) {
+    targetDir = std::string(PLUGINS_DIR) + "/" + summary.id;
+  }
+  if (!ensureDirectory(targetDir)) {
     error = "cannot create app folder";
     return false;
   }
   const std::string markerPath = targetDir + "/" + PluginLocations::INSTALL_MARKER;
   {
     HalFile marker;
-    if (Storage.openFileForWrite("STORE", markerPath, marker)) marker.close();
+    if (!Storage.openFileForWrite("STORE", markerPath, marker)) {
+      error = "cannot create app folder";
+      return false;
+    }
+    marker.close();
   }
   bool ok = true;
   {
@@ -322,10 +395,11 @@ bool installPackageZip(const std::string& zipPath, const CatalogApp* expected, c
         ok = false;
         break;
       }
-      const bool extracted = zip.readFileToStream(entry.name.c_str(), out, 4096);
-      const uint64_t written = extracted ? out.fileSize64() : 0;
+      CountingSink sink(out);
+      const bool extracted = zip.readFileToStream(entry.name.c_str(), sink, 4096);
+      const bool sizeOk = sink.written == entry.uncompressedSize;
       const bool closed = out.close();
-      if (!extracted || !closed || written != entry.uncompressedSize) {
+      if (!extracted || !closed || !sizeOk) {
         Storage.remove(temp.c_str());
         error = "cannot extract " + entry.name;
         ok = false;
@@ -339,8 +413,11 @@ bool installPackageZip(const std::string& zipPath, const CatalogApp* expected, c
       }
     }
   }
+  if (!ok) {
+    // Keep the quarantine marker so a half-replaced app is not listed or run.
+    return false;
+  }
   Storage.remove(markerPath.c_str());
-  if (!ok) return false;
   if (installedId) *installedId = summary.id;
   return true;
 }
@@ -356,6 +433,19 @@ bool removeInstalledDir(const std::string& dir, std::string& error) {
     error = "bad folder";
     return false;
   }
+  bool directChild = false;
+  for (size_t r = 0; r < PluginLocations::ROOT_COUNT; ++r) {
+    const std::string root = std::string(PluginLocations::ROOTS[r]) + "/";
+    if (dir.size() > root.size() && dir.compare(0, root.size(), root) == 0 &&
+        dir.find('/', root.size()) == std::string::npos) {
+      directChild = true;
+      break;
+    }
+  }
+  if (!directChild) {
+    error = "bad folder";
+    return false;
+  }
   if (!removeRecursive(dir, 0)) {
     error = "could not delete folder";
     return false;
@@ -368,7 +458,7 @@ bool loadInstalledApps(std::vector<InstalledApp>& out) {
   const std::vector<PluginLocations::Entry> entries = PluginLocations::scanPluginsOnDisk();
   for (const auto& entry : entries) {
     if (Storage.exists((entry.dir + "/" + PluginLocations::INSTALL_MARKER).c_str())) continue;
-    if (!entry.hasManifest && !entry.hasApp && !entry.hasPluginJs && !entry.hasDevice) continue;
+    if (!entry.hasApp) continue;
     std::string manifest;
     InstalledApp app;
     if (entry.hasManifest &&

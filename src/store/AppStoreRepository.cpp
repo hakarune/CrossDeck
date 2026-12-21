@@ -139,7 +139,7 @@ bool loadCatalogLinks(std::vector<std::string>& urls, std::string& error) {
 
 bool saveCatalogLinks(const std::vector<std::string>& urls, std::string& error) {
   error.clear();
-  if (!Storage.mkdir(ROOT_DIR, true)) {
+  if (!ensureDirectory(ROOT_DIR)) {
     error = "cannot create store folder";
     return false;
   }
@@ -239,7 +239,7 @@ bool refreshCatalog(const std::string& url, Catalog& out, std::string& error) {
     error = std::string("catalog error: ") + error;
     return false;
   }
-  if (!Storage.mkdir(CACHE_DIR, true)) {
+  if (!ensureDirectory(CACHE_DIR)) {
     error = "cannot create store cache folder";
     return false;
   }
@@ -273,8 +273,7 @@ bool appMatchesTagFilter(const CatalogApp& app, const std::string& tagFilter) {
   return false;
 }
 
-std::vector<std::string> collectTags(const std::vector<Catalog>& catalogs, const std::string& onlyCatalogUrl) {
-  (void)onlyCatalogUrl;
+std::vector<std::string> collectTags(const std::vector<Catalog>& catalogs) {
   std::vector<std::string> tags;
   for (const Catalog& catalog : catalogs) {
     for (const CatalogApp& app : catalog.apps) {
@@ -342,7 +341,7 @@ bool installStoreApp(const CatalogApp& app, std::string& error, std::string* ins
     error = "connect to Wi-Fi first";
     return false;
   }
-  if (!Storage.mkdir(TMP_DIR, true)) {
+  if (!ensureDirectory(TMP_DIR)) {
     error = "cannot create store temp folder";
     return false;
   }

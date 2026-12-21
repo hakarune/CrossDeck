@@ -115,12 +115,14 @@
       const data = await response.json();
       if (!response.ok || data.error) {
         showWebToast(data.error || ('HTTP ' + response.status), true);
-        return;
+        return false;
       }
       showWebToast('Done', false);
       storeRefresh();
+      return true;
     } catch (error) {
       showWebToast('Request failed: ' + error, true);
+      return false;
     }
   }
 
@@ -128,7 +130,9 @@
     event.preventDefault();
     const input = document.getElementById('catalogUrl');
     if (!input.value.trim()) return;
-    storePost('/api/store/catalogs', {url: input.value.trim()}).then(() => { input.value = ''; });
+    storePost('/api/store/catalogs', {url: input.value.trim()}).then((ok) => {
+      if (ok) input.value = '';
+    });
   });
 
   document.getElementById('installForm').addEventListener('submit', async (event) => {

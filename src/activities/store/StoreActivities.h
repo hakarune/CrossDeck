@@ -36,6 +36,7 @@ class StoreListActivity : public UiListActivity {
   // Runs action once Wi-Fi is connected; asks the user to pick a network first
   // when the reader is offline. On return the activity is back on screen.
   void withWifi(std::function<void()> action);
+  bool readyForTls();
   virtual void onWifiCancelled();
   static bool wifiConnected();
 
@@ -66,8 +67,6 @@ class StoreCatalogsActivity final : public StoreListActivity {
 
  private:
   std::vector<std::string> urls_;
-  int addRowIndex_ = -1;
-  int infoRowIndex_ = -1;
   void reload();
   int listCount() const override { return static_cast<int>(rows_.size()); }
   void buildScreen(UiScreen& screen) override;

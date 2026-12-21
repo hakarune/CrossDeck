@@ -100,7 +100,18 @@ Last updated: 2026-12-20. The owner reads this first.
   `src/network/CrossPointWebServer.cpp`. Host tests `test/app_store` cover
   catalog parsing, version comparison, board compatibility, zip path checks,
   SHA-256 vectors and manifest validation (7/7 pass when compiled locally
-  against the pinned ArduinoJson and googletest). Roadmap phase 4: Home has
+  against the pinned ArduinoJson and googletest). An independent read-only
+  audit of this work found and these were fixed before handoff: repeated
+  directory creation failed on the second call (now `ensureDirectory` accepts
+  existing folders); a failed unpack unquarantined a half-replaced app (the
+  `.installing` marker now stays on failure); store HTTP work skipped the TLS
+  heap preflight and SD font-cache release (now checked); updates now replace
+  an existing same-id app folder in any plugin root; Installed and web Remove
+  only handle app folders under the plugin roots; `min_runtime` with a non-zero
+  patch is refused; zip end-record scanning and comment limit match
+  `ZipFile`; shelf Back returns to the shelf row; the store upload cap matches
+  the package limit; the web catalog form keeps its text on error. Roadmap
+  phase 4: Home has
   Store, Games/Apps/Kids shelves (from installed manifest tags) and a Tools
   page (OPDS, File Transfer, Calibre, USB Drive, plus a disabled LocalSend row
   because CrossPoint has no LocalSend implementation); Settings -> System ->
@@ -118,10 +129,19 @@ Last updated: 2026-12-20. The owner reads this first.
   `https://github.com/hakarune/CrossDeck-apps/releases/download/<app>-<ver>/<app>.zip`
   URLs), and `tests/run_screens.py`. Ported from CrossRetro so far, one per
   commit in roadmap phase 5 order: Tic Tac Toe, 2048, Minesweeper. Each has
-  `logic.h` rules with a host test and a desktop-runner screen trace/expected
-  output; `make test-logic` (3 passed) and `make test-screens` (3 passed with
-  the CrossDeck `deck-run` and 480 x 800) pass. No GitHub repository, releases
-  or tags were created. The remaining CrossRetro apps listed in the
+  `logic.h` rules with a host test and desktop-runner screen traces/expected
+  outputs; `make test-logic` (3 passed) and `make test-screens` (5 traces
+  passed with the CrossDeck `deck-run` and 480 x 800) pass. An independent
+  audit of the apps repository was also fixed: 2048 now detects a rightmost
+  column merge and reports a lost board; Tic Tac Toe status lengths were wrong
+  for win/draw texts (now measured, with a win trace); Minesweeper flood is
+  stack-bounded and flags/hit-mine drawing are covered; screens reserve the
+  button-hint band, the Makefile `DECK_RUN` matches the README, the catalog
+  script follows roadmap order and fails on missing builds, and the screen
+  runner forces its seed, checks exit codes and runs every trace. Dist zips
+  and `catalog.json` were regenerated from the fixed binaries. No GitHub
+  repository, releases or tags were created. The remaining CrossRetro apps
+  listed in the
   repository README (Sudoku, Solitaire, FreeCell, Checkers, Mancala, Chess,
   the Kids apps, Calculator, Pomodoro, Notes, Flashcards, PET, Reading Quest
   and the rest of the shelf) are not ported yet; Game Boy, Apple II and the
@@ -217,8 +237,10 @@ Last updated: 2026-12-20. The owner reads this first.
   applies turbo; page turns and menus feel faster with more ghosting; turning
   it off restores stock timing and a clean refresh; the X4 build has no Turbo
   row and still builds.
-- Store: add a catalog link (on the device under Home -> Store -> Catalogs ->
-  Add Catalog, or on the web Store tab), open it with Wi-Fi, check Browse
+- Store: since no GitHub releases exist yet, test with a catalog JSON on the
+  card (links and package URLs may be card paths such as `/catalog.json`) or
+  a local web server. Add a catalog link (on the device under Home -> Store ->
+  Catalogs -> Add Catalog, or on the web Store tab), open it, check Browse
   shows its apps, filter by Games/Kids, and install one. Check an update when
   a newer catalog version is present, update all, and remove an app (confirm
   its folder is gone). Without Wi-Fi, cached catalogs still Browse. Check a

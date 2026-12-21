@@ -71,10 +71,11 @@ bool hasScheme(const std::string& url, const char* scheme) {
 bool isValidPackageUrl(const std::string& url) {
   if (url.empty() || url.size() > MAX_URL) return false;
   if (url[0] == '/') {
+    if (url.size() <= 1 || url.find("..") != std::string::npos) return false;
     for (unsigned char c : url) {
       if (c <= 0x20 || c == 0x7f) return false;
     }
-    return url.size() > 1;
+    return true;
   }
   // Scheme followed by something that is not just the scheme itself.
   if (hasScheme(url, "https://")) return url.size() > 8;
@@ -110,6 +111,7 @@ bool parseRuntimeRequirement(const std::string& text, uint32_t& major, uint32_t&
     parts[k] = static_cast<uint32_t>(n);
   }
   if (pos != text.size()) return false;
+  if (parts[2] != 0) return false;  // deck_version has no patch component
   major = parts[0];
   minor = parts[1];
   return true;

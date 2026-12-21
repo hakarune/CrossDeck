@@ -9,7 +9,7 @@ add_executable(AppStoreTest
 )
 target_include_directories(AppStoreTest PRIVATE
   ${REPO_ROOT}/src
-  ${arduinojson_SOURCE_DIR}/src
 )
+target_include_directories(AppStoreTest SYSTEM PRIVATE ${arduinojson_SOURCE_DIR}/src)
 target_link_libraries(AppStoreTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(AppStoreTest)

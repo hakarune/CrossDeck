@@ -113,9 +113,13 @@ well, listing only entries that contain an `app.bin`.
   32 links). A downloaded catalog is cached at
   `/.crossdeck/store/cache/<fnv64hex(url)>.json` (files up to 128 KB).
   Packages are downloaded to `/.crossdeck/store/tmp/<id>.zip` and deleted
-  after install or failure. Installs unpack to `/plugins/<id>/`, staging each
-  file through `<file>.part` and using `.installing` while the unpack is in
-  progress.
+  after install or failure. A new app unpacks to `/plugins/<id>/`; if an app
+  with the same manifest id is already installed in any plugin root, the
+  package updates that folder instead, so the copy the reader shows is the one
+  replaced and its saves stay. Every file is staged through `<file>.part`;
+  `.installing` marks the folder while unpacking and stays on failure, which
+  hides the half-replaced app until a successful reinstall. Existing files not
+  in the package are kept.
 - **Links.** A catalog link or package URL may be `http://`, `https://`, or an
   absolute path on the card starting with `/` (read from the card without
   Wi-Fi). HTTP links use the reader's Wi-Fi connection; if it is offline, the
@@ -132,13 +136,26 @@ well, listing only entries that contain an `app.bin`.
   links, card reads for local ones), then lists apps whose catalog version is
   newer than the installed manifest version. Update All and single updates use
   the same download and install path.
-- **Installed.** Lists every non-quarantined plugin folder with its title,
-  version and path; Remove asks first and deletes the whole folder.
+- **Installed.** Lists the non-quarantined app folders (folders containing
+  `app.bin`) under the plugin roots with title, version and path; Remove asks
+  first and deletes that folder (only direct children of a plugin root can be
+  removed). Browser and device plugin folders without `app.bin` are not listed
+  by the store. The store is a CrossDeck feature and works whether the browser
+  Plugin System switch is on or off; that switch still governs the Plugins
+  picker.
 - **Web Store tab.** `/store` (also linked in the site header) adds and
   removes catalog links, lists the installed apps and their folders, removes
   an installed app, and uploads a package zip for installing without a
   catalog. The web install still checks every zip path, requires `app.bin` and
   a valid `manifest.json`, and takes the id and version from that manifest.
+  Uploads are capped at 16 MB plus 64 KB of zip overhead, the manifest size is
+  checked before it is read into memory, and archives with comments over 1000
+  bytes are refused because `ZipFile` only scans the last 1024 bytes for the
+  end record.
+- **Network checks.** Before an HTTP catalog or package operation the store
+  releases the rebuildable SD-font caches and checks the `HttpDownloader` TLS
+  heap floor (`MIN_TLS_FREE_HEAP`, `MIN_TLS_MAX_ALLOC`); below it the store
+  reports a memory error instead of starting TLS.
 - **Limitation of the cover grid Home theme.** Shelves, Store and Tools are
   rows in the standard Home menu. The Cover Grid theme keeps its five existing
   tabs and does not show those rows.
