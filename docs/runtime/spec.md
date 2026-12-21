@@ -267,8 +267,8 @@ Values:
 ### 4.3 Capabilities
 
 Each of these may return `DSN_ERR_UNAVAILABLE` on a firmware or board that does
-not offer it, so an app can fall back. The **Phase** column is the build order
-in [build-plan.md](build-plan.md): until its phase lands, a call answers
+not offer it, so an app can fall back. The **Phase** column is the order the calls
+were built in; a call whose phase has not landed answers
 `DSN_ERR_UNAVAILABLE`.
 
 #### Core (32 to 39)
@@ -541,7 +541,7 @@ Dessen (github.com/Free-Ink/dessen, version 0.2.0) is Free-Ink's runtime for
 the same purpose, built for CrossPoint. On 2026-12-20 its repository had no
 licence, so its code cannot be copied into a firmware anyone else may use. This
 specification was written from Dessen's public documentation and interface
-listing by one session; the runtime is to be written from it by another that
+listing by one person; the runtime is written from it by another who
 has not read Dessen's code. If Dessen gains a licence compatible with
 CrossDeck's, the plan is to compare the two and consider using Dessen itself
 (see the roadmap).

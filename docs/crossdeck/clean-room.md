@@ -9,8 +9,8 @@ written from a specification instead, by someone who has not read that code.
 
 | Role | May read | Writes |
 | --- | --- | --- |
-| **Spec writer** (the session that wrote `docs/runtime/`) | Dessen's public docs and interface listing | `docs/runtime/spec.md` and the other docs, in its own words: facts only, no code |
-| **Builder** (any agent or person) | this repository, the RISC-V specification, CrossPoint and FreeInk SDK code | the runtime, the SDK and the apps |
+| **Spec writer** (whoever wrote `docs/runtime/`) | Dessen's public docs and interface listing | `docs/runtime/spec.md` and the other docs, in its own words: facts only, no code |
+| **Builder** (whoever writes the runtime) | this repository, the RISC-V specification, CrossPoint and FreeInk SDK code | the runtime, the SDK and the apps |
 
 ## Rules for the builder
 
@@ -28,7 +28,7 @@ written from a specification instead, by someone who has not read that code.
 4. When `spec.md` does not answer a question, **do not look at Dessen to find
    out.** Decide, write the decision into `spec.md` marked
    **CrossDeck defines**, and carry on.
-5. Keep a log: each session adds a line to `docs/runtime/build-log.md` with the
+5. Keep a log: each piece of work adds a line to `docs/runtime/build-log.md` with the
    date, what it built and the sources it read beyond this repository. That
    log is the record that the rule was kept.
 

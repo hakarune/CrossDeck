@@ -66,7 +66,7 @@ Last updated: 2026-12-20. The owner reads this first.
   optional PKCS#7 via mbedTLS) and `keystore` (secrets in
   `/.crosspoint/keystore/`, unreachable through the app path policy). RSA
   (66 to 69) and PKCS#12 (70) return `DSN_ERR_UNAVAILABLE`.
-  Host runtime tests: 10/10 pass. `docs/runtime/build-log.md` has the session
+  Host runtime tests: 10/10 pass. `docs/runtime/build-log.md` has the work
   lines and flash costs: the whole runtime costs 39,622 B on `default` and
   38,020 B on `x4pro` versus builds without the flag (phase 2 alone was
   16,570 B / 15,772 B; the later phases push the total past the 20 KB
@@ -148,21 +148,43 @@ Last updated: 2026-12-20. The owner reads this first.
   and the rest of the shelf) are not ported yet; Game Boy, Apple II and the
   Z-machine are skipped as asked.
 
-- **Review (2026-12-20).** [review.md](review.md) lists the findings. Six
-  were fixed, one commit each: path policy bypasses through SD name folding
-  and app access to `/.crossdeck/`, the store download size cap, store ids
-  and zip entry names that alias on FAT, `image_convert` taking card paths,
-  and the stock refresh choice for image page bases. Both boards build and
-  the host tests pass after the fixes.
+- **Review (2026-12-20).** Six findings were fixed, one commit each: path
+  policy bypasses through SD name folding and app access to `/.crossdeck/`,
+  the store download size cap, store ids and zip entry names that alias on
+  FAT, `image_convert` taking card paths, and the stock refresh choice for
+  image page bases. Both boards build and the host tests pass after the
+  fixes. The rest are listed under "Known issues" below.
 
 ## Not done yet
 
-- Open review findings: [review.md](review.md) items 7 to 16 (chiefly the
-  `net_request` heap staging on the X4, installed apps' `requires` not
-  enforced at launch, and the asynchronous calls blocking the main loop).
 - Step 7 remaining ports: the apps not listed as ported above. The repository
   skeleton, build, test harness, package script and catalog format are ready
   for them.
+
+## Known issues
+
+- `net_request` copies the response through a heap buffer as large as the
+  app's response buffer, so big responses fail on the X4 (`DSN_ERR_IO`).
+  Needs a choice: write straight into the app's buffer, or cap the size.
+- Installed apps' `requires` and `deck.min_runtime` are only checked by the
+  store, not when an app is launched from the plugin picker or a shelf.
+- `wifi_connect`, `net_request`, `fetch_to_sd` and `image_convert` run inside
+  the app's loop: Back, Home and the watchdog are polled, but the sleep timer
+  and the refresh-mode shortcut wait until they finish.
+- Text flag 8 (rotate anticlockwise) draws clockwise; `line`, `triangle` and
+  `stroke` draw the greys as black.
+- A button press in a frame where an event is already queued is lost.
+- The key store keeps secrets in plain text, never checks `expires`, and no
+  call reads a secret back yet.
+- The desktop runner checks the path policy only for the network calls and
+  `image_convert`, not for the `fs_*` calls.
+- exFAT folds some non-ASCII letters in names; the path policy handles ASCII
+  only. Not tested.
+- Small: `trimCopy` in `src/store/AppStoreCore.cpp` is unused; the comment
+  above `refreshMode` in `src/CrossPointSettings.h` is stale;
+  `docs/plugin-events.md` does not list `reader.end`; the web Store upload
+  shows a blank title for an app in another plugin folder; the runtime costs
+  39.6 KB of flash on the X4 and 38.0 KB on the X4 Pro, over the 20 KB goal.
 
 ## Failed or blocked
 
@@ -170,7 +192,7 @@ Last updated: 2026-12-20. The owner reads this first.
 
 ## To test on a device
 
-- Review fixes ([review.md](review.md)), first:
+- Review fixes, first:
   - Path policy: an app calling `fs_read` on `//.crosspoint/wifi.json`,
     `/.crosspoint./wifi.json` and `/ .crosspoint/wifi.json` gets
     `DSN_ERR_INVALID` (-1) and no data; `fs_write` to

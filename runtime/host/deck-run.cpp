@@ -1,4 +1,4 @@
-// Desktop runner for CrossDeck apps (build-plan.md phase 1).
+// Desktop runner for CrossDeck apps.
 // Runs an app.bin in the portable RV32IM VM, prints drawing calls as text
 // lines, reads events from stdin and maps fs_* calls under DECK_FS_ROOT.
 

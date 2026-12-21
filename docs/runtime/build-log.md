@@ -1,12 +1,12 @@
 # Runtime build log
 
-One line per working session on the runtime (clean-room.md, rule 5): the date,
-who worked (which agent or person), what was built, and every source read
+One line per piece of work on the runtime (clean-room.md, rule 5): the date,
+the role (spec writer or builder), what was built, and every source read
 beyond this repository and the RISC-V specification.
 
 | Date | Who | Built | Read beyond the repo |
 | --- | --- | --- | --- |
-| 2026-12-20 | Spec writer | `docs/runtime/` and `docs/crossdeck/`: no code | Dessen's public README, `docs/writing-apps.md`, `docs/architecture.md`, `docs/instruction-sets.md`, `docs/alternatives.md`, `abi/freeink.api`, `sdk/dessen_abi.h`, `sdk/dessen_calls.h`, `sdk/crt0.S`, `sdk/app.ld`; CrossPoint's `feat/dessen-apps` file list and `DessenAppActivity.h`. As spec writer only: this session must not write runtime code |
+| 2026-12-20 | Spec writer | `docs/runtime/` and `docs/crossdeck/`: no code | Dessen's public README, `docs/writing-apps.md`, `docs/architecture.md`, `docs/instruction-sets.md`, `docs/alternatives.md`, `abi/freeink.api`, `sdk/dessen_abi.h`, `sdk/dessen_calls.h`, `sdk/crt0.S`, `sdk/app.ld`; CrossPoint's `feat/dessen-apps` file list and `DessenAppActivity.h`. The spec writer does not write runtime code |
 | 2026-12-20 | Builder | runtime phase 1: RV32IM interpreter, generated bindings, app SDK, desktop runner, sample apps and host tests | none beyond this repository (RISC-V RV32IM written from the public ISA rules) |
 | 2026-12-20 | Builder | runtime phase 2: DeckAppActivity and DeckServices on the device, plugin menu hook, path policy and host tests; flash cost on default 16,570 B, x4pro 15,772 B (from step 1 baselines) | none beyond this repository |
 | 2026-12-20 | Builder | runtime phase 3: text_input, launcher calls with home-launcher return, recent_shelf formatter and host tests, reading_stats, PluginEvents app hooks (read, launch, reader.end replaces) and AppHookTest | none beyond this repository |

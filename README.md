@@ -31,10 +31,9 @@ ported so far live in [CrossDeck-apps](https://github.com/hakarune/CrossDeck-app
 | [docs/crossdeck/roadmap.md](docs/crossdeck/roadmap.md) | the plan, in phases |
 | [docs/crossdeck/clean-room.md](docs/crossdeck/clean-room.md) | **read before working on the app runtime** |
 | [docs/runtime/spec.md](docs/runtime/spec.md) | the app runtime's interface: the contract |
-| [docs/runtime/build-plan.md](docs/runtime/build-plan.md) | how to build the runtime, phase by phase |
 | [docs/runtime/writing-apps.md](docs/runtime/writing-apps.md) | how to write an app |
 | [docs/crossdeck/app-store.md](docs/crossdeck/app-store.md) | catalogs, packages and the store screens |
-| [AGENTS.md](AGENTS.md) | rules for AI agents working here |
+| [docs/crossdeck/status.md](docs/crossdeck/status.md) | what is done, known issues and device tests |
 
 ## Building
 

@@ -15,9 +15,9 @@ to use them.
   for the X4 once fetches it.
 - **The app SDK in this repository**, `runtime/sdk/`: `deck.h` (the calls and
   constants), `start.S` (the image header and start-up code) and `app.ld` (the
-  memory layout). Phase 1 of [build-plan.md](build-plan.md) writes them.
+  memory layout).
 - **The desktop runner**, `runtime/host/`, which runs an app on your computer
-  and prints what it draws. Also phase 1.
+  and prints what it draws.
 
 ## Hello
 

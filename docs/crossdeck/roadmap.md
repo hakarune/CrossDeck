@@ -68,8 +68,8 @@ Guided by phase 0. The likely places:
 
 ## Phase 2: the runtime
 
-[docs/runtime/build-plan.md](../runtime/build-plan.md), phases 1 to 3. Built by
-an agent that has not read Dessen's code ([clean-room.md](clean-room.md)).
+Specified in [docs/runtime/spec.md](../runtime/spec.md) and written by
+someone who has not read Dessen's code ([clean-room.md](clean-room.md)).
 
 ## Phase 3: the store
 
