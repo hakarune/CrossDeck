@@ -33,6 +33,9 @@ static inline void* deck_memmove(void* dst, const void* src, size_t count) {
 
 // Only freestanding builds (the app images) need these names; hosted builds use libc.
 #if defined(__STDC_HOSTED__) && __STDC_HOSTED__ == 0
+#ifdef __cplusplus
+extern "C" {
+#endif
 __attribute__((used)) static void* memcpy(void* dst, const void* src, size_t count) {
   return deck_memcpy(dst, src, count);
 }
@@ -44,6 +47,9 @@ __attribute__((used)) static void* memset(void* dst, int value, size_t count) {
 __attribute__((used)) static void* memmove(void* dst, const void* src, size_t count) {
   return deck_memmove(dst, src, count);
 }
+#ifdef __cplusplus
+}
+#endif
 #endif
 
 static inline size_t deck_strlen(const char* s) {
