@@ -2313,7 +2313,7 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
   const auto tBwRender = millis();
 
   if (absoluteImageGrayscale) {
-    const auto baseMode = refreshmode::pageRefreshMode(pagesUntilFullRefresh);
+    const auto baseMode = refreshmode::pageRefreshMode(cleanImageBasePending ? 1 : pagesUntilFullRefresh);
     if (!renderer.displayGrayscaleBase(HalDisplay::GrayscaleMode::Absolute, baseMode)) {
       LOG_ERR("ERS", "Could not start absolute image page; displaying B/W");
       ReaderUtils::displayWithRefreshCycle(renderer, pagesUntilFullRefresh);
@@ -2325,7 +2325,7 @@ void EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int or
     // Image pages use one base refresh before the grayscale pass. FAST leaves
     // the panel receptive to the gray waveform; pending cleanup still honors
     // the scheduled/manual HALF refresh.
-    renderer.displayBuffer(refreshmode::pageRefreshMode(pagesUntilFullRefresh));
+    renderer.displayBuffer(refreshmode::pageRefreshMode(cleanImageBasePending ? 1 : pagesUntilFullRefresh));
     if (SETTINGS.refreshMode != CrossPointSettings::REFRESH_MODE_SUPER) pagesUntilFullRefresh = 1;
   } else if (combinedGrayscaleBase) {
     // Stash the base without activating; displayGrayBuffer() below commits
