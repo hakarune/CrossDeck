@@ -10,7 +10,7 @@ written from a specification instead, by someone who has not read that code.
 | Role | May read | Writes |
 | --- | --- | --- |
 | **Spec writer** (the session that wrote `docs/runtime/`) | Dessen's public docs and interface listing | `docs/runtime/spec.md` and the other docs, in its own words: facts only, no code |
-| **Builder** (DeepSeek, or any later agent) | this repository, the RISC-V specification, CrossPoint and FreeInk SDK code | the runtime, the SDK and the apps |
+| **Builder** (any agent or person) | this repository, the RISC-V specification, CrossPoint and FreeInk SDK code | the runtime, the SDK and the apps |
 
 ## Rules for the builder
 
@@ -34,7 +34,7 @@ written from a specification instead, by someone who has not read that code.
 
 ## If Dessen gets a licence
 
-If Free-Ink publishes Dessen under a licence compatible with CrossDeck's (MIT,
-like CrossPoint and the FreeInk SDK), the rule no longer matters for what
-comes after: CrossDeck may compare the two runtimes and use whichever is better,
-or Dessen itself. Record the change here with the date and the licence.
+If Free-Ink publishes Dessen under a licence compatible with CrossDeck's
+GPL-3.0-or-later distribution, the rule no longer matters for what comes
+after: CrossDeck may compare the two runtimes and use whichever is better, or
+Dessen itself. Record the change here with the date and the licence.

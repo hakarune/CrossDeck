@@ -1,8 +1,11 @@
 # Firmware licenses
 
-CrossPoint's original code uses the MIT license in the root `LICENSE` file.
-Third-party code and assets keep their own licenses.
-The combined firmware executable uses GPLv3 because it includes wolfSSL.
+CrossDeck is distributed under the GNU General Public License, version 3 or
+later (GPL-3.0-or-later); the full text is the root `LICENSE` file.
+Original CrossPoint Reader code remains available under the MIT license, kept
+in `licenses/CrossPoint-MIT.txt`. Third-party code and assets keep their own
+licenses. The combined firmware executable is distributed under GPLv3 (and
+GPL-3.0-or-later) because it includes wolfSSL (GPL-2.0-or-later).
 
 The release `LICENSE` file includes the full license texts and third-party notices.
 Short references in the source point to the notices in this directory.
@@ -20,7 +23,7 @@ Keep these sources and this license file available with the firmware downloads.
 
 To build the same source revision:
 
-1. Clone the repository with `git clone --recursive https://github.com/crosspoint-reader/crosspoint-reader.git`.
+1. Clone the repository with `git clone --recursive https://github.com/hakarune/CrossDeck.git`.
 2. Select the release tag with `git checkout <release-tag>`.
 3. Download the matching SDK with `git submodule update --init --recursive`.
 4. Follow `docs/contributing/getting-started.md` for the build tools.
@@ -34,12 +37,13 @@ The `scripts/` directory contains CrossPoint's changes to those dependencies.
 
 | Material | License and notices |
 | --- | --- |
-| wolfSSL and wolfCrypt | GPL-2.0-or-later. CrossPoint selects GPLv3 for the combined firmware. |
+| CrossDeck and original CrossPoint code | CrossDeck is GPL-3.0-or-later; original CrossPoint code is MIT (`licenses/CrossPoint-MIT.txt`). |
+| wolfSSL and wolfCrypt | GPL-2.0-or-later. The combined firmware is distributed under GPL-3.0-or-later. |
 | Arduino-ESP32 and WebSockets | LGPL-2.1-or-later, with separate terms for some framework files. |
 | NimBLE-Arduino, PNGdec, and JPEGDEC | Apache-2.0 and the applicable upstream notices. |
 | ArduinoJson, SdFat, QRCode, Expat, and miniz | MIT and the original copyright notices. |
 | uzlib | Zlib-style terms in the source files. |
-| FreeInk SDK | MIT, with separate licenses for third-party code and assets. |
+| FreeInk SDK | MIT, with separate licenses for third-party code and assets; CrossDeck uses the `hakarune/freeink-sdk` fork. |
 | FreeType | FreeType License in `freeink-sdk/libs/font/FreeInkFont/third_party/freetype/FTL.TXT`. |
 | stb_truetype | MIT or its public-domain alternative. |
 | ESP-IDF | Apache-2.0 and separate terms for some components. |

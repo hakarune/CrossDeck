@@ -61,21 +61,22 @@ def build_license(environment: str, repository: str, packages_dir: Path) -> str:
         raise ValueError("The SDK checkout differs from the recorded source revision.")
     source_url = f"https://github.com/{repository}"
     text = (
-        "CrossPoint Reader firmware licenses\n\n"
-        "Original CrossPoint code uses MIT, except where a file states other terms.\n"
+        "CrossDeck firmware licenses\n\n"
+        "CrossDeck is distributed under GNU GPL v3 or later (GPL-3.0-or-later).\n"
+        "Original CrossPoint Reader code remains under MIT; its notice is included below.\n"
         "Third-party code and assets keep their own licenses.\n"
-        "The combined firmware executable uses GPLv3 because it includes wolfSSL.\n\n"
+        "The combined firmware executable is distributed under GPLv3 because it includes wolfSSL.\n\n"
         f"Firmware source revision: {revision}\n"
         f"Notice collection environment: {environment}\n"
         f"Source archive: {source_url}/archive/{revision}.tar.gz\n"
         f"Source and patches: {source_url}/tree/{revision}\n"
-        f"SDK source: https://github.com/Free-Ink/freeink-sdk/tree/{sdk_revision}\n"
+        f"SDK source: https://github.com/hakarune/freeink-sdk/tree/{sdk_revision}\n"
         f"Build instructions: {source_url}/blob/{revision}/licenses/README.md\n\n"
         "GitHub's source archive omits SDK contents and downloaded libraries.\n"
         "Use the SDK revision and library source packages listed in this file.\n"
         "platformio.ini selects the platform, flags, and dependency patch scripts.\n"
     )
-    text += section("CrossPoint MIT license", (PROJECT_DIR / "LICENSE").read_text())
+    text += section("CrossDeck GPL-3.0-or-later license", (PROJECT_DIR / "LICENSE").read_text())
     for path in sorted((PROJECT_DIR / "licenses").iterdir()):
         if path.is_file():
             text += section(f"licenses/{path.name}", path.read_text(encoding="utf-8"))
@@ -172,7 +173,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--repository",
-        default=os.environ.get("GITHUB_REPOSITORY", "crosspoint-reader/crosspoint-reader"),
+        default=os.environ.get("GITHUB_REPOSITORY", "hakarune/CrossDeck"),
     )
     args = parser.parse_args()
     text = build_license(args.env, args.repository, args.packages_dir)

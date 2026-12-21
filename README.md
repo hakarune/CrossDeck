@@ -4,9 +4,11 @@ E-reader firmware for the Xteink X4 Pro and X4: [CrossPoint Reader](docs/crosspo
 plus apps you add from the SD card, a store fed by catalogs you choose, and a
 faster screen.
 
-**Status: just started.** This is CrossPoint's `develop` branch as of
-2026-12-20 with CrossDeck's plans on top. Nothing of CrossDeck's own is built
-yet.
+**Status:** based on CrossPoint's `develop` branch as of 2026-12-20. The
+CrossDeck runtime, app store, shelves, refresh modes, Turbo and reading-speed
+work are implemented and host-tested; device tests and remaining work are
+listed in [docs/crossdeck/status.md](docs/crossdeck/status.md). The apps
+ported so far live in [CrossDeck-apps](https://github.com/hakarune/CrossDeck-apps).
 
 ## What it adds
 
@@ -52,6 +54,10 @@ git merge crosspoint/develop
 
 ## Licence
 
-MIT, as CrossPoint Reader ([LICENSE](LICENSE)). CrossPoint Reader is by the
-CrossPoint Reader organization and its contributors; the FreeInk SDK is by
-Free-Ink, also MIT.
+CrossDeck is distributed under the GNU General Public License, version 3 or
+later (GPL-3.0-or-later); see [LICENSE](LICENSE). Original CrossPoint Reader
+code remains available under the MIT license, kept in
+[licenses/CrossPoint-MIT.txt](licenses/CrossPoint-MIT.txt). CrossPoint Reader
+is by the CrossPoint Reader organization and its contributors; the FreeInk SDK
+is by Free-Ink under MIT. Third-party components keep their own licenses; see
+[licenses/README.md](licenses/README.md).

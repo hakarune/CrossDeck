@@ -1,6 +1,6 @@
 # Build plan: the Deck runtime
 
-For the builder (DeepSeek, or any agent). Read first, in this order:
+For the builder (any agent or person). Read first, in this order:
 
 1. [clean-room.md](../crossdeck/clean-room.md): what you may and may not read. **Binding.**
 2. [spec.md](spec.md): the contract you are building.
@@ -32,7 +32,7 @@ src/activities/deck/
 ```
 
 Everything under `runtime/` except `firmware/` must build and test on a
-computer with no ESP32 toolchain, so DeepSeek can run the tests anywhere.
+computer with no ESP32 toolchain, so the builder can run the tests anywhere.
 
 The firmware side is compiled in only with `-DCROSSDECK_RUNTIME=1`, so a build
 without it carries none of it (CrossPoint's flash rule).

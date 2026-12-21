@@ -5,7 +5,7 @@
 
 ## Scope Check
 
-CrossPoint is intentionally narrow. See [SCOPE.md](../blob/master/SCOPE.md) and [ROADMAP.md](../blob/master/ROADMAP.md).
+CrossPoint is intentionally narrow. See [SCOPE.md](../blob/main/SCOPE.md) and [ROADMAP.md](../blob/main/ROADMAP.md).
 Please confirm:
 
 - [ ] I have read SCOPE.md and ROADMAP.md.
@@ -25,12 +25,3 @@ relevant Discussion or issue so reviewers can see the history.**
 * Add any other information that might be helpful for the reviewer (e.g., performance implications, potential risks,
   specific areas to focus on).
 * Memory / flash impact, if known.
-
----
-
-### AI Usage
-
-While CrossPoint doesn't have restrictions on AI tools in contributing, please be transparent about their usage as it
-helps set the right context for reviewers.
-
-Did you use AI tools to help write this code? _**< YES | PARTIALLY | NO >**_

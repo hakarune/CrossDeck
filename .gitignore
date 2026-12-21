@@ -25,8 +25,8 @@ build
 lib/EpdFont/scripts/downloaded_fonts/
 lib/EpdFont/scripts/instanced_fonts/
 lib/EpdFont/scripts/output/
-# Claude Code: keep local agent state out (worktrees, scheduled-task
-# locks, settings.local, scout CLEANUP.md).
+# Local agent state (worktrees, scheduled-task locks, settings.local).
+.claude/
 .claude/*
 /managed_components
 /.dummy
@@ -34,5 +34,7 @@ lib/EpdFont/scripts/output/
 /dependencies.lock
 /sdkconfig.*
 sdkconfig.sticky
+/platformio.local.ini
+/dist/
 sdkconfig.x4pro
 flake.*

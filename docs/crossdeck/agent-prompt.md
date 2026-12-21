@@ -50,10 +50,11 @@ and keep going.
 - **No em dash characters** (U+2014) in anything you write.
 - **Local and private first:** no server address built into the firmware, and
   no network request the reader did not turn on or ask for.
-- **Licences:** this repository is MIT. Never copy code from CrossRetro
-  (`E:\Programming\GitHub\CrossRetro`, GPL-3.0-or-later) into it. The apps
-  repository you create in step 7 is GPL-3.0-or-later, and porting CrossRetro
-  code there is allowed.
+- **Licences:** this repository is distributed under GPL-3.0-or-later, with
+  the original CrossPoint MIT notice kept in `licenses/CrossPoint-MIT.txt`.
+  Never copy code from CrossRetro (`E:\Programming\GitHub\CrossRetro`,
+  GPL-3.0-or-later) into it. The apps repository you create in step 7 is
+  GPL-3.0-or-later, and porting CrossRetro code there is allowed.
 - **Memory:** the X4 has about 380 KB of RAM in all and no PSRAM. Justify
   every new heap allocation in a comment. Features are behind build flags so
   a build without them costs nothing.
