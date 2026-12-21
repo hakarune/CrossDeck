@@ -363,6 +363,9 @@ bool isSafeZipPath(const std::string& path) {
     if (end == start) return false;
     const std::string_view part(path.data() + start, end - start);
     if (part == "." || part == "..") return false;
+    // The card skips a leading space and trims trailing dots and spaces, so
+    // "app.bin." would replace app.bin after the package was checked.
+    if (part.front() == ' ' || part.back() == ' ' || part.back() == '.') return false;
     start = end + 1;
   }
   for (unsigned char c : path) {

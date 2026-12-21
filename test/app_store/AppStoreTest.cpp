@@ -172,6 +172,12 @@ TEST(AppStoreCatalog, ZipPathRules) {
   EXPECT_FALSE(isSafeZipPath(std::string("a/b\x01", 4)));
   EXPECT_FALSE(isSafeZipPath(std::string(256, 'a')));
   EXPECT_TRUE(isSafeZipPath(std::string(255, 'a')));
+  // Names the card would read as another name.
+  EXPECT_FALSE(isSafeZipPath("app.bin."));
+  EXPECT_FALSE(isSafeZipPath("app.bin "));
+  EXPECT_FALSE(isSafeZipPath(" app.bin"));
+  EXPECT_FALSE(isSafeZipPath("data./save.dat"));
+  EXPECT_TRUE(isSafeZipPath(".hidden/save one.dat"));
 }
 
 TEST(AppStoreCatalog, AppIdRules) {

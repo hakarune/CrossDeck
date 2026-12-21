@@ -45,6 +45,16 @@ uint32_t le32(const uint8_t* p) {
          (static_cast<uint32_t>(p[3]) << 24);
 }
 
+bool sameNameIgnoringCase(const std::string& a, const std::string& b) {
+  if (a.size() != b.size()) return false;
+  for (size_t i = 0; i < a.size(); ++i) {
+    const char ca = (a[i] >= 'A' && a[i] <= 'Z') ? static_cast<char>(a[i] - 'A' + 'a') : a[i];
+    const char cb = (b[i] >= 'A' && b[i] <= 'Z') ? static_cast<char>(b[i] - 'A' + 'a') : b[i];
+    if (ca != cb) return false;
+  }
+  return true;
+}
+
 bool findEocd(HalFile& file, uint64_t fileSize, uint8_t eocd[22], uint16_t* commentLenOut) {
   if (fileSize < 22) return false;
   constexpr uint64_t MAX_EOCD_SEARCH = 22 + 65535;
@@ -164,7 +174,10 @@ bool readZipEntries(const std::string& zipPath, std::vector<ZipEntry>& files, st
       error = "package too large";
       return false;
     }
-    if (std::find_if(files.begin(), files.end(), [&](const ZipEntry& e) { return e.name == name; }) != files.end()) {
+    // Names that differ only in ASCII case are one file on the card: a second
+    // "MANIFEST.JSON" would overwrite the manifest that was validated.
+    const auto sameName = [&](const ZipEntry& e) { return sameNameIgnoringCase(e.name, name); };
+    if (std::find_if(files.begin(), files.end(), sameName) != files.end()) {
       error = "duplicate package entry";
       return false;
     }
