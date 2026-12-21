@@ -175,7 +175,8 @@ exFAT card with a crafted path.
 
 - **Builds.** `pio run -e x4pro` and `pio run -e default` pass before and
   after the fixes, one at a time. Before: X4 Pro RAM 35.0 %, flash 84.1 %;
-  X4 RAM 21.2 %, flash 85.1 %.
+  X4 RAM 21.2 %, flash 85.1 %. After: X4 Pro flash 5,513,214 B (84.1 %), X4
+  5,581,181 B (85.2 %), RAM unchanged, no compiler warnings.
 - **Host tests.** `runtime/tests`: 10 of 10 (with the new path cases).
   CrossDeck's tests under `test/`: `AppStoreTest` (8, with the new id and
   zip-name cases), `AppEventHooks` (5), the plugin event budget and the
