@@ -220,10 +220,12 @@ exFAT card with a crafted path.
 ## For the owner
 
 - **Build log "Who" column.** Not changed by this review. While the review
-  ran, someone else's uncommitted edits in this working tree changed it to
-  "Builder" and "Spec writer", along with a relicensing to GPL-3.0-or-later
-  (`LICENSE`, `README.md`, `licenses/`, `clean-room.md`, `.gitmodules` and
-  others). None of that is in this review's commits.
+  ran, another session working in this same checkout changed it to "Builder"
+  and "Spec writer" and relicensed the repository to GPL-3.0-or-later
+  (`0ca7baab`). Its commit `287a6c7f` also picked up this review's staged
+  `review.md` and `status.md` together with its own deletion of
+  `.github/FUNDING.yml`. The licence check above covers the commits up to
+  `413fb2cc`, when the repository was still MIT.
 - **Clean-room record.** The spec writer's row lists `sdk/dessen_calls.h`,
   `sdk/crt0.S`, `sdk/app.ld` and CrossPoint's `DessenAppActivity.h` as read.
   clean-room.md allows the spec writer "public docs and interface listing";
