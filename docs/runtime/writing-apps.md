@@ -40,12 +40,21 @@ int main(void) {
 Build it:
 
 ```sh
+LIBGCC=$(riscv32-esp-elf-gcc -march=rv32i_zicsr_zifencei -mabi=ilp32 -print-libgcc-file-name)
 riscv32-esp-elf-gcc -march=rv32im -mabi=ilp32 -Os -ffreestanding -nostdlib \
   -ffunction-sections -fdata-sections -Iruntime/sdk \
   -T runtime/sdk/app.ld -Wl,--gc-sections \
-  runtime/sdk/start.S hello.c -o hello.elf
+  runtime/sdk/start.S hello.c "$LIBGCC" -o hello.elf
 riscv32-esp-elf-objcopy -O binary hello.elf app.bin
 ```
+
+**Always link that libgcc.** The compiler calls helpers of its own for some
+plain C, such as shifting a 64-bit number (`__lshrdi3`, `__ashldi3`), and
+`-nostdlib` leaves them out. Do not let the toolchain pick its default libgcc
+either: it is built with compressed (RV32C) instructions, which the runtime
+does not run, so an app linked against it loads and then stops at the first
+helper it calls. The toolchain has no rv32im build of libgcc; the rv32i one
+above is the plain build, and it costs nothing in an app that calls no helper.
 
 `runtime/apps/Makefile` does this for every app in `runtime/apps/`.
 
