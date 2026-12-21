@@ -866,79 +866,67 @@ int32_t DeckServices::call_fs_read_at(uint32_t path_addr, uint32_t path_len, uin
 
 int32_t DeckServices::call_image_convert(uint32_t src_addr, uint32_t src_len, uint32_t dest_addr, uint32_t dest_len,
                                          uint32_t height) {
-  if (!guest_ok(src_addr, src_len) || !guest_ok(dest_addr, dest_len)) return DSN_ERR_INVALID;
+  // src and dest are card paths (spec 4.3): the picture is read from the card
+  // and the BMP written there, staged through "<dest>.part".
   if (height < 2 || height > 2048) return DSN_ERR_INVALID;
-  if (src_len < 2) return DSN_ERR_FORMAT;
-  const uint8_t* src = vm.mem + src_addr;
-  // A BMP is copied as it is.
-  if (src[0] == 'B' && src[1] == 'M') {
-    if (src_len > dest_len) return DSN_ERR_TOO_BIG;
-    std::memmove(vm.mem + dest_addr, src, src_len);
-    return static_cast<int32_t>(src_len);
-  }
-  bool isPng = false, isJpeg = false;
-  if (src_len >= 8 && src[0] == 0x89 && src[1] == 'P' && src[2] == 'N' && src[3] == 'G' && src[4] == 0x0D &&
-      src[5] == 0x0A && src[6] == 0x1A && src[7] == 0x0A) {
-    isPng = true;
-  } else if (src_len >= 3 && src[0] == 0xFF && src[1] == 0xD8 && src[2] == 0xFF) {
-    isJpeg = true;
-  }
-  if (!isPng && !isJpeg) return DSN_ERR_FORMAT;
+  int32_t pr = resolve_path(src_addr, src_len, DeckPathAccess::Read);
+  if (pr < 0) return pr;
+  const std::string srcPath(pathBuf);
+  pr = resolve_path(dest_addr, dest_len, DeckPathAccess::Write);
+  if (pr < 0) return pr;
+  const std::string destPath(pathBuf);
+  if (srcPath == destPath) return DSN_ERR_INVALID;
+  const std::string partPath = destPath + ".part";
 
-  const std::string srcPath = appDir + "/.deck_img_src";
-  const std::string dstPath = appDir + "/.deck_img_dst";
-  Storage.remove(srcPath.c_str());
-  Storage.remove(dstPath.c_str());
-  {
-    HalFile file;
-    if (!Storage.openFileForWrite("DECK", srcPath, file)) return DSN_ERR_IO;
-    if (file.write(src, src_len) != src_len) {
-      file.close();
-      Storage.remove(srcPath.c_str());
-      return DSN_ERR_IO;
-    }
-    file.close();
-  }
+  HalFile in;
+  if (!Storage.openFileForRead("DECK", srcPath, in) || in.isDirectory()) return DSN_ERR_IO;
+  uint8_t magic[8] = {};
+  const int got = in.read(magic, sizeof(magic));
+  const bool isBmp = got >= 2 && magic[0] == 'B' && magic[1] == 'M';
+  const bool isPng = got >= 8 && magic[0] == 0x89 && magic[1] == 'P' && magic[2] == 'N' && magic[3] == 'G' &&
+                     magic[4] == 0x0D && magic[5] == 0x0A && magic[6] == 0x1A && magic[7] == 0x0A;
+  const bool isJpeg = got >= 3 && magic[0] == 0xFF && magic[1] == 0xD8 && magic[2] == 0xFF;
+  if (!isBmp && !isPng && !isJpeg) return DSN_ERR_FORMAT;
+  if (!in.seek(0)) return DSN_ERR_IO;
+
+  Storage.remove(partPath.c_str());
+  HalFile out;
+  if (!Storage.openFileForWrite("DECK", partPath, out)) return DSN_ERR_IO;
   bool ok = false;
-  {
-    HalFile in;
-    HalFile out;
-    if (Storage.openFileForRead("DECK", srcPath, in) && Storage.openFileForWrite("DECK", dstPath, out)) {
-      const int targetWidth = static_cast<int>(height * 0.6f);
-      if (isJpeg) {
-        ok = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(in, out, targetWidth, static_cast<int>(height));
-      } else {
-        ok = PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(in, out, targetWidth, static_cast<int>(height));
+  if (isBmp) {
+    // A BMP is copied as it is, through a 512-byte stack buffer.
+    uint8_t chunk[512];
+    ok = true;
+    for (;;) {
+      const int n = in.read(chunk, sizeof(chunk));
+      if (n < 0) ok = false;
+      if (n <= 0) break;
+      if (out.write(chunk, static_cast<size_t>(n)) != static_cast<size_t>(n)) {
+        ok = false;
+        break;
       }
-      in.close();
-      out.close();
-    } else {
-      if (in.isOpen()) in.close();
-      if (out.isOpen()) out.close();
     }
+  } else {
+    const int targetWidth = static_cast<int>(height * 0.6f);
+    ok = isJpeg ? JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(in, out, targetWidth, static_cast<int>(height))
+                : PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(in, out, targetWidth, static_cast<int>(height));
   }
-  Storage.remove(srcPath.c_str());
-  if (!ok) {
-    Storage.remove(dstPath.c_str());
-    return DSN_ERR_FORMAT;
+  in.close();
+  const bool closed = out.close();
+  if (!ok || !closed) {
+    Storage.remove(partPath.c_str());
+    return isBmp ? DSN_ERR_IO : DSN_ERR_FORMAT;
   }
-  int32_t result = DSN_ERR_IO;
+  uint64_t size = 0;
   {
-    HalFile file;
-    if (Storage.openFileForRead("DECK", dstPath, file)) {
-      const uint64_t size = file.fileSize64();
-      if (size > dest_len) {
-        result = DSN_ERR_TOO_BIG;
-      } else if (file.read(vm.mem + dest_addr, static_cast<size_t>(size)) != static_cast<int>(size)) {
-        result = DSN_ERR_IO;
-      } else {
-        result = static_cast<int32_t>(size);
-      }
-      file.close();
-    }
+    HalFile check;
+    if (Storage.openFileForRead("DECK", partPath, check)) size = check.fileSize64();
   }
-  Storage.remove(dstPath.c_str());
-  return result;
+  if (size == 0 || size > 0x7FFFFFFFull || !Storage.replaceFile(partPath.c_str(), destPath.c_str())) {
+    Storage.remove(partPath.c_str());
+    return DSN_ERR_IO;
+  }
+  return static_cast<int32_t>(size);
 }
 
 // ---- Network -------------------------------------------------------------

@@ -9,6 +9,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -608,16 +609,33 @@ struct HostServices {
     return (int32_t)got;
   }
 
+  // src and dest are card paths. The desktop copies a BMP; it has no JPEG or
+  // PNG converter, so those answer DSN_ERR_UNAVAILABLE.
   int32_t call_image_convert(uint32_t src_addr, uint32_t src_len, uint32_t dest_addr, uint32_t dest_len,
                              uint32_t height) {
-    if (!range_ok(src_addr, src_len) || !range_ok(dest_addr, dest_len)) return DSN_ERR_INVALID;
     if (height < 2 || height > 2048) return DSN_ERR_INVALID;
-    if (src_len >= 2 && vm->mem[src_addr] == 'B' && vm->mem[src_addr + 1] == 'M') {
-      if (src_len > dest_len) return DSN_ERR_TOO_BIG;
-      std::memmove(vm->mem + dest_addr, vm->mem + src_addr, src_len);
-      return static_cast<int32_t>(src_len);
+    std::string src;
+    std::string dest;
+    int32_t pr = resolve_guest_path(src_addr, src_len, DeckPathAccess::Read, src);
+    if (pr < 0) return pr;
+    pr = resolve_guest_path(dest_addr, dest_len, DeckPathAccess::Write, dest);
+    if (pr < 0) return pr;
+    if (src == dest) return DSN_ERR_INVALID;
+    std::ifstream in(map_path(src), std::ios::binary);
+    if (!in) return DSN_ERR_IO;
+    std::vector<char> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (data.size() < 2 || data[0] != 'B' || data[1] != 'M') {
+      const bool png = data.size() >= 4 && static_cast<unsigned char>(data[0]) == 0x89 && data[1] == 'P';
+      const bool jpeg = data.size() >= 3 && static_cast<unsigned char>(data[0]) == 0xFF &&
+                        static_cast<unsigned char>(data[1]) == 0xD8;
+      return (png || jpeg) ? DSN_ERR_UNAVAILABLE : DSN_ERR_FORMAT;
     }
-    return DSN_ERR_UNAVAILABLE;
+    if (data.size() > 0x7FFFFFFFu) return DSN_ERR_IO;
+    std::ofstream out(map_path(dest), std::ios::binary | std::ios::trunc);
+    if (!out) return DSN_ERR_IO;
+    out.write(data.data(), static_cast<std::streamsize>(data.size()));
+    if (!out) return DSN_ERR_IO;
+    return static_cast<int32_t>(data.size());
   }
 
   int32_t call_net_request(uint32_t head_addr, uint32_t head_len, uint32_t body_addr, uint32_t body_len,

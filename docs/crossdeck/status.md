@@ -53,8 +53,9 @@ Last updated: 2026-12-20. The owner reads this first.
   `wifi_connect` through the firmware's `SecureHttpClient`/`pluginhttp`
   helpers and saved-network store, with Back/Home cancellation polled during
   waits and transfers (a Back that cancels `fetch_to_sd` is queued as a BACK
-  event). `image_convert` uses temporary files in the app folder with the
-  existing JPEG/PNG 1-bit converters (BMP copied); `book_cover` generates the
+  event). `image_convert` reads a picture from a card path and writes the
+  BMP to another card path with the existing JPEG/PNG 1-bit converters (BMP
+  copied; fixed in review, it first treated both as app memory); `book_cover` generates the
   Home-screen thumbnails and returns 1-bit ink rows. Request text checks live
   in `runtime/firmware/deck_http.cpp` with host tests for every refusal; the
   desktop runner serves `DECK_NET_ROOT` for `net_request`/`fetch_to_sd`/
