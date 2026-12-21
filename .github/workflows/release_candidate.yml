@@ -45,7 +45,7 @@ jobs:
             echo "::error::Enter a release name of 1–200 characters using letters, digits, dots, underscores, or hyphens."
             exit 1
           fi
-          echo "name=crosspoint-${RELEASE_NAME}-${{ matrix.device }}" >> "$GITHUB_OUTPUT"
+          echo "name=crossdeck-${RELEASE_NAME}-${{ matrix.device }}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v6
         with:

@@ -41,6 +41,15 @@ As CrossPoint: see [docs/crosspoint-readme.md](docs/crosspoint-readme.md) and
 [docs/contributing](docs/contributing). Clone with `--recurse-submodules` for
 the FreeInk SDK.
 
+## Releases and updates
+
+Firmware for each board is attached to each
+[CrossDeck release](https://github.com/hakarune/CrossDeck/releases) as
+`crossdeck-<version>-<board>.bin` (`x3-x4` for the X4, `x4pro` for the X4 Pro).
+Settings -> Check for updates installs the newest CrossDeck release, never stock
+CrossPoint. CrossDeck numbers its own releases (`[crossdeck] version` in
+`platformio.ini`); the CrossPoint version it is based on is kept beside it.
+
 ## Upstream
 
 CrossDeck merges CrossPoint's `develop` directly. The remote is called

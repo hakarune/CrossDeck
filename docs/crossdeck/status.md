@@ -1,6 +1,6 @@
 # CrossDeck status
 
-Last updated: 2026-12-20. The owner reads this first.
+Last updated: 2026-12-21. The owner reads this first.
 
 ## Done
 
@@ -155,6 +155,11 @@ Last updated: 2026-12-20. The owner reads this first.
   image page bases. Both boards build and the host tests pass after the
   fixes. The rest are listed under "Known issues" below.
 
+- **Own version and updates.** CrossDeck has its own version (`0.1.0`,
+  `[crossdeck]` in `platformio.ini`), shown on the boot screen, Settings and
+  About. Check for updates reads CrossDeck's GitHub releases and installs
+  `crossdeck-<version>-<board>.bin`; release builds attach those names.
+  CrossPoint's version stays 2.1.0 for plugin catalogs.
 - **Preset catalog.** The store starts with one catalog link,
   CrossDeck-apps on GitHub (`DEFAULT_CATALOG_URL`), until the reader saves
   their own list; it is read only when the reader opens it.
@@ -196,6 +201,9 @@ Last updated: 2026-12-20. The owner reads this first.
 
 ## To test on a device
 
+- Updates: About and the boot screen show "CrossDeck 0.1.0". Settings ->
+  Check for updates with Wi-Fi says there is no newer version (or offers a
+  newer CrossDeck release), never a CrossPoint one.
 - Store preset catalog: on a card with no `/.crossdeck/store/catalogs.json`,
   Store -> Catalogs lists the CrossDeck Apps link and nothing is fetched
   until it is opened; opening it lists the apps and installs one. Remove the

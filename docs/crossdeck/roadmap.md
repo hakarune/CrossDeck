@@ -9,7 +9,9 @@ firmware.
 Rules carried over from CrossRetro:
 
 - **Local and private first.** No server addresses built in, apart from the
-  store's one preset catalog link, read only when the reader opens the store.
+  store's one preset catalog link and the update check on CrossDeck's GitHub
+  releases, each used only when the reader opens the store or checks for an
+  update.
   Anything that goes online is something the reader turned on or asked for.
 - **No ROMs or copyrighted game data shipped.**
 - **Unused features cost nothing**: optional parts are behind build flags
