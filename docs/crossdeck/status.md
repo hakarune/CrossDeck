@@ -148,8 +148,18 @@ Last updated: 2026-12-20. The owner reads this first.
   and the rest of the shelf) are not ported yet; Game Boy, Apple II and the
   Z-machine are skipped as asked.
 
+- **Review (2026-12-20).** [review.md](review.md) lists the findings. Six
+  were fixed, one commit each: path policy bypasses through SD name folding
+  and app access to `/.crossdeck/`, the store download size cap, store ids
+  and zip entry names that alias on FAT, `image_convert` taking card paths,
+  and the stock refresh choice for image page bases. Both boards build and
+  the host tests pass after the fixes.
+
 ## Not done yet
 
+- Open review findings: [review.md](review.md) items 7 to 16 (chiefly the
+  `net_request` heap staging on the X4, installed apps' `requires` not
+  enforced at launch, and the asynchronous calls blocking the main loop).
 - Step 7 remaining ports: the apps not listed as ported above. The repository
   skeleton, build, test harness, package script and catalog format are ready
   for them.
@@ -159,6 +169,27 @@ Last updated: 2026-12-20. The owner reads this first.
 (none yet)
 
 ## To test on a device
+
+- Review fixes ([review.md](review.md)), first:
+  - Path policy: an app calling `fs_read` on `//.crosspoint/wifi.json`,
+    `/.crosspoint./wifi.json` and `/ .crosspoint/wifi.json` gets
+    `DSN_ERR_INVALID` (-1) and no data; `fs_write` to
+    `/plugins./<other id>/app.bin` gets -1 and the other app still runs;
+    `fs_read` and `fs_write` under `/.crossdeck/store/` get
+    `DSN_ERR_DENIED` (-5). Normal paths (`/books/a.epub`, own folder, a
+    trailing `/` on `fs_list`) still work.
+  - Store size cap: serve a catalog whose `size` is smaller than the real
+    package (or a server that streams forever): the install stops early with
+    "package size does not match catalog" and `/.crossdeck/store/tmp/` is
+    empty afterwards.
+  - Store id and zip names: with `org.x` installed, a package with id
+    `org.x.` is refused as invalid and one with `Org.X` is refused with
+    "another app uses this folder", and `org.x` is unchanged; a zip holding
+    both `manifest.json` and `MANIFEST.JSON` (or `app.bin.`) is refused.
+  - Reinstalling over a half-installed app (pull the card or power during an
+    install, so `.installing` stays) still works.
+  - Normal mode image pages: on the X4 Pro, a forced refresh on an EPUB image
+    page gives the same clean base refresh as stock CrossPoint.
 
 - Build with `-DCROSSDECK_TIMING=1` and confirm serial lines appear for a
   button press, a touch tap and the Home key, with `work + refresh = total`.
@@ -208,8 +239,10 @@ Last updated: 2026-12-20. The owner reads this first.
   - `fetch_to_sd` saves a file, leaves an older file alone on failure or
     cancel, returns `DSN_ERR_DENIED` on 401/403, and a Back that cancelled it
     arrives as a BACK event on the next `wait_event`.
-  - `image_convert` on a JPEG/PNG/BMP in app memory (BMP copied, height range
-    checked, bad data returns `DSN_ERR_FORMAT` and writes nothing);
+  - `image_convert` from a JPEG, PNG and BMP file on the card to a BMP path
+    (BMP copied, height range checked, bad data returns `DSN_ERR_FORMAT` and
+    leaves no file or `.part` at the destination, an older destination file
+    survives a failure, a source in `/.crosspoint/` is `DSN_ERR_DENIED`);
     `book_cover` on an EPUB, XTC and a TXT with companion cover (pixel
     polarity, width and height).
 - Runtime phase 5:
