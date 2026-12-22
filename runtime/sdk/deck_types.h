@@ -7,7 +7,7 @@
 // so the firmware can include the types without the generated app wrappers.
 
 #define DSN_DECK_VERSION_MAJOR 1u
-#define DSN_DECK_VERSION_MINOR 0u
+#define DSN_DECK_VERSION_MINOR 1u
 #define DSN_DECK_VERSION ((DSN_DECK_VERSION_MAJOR << 16) | DSN_DECK_VERSION_MINOR)
 
 // Errors (spec 2.3)
@@ -35,6 +35,9 @@
 #define DSN_EV_X(ev) (((uint32_t)(ev) >> 8) & 0xFFFu)
 #define DSN_EV_Y(ev) (((uint32_t)(ev) >> 20) & 0xFFFu)
 #define DSN_EV_HORIZONTAL 0x100u
+// What touch() returns (spec 5, call 1030), with x and y as in an event
+#define DSN_TOUCH_DOWN 1u
+#define DSN_TOUCH_BUSY 2u
 #define DSN_EV_LONG_PRESS_FLAG 0x200u
 
 // Colours (spec 4.2)

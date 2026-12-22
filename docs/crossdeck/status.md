@@ -121,7 +121,7 @@ Last updated: 2026-12-21. The owner reads this first.
   [app-store.md](app-store.md). The Cover Grid Home theme keeps its five
   existing tabs and does not show Store, shelves or Tools.
 
-- **Step 7: CrossDeck-apps repository (started, not all apps ported).** Created
+- **Step 7: CrossDeck-apps repository (first apps; all are ported now).** Created
   `E:\Programming\GitHub\CrossDeck-apps` as a git repository with
   GPL-3.0-or-later `LICENSE`, `README.md`, a Makefile that builds every app
   with `../CrossDeck/runtime/sdk` and runs host logic tests and desktop-runner
@@ -163,12 +163,20 @@ Last updated: 2026-12-21. The owner reads this first.
 - **Preset catalog.** The store starts with one catalog link,
   CrossDeck-apps on GitHub (`DEFAULT_CATALOG_URL`), until the reader saves
   their own list; it is read only when the reader opens it.
+- **Runtime 1.1 (after 0.1.0).** Paged apps: an app too large for the X4's
+  memory keeps its code and constants in `app.bin` on the card and reads them
+  a page at a time (`docs/runtime/spec.md`, 1.6). New calls `touch` (1030) and
+  `fs_write_at` (1031). The store takes packages of up to 32 MB unpacked. Both
+  boards build and the host tests pass (11/11). Not on a device yet.
+- **Ports finished.** Every app and game on CrossRetro's shelf is in
+  CrossDeck-apps, except the emulators and the Z-machine, which are left out
+  on purpose. Study, Drawing, Pet and Reading Quest need runtime 1.1, and
+  Drawing needs the X4 Pro.
 
 ## Not done yet
 
-- Step 7 remaining ports: the apps not listed as ported above. The repository
-  skeleton, build, test harness, package script and catalog format are ready
-  for them.
+- A CrossDeck release with runtime 1.1. Readers on 0.1.0 see the apps that need
+  it in the store but cannot install them.
 
 ## Known issues
 
@@ -201,6 +209,11 @@ Last updated: 2026-12-21. The owner reads this first.
 
 ## To test on a device
 
+- Runtime 1.1, on the X4 first: install Pet, Reading Quest and Study. Screens
+  change in a time you can live with (each reads up to about 180 pages of 1 KB
+  from the card), and leaving gives the memory back: open a book afterwards.
+  Pull the card while one is open: it ends with an error, not a restart. On
+  the X4 Pro, draw a fast line in Drawing.
 - Updates: About and the boot screen show "CrossDeck 0.1.0". Settings ->
   Check for updates with Wi-Fi says there is no newer version (or offers a
   newer CrossDeck release), never a CrossPoint one.

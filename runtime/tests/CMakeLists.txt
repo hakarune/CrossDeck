@@ -28,6 +28,7 @@ endfunction()
 add_runtime_test(test_vm_instructions)
 add_runtime_test(test_vm_bounds)
 add_runtime_test(test_loader)
+add_runtime_test(test_vm_paged)
 
 add_library(deck_paths STATIC ${RUNTIME_FIRMWARE_DIR}/deck_paths.cpp)
 target_include_directories(deck_paths PUBLIC ${RUNTIME_FIRMWARE_DIR})

@@ -401,6 +401,17 @@ static int32_t deck_dispatch_call(uint32_t call_no, const uint32_t* regs, Handle
       uint32_t ms = (regs[0] >> 16) & 0xFFFFu;
       return handler.call_sound(hz, ms);
     }
+    case 1030: {
+      return handler.call_touch();
+    }
+    case 1031: {
+      uint32_t path_addr = regs[0];
+      uint32_t path_len = regs[1];
+      uint32_t offset = regs[2];
+      uint32_t data_addr = regs[3];
+      uint32_t data_len = regs[4];
+      return handler.call_fs_write_at(path_addr, path_len, offset, data_addr, data_len);
+    }
     default:
       return -1;
   }

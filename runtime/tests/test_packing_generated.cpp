@@ -420,6 +420,17 @@ struct PackHandler {
     (void)push((uint64_t)(uint32_t)ms);
     return 0;
   }
+  int32_t call_touch(void) {
+    return 0;
+  }
+  int32_t call_fs_write_at(uint32_t path_addr, uint32_t path_len, uint32_t offset, uint32_t data_addr, uint32_t data_len) {
+    (void)push((uint64_t)(uint32_t)path_addr);
+    (void)push((uint64_t)(uint32_t)path_len);
+    (void)push((uint64_t)(uint32_t)offset);
+    (void)push((uint64_t)(uint32_t)data_addr);
+    (void)push((uint64_t)(uint32_t)data_len);
+    return 0;
+  }
 };
 void deck_dispatch_call_test();
 #include "deck_dispatch.inc"
@@ -1551,6 +1562,39 @@ static void test_1029_sound() {
   check_call(1029, handler, expected, 2);
 }
 
+static void test_1030_touch() {
+  const uint32_t before = g_call_count;
+  dsn_touch();
+  if (g_call_count != before + 1 || g_call_no != 1030) {
+    std::printf("call 1030 touch: wrapper did not ecall\n");
+    ++g_failures;
+    return;
+  }
+  const uint64_t expected[1] = {0};
+  PackHandler handler;
+  check_call(1030, handler, expected, 0);
+}
+
+static void test_1031_fs_write_at() {
+  uint8_t path_storage[64] = {0};
+  const void* path = path_storage;
+  uint32_t path_len = 18u;
+  uint32_t offset = 4294967295u;
+  uint8_t data_storage[64] = {0};
+  const void* data = data_storage;
+  uint32_t data_len = 0u;
+  const uint32_t before = g_call_count;
+  dsn_fs_write_at(path, path_len, offset, data, data_len);
+  if (g_call_count != before + 1 || g_call_no != 1031) {
+    std::printf("call 1031 fs_write_at: wrapper did not ecall\n");
+    ++g_failures;
+    return;
+  }
+  const uint64_t expected[] = {(uint64_t)(uint32_t)(uintptr_t)path, (uint64_t)path_len, (uint64_t)offset, (uint64_t)(uint32_t)(uintptr_t)data, (uint64_t)data_len};
+  PackHandler handler;
+  check_call(1031, handler, expected, 5);
+}
+
 int main() {
   test_0_exit();
   test_1_wait_event();
@@ -1617,10 +1661,12 @@ int main() {
   test_1027_wait_event_timeout();
   test_1028_reading_stats();
   test_1029_sound();
+  test_1030_touch();
+  test_1031_fs_write_at();
   if (g_failures != 0) {
     std::printf("packing tests: %d failures\n", g_failures);
     return 1;
   }
-  std::printf("packing tests: 65 calls passed\n");
+  std::printf("packing tests: 67 calls passed\n");
   return 0;
 }

@@ -105,47 +105,51 @@ void DeckAppActivity::onEnter() {
     return;
   }
   const uint32_t fileSize = static_cast<uint32_t>(fileSize64);
-  uint8_t header[16] = {};
-  if (file.read(header, sizeof(header)) != static_cast<int>(sizeof(header))) {
+  uint8_t header[DECK_VM_PAGED_HEADER] = {};
+  const uint32_t headerSize = fileSize < sizeof(header) ? fileSize : static_cast<uint32_t>(sizeof(header));
+  if (file.read(header, headerSize) != static_cast<int>(headerSize)) {
     showMessage("Cannot read app.bin");
     return;
   }
 #if defined(BOARD_HAS_PSRAM)
   constexpr uint32_t kMemCap = 4u * 1024u * 1024u;
+  constexpr uint32_t kMemCaps = MALLOC_CAP_SPIRAM;
 #else
   constexpr uint32_t kMemCap = 128u * 1024u;
+  constexpr uint32_t kMemCaps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
 #endif
-  uint32_t memSize = 0;
-  uint32_t entry = 0;
-  const int err = deck_vm_header_check(header, fileSize, kMemCap, &memSize, &entry);
+  DeckImage plan;
+  const int err = deck_vm_plan(header, headerSize, fileSize, kMemCap, &plan);
   if (err != DECK_LOAD_OK) {
     LOG_ERR("DECK", "refused image: %s", deck_vm_load_error_string(err));
     showMessage(deck_vm_load_error_string(err));
     return;
   }
-  // One block of mem_size bytes, allocated once at launch and freed in onExit (spec 1.2, 1.3).
-#if defined(BOARD_HAS_PSRAM)
-  block = static_cast<uint8_t*>(heap_caps_malloc(memSize, MALLOC_CAP_SPIRAM));
-#else
-  block = static_cast<uint8_t*>(heap_caps_malloc(memSize, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-#endif
-  if (!block) {
-    LOG_ERR("DECK", "not enough memory for %u bytes", static_cast<unsigned>(memSize));
+  // One block of mem_size bytes, allocated once at launch and freed in onExit
+  // (spec 1.2, 1.3), and one for the pages of a paged app (spec 1.6).
+  block = static_cast<uint8_t*>(heap_caps_malloc(plan.mem_size, kMemCaps));
+  if (block && plan.code_mem) codeMem = static_cast<uint8_t*>(heap_caps_malloc(plan.code_mem, kMemCaps));
+  if (!block || (plan.code_mem && !codeMem)) {
+    LOG_ERR("DECK", "not enough memory for %u + %u bytes", static_cast<unsigned>(plan.mem_size),
+            static_cast<unsigned>(plan.code_mem));
+    freeMemory();
     showMessage("not enough memory");
     return;
   }
-  blockSize = memSize;
-  if (!file.seek(0) || file.read(block, fileSize) != static_cast<int>(fileSize)) {
+  blockSize = plan.mem_size;
+  if (!file.seek(0) || file.read(block, plan.ram_size) != static_cast<int>(plan.ram_size)) {
     showMessage("Cannot read app.bin");
     return;
   }
-  if (memSize > fileSize) std::memset(block + fileSize, 0, memSize - fileSize);
-  std::memset(&vm, 0, sizeof(vm));
-  vm.mem = block;
-  vm.mem_size = memSize;
-  vm.pc = entry;
-  vm.x[2] = memSize & ~15u;
-  vm.fault = DECK_FAULT_NONE;
+  if (plan.code_size) codeFile = std::move(file);
+  const auto readImage = [](void* context, uint32_t offset, uint8_t* out, uint32_t len) -> int {
+    auto& image = *static_cast<HalFile*>(context);
+    return image.seek(offset) && image.read(out, len) == static_cast<int>(len);
+  };
+  if (deck_vm_start(&vm, &plan, block, codeMem, readImage, &codeFile) != DECK_LOAD_OK) {
+    showMessage("Cannot read app.bin");
+    return;
+  }
 
   services = makeUniqueNoThrow<DeckServices>(vm, renderer, mappedInput, appDir);
   if (!services) {
@@ -187,16 +191,22 @@ void DeckAppActivity::onEnter() {
     }
   }
   phase = Phase::Running;
-  LOG_INF("DECK", "running %s (%s) mem=%u entry=0x%08x", title.c_str(), appDir.c_str(),
-          static_cast<unsigned>(memSize), static_cast<unsigned>(entry));
+  LOG_INF("DECK", "running %s (%s) mem=%u code=%u pages=%u entry=0x%08x", title.c_str(), appDir.c_str(),
+          static_cast<unsigned>(plan.mem_size), static_cast<unsigned>(plan.code_size),
+          static_cast<unsigned>(plan.page_count), static_cast<unsigned>(plan.entry));
+}
+
+void DeckAppActivity::freeMemory() {
+  heap_caps_free(block);
+  heap_caps_free(codeMem);
+  block = nullptr;
+  codeMem = nullptr;
+  blockSize = 0;
+  if (codeFile) codeFile.close();
 }
 
 void DeckAppActivity::onExit() {
-  if (block) {
-    heap_caps_free(block);
-    block = nullptr;
-  }
-  blockSize = 0;
+  freeMemory();
   services.reset();
   restoreClip();
   renderer.setOrientation(savedOrientation);
@@ -204,7 +214,11 @@ void DeckAppActivity::onExit() {
   Activity::onExit();
 }
 
-void DeckAppActivity::render(RenderLock&&) {}
+void DeckAppActivity::render(RenderLock&&) {
+  if (!refreshing.load(std::memory_order_acquire)) return;
+  if (services) services->updatePanel(services->refreshFull);
+  refreshing.store(false, std::memory_order_release);
+}
 
 bool DeckAppActivity::skipLoopDelay() { return phase == Phase::Running; }
 
@@ -231,7 +245,7 @@ bool DeckAppActivity::pollInput(uint32_t& event) {
     return true;
   }
 
-  if (mappedInput.hasTouch()) {
+  if (mappedInput.hasTouch() && !services->takesTouch()) {
     int x = 0;
     int y = 0;
     if (mappedInput.wasScreenLongPress(x, y)) {
@@ -354,8 +368,31 @@ void DeckAppActivity::loop() {
   }
   if (phase != Phase::Running) return;
 
+  if (refreshing.load(std::memory_order_acquire)) {
+    // The render task holds the lock and the frame. The app may go on up to its
+    // first call that needs either; a paged app needs the card to run at all.
+    if (callWaiting || codeMem) return;
+    const DeckRunResult early = deck_vm_run(&vm, DECK_VM_SLICE_INSTRUCTIONS);
+    if (early == DECK_RUN_BUDGET) return;
+    if (early != DECK_RUN_FAULT && DeckServices::worksDuringRefresh(vm.x[17])) {
+      uint32_t args[7];
+      for (int i = 0; i < 7; ++i) args[i] = vm.x[10 + i];
+      vm.x[10] = static_cast<uint32_t>(services->dispatch(vm.x[17], args));
+      if (services->waitKind == DeckServices::WaitKind::Timeout) {
+        phase = Phase::WaitTimeout;
+      } else {
+        vm.x[10] |= DSN_TOUCH_BUSY;
+      }
+      return;
+    }
+    callWaiting = true;
+    waitingResult = early;
+    return;
+  }
+
   RenderLock lock;
-  const DeckRunResult result = deck_vm_run(&vm, DECK_VM_SLICE_INSTRUCTIONS);
+  const DeckRunResult result = callWaiting ? waitingResult : deck_vm_run(&vm, DECK_VM_SLICE_INSTRUCTIONS);
+  callWaiting = false;
   if (result == DECK_RUN_BUDGET) {
     restoreClip();
     return;
@@ -373,6 +410,13 @@ void DeckAppActivity::loop() {
   vm.x[10] = static_cast<uint32_t>(ret);
   vm.x[0] = 0;
   restoreClip();
+  if (services->refreshRequested) {
+    services->refreshRequested = false;
+    refreshing.store(true, std::memory_order_release);
+    lock.unlock();
+    requestUpdate(true);
+    return;
+  }
   if (services->exitRequested) {
     LOG_INF("DECK", "app %s exited with %d", title.c_str(), static_cast<int>(services->exitCode));
     endApp();
@@ -417,11 +461,7 @@ void DeckAppActivity::loop() {
     const std::string returnTitle = title;
     restoreClip();
     HeaderBackTapTarget::clear();
-    if (block) {
-      heap_caps_free(block);
-      block = nullptr;
-    }
-    blockSize = 0;
+    freeMemory();
     services.reset();
     lock.unlock();
     if (returnToApp) activityManager.setDeckReturnApp(returnDir, returnTitle);

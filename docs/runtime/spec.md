@@ -28,7 +28,7 @@ The first 16 bytes of the image are four little-endian 32-bit words:
 | 0 | magic | `0x314E5344`: the bytes `D S N 1` |
 | 4 | mem_size | how many bytes of memory the app asks for, code included |
 | 8 | entry | the address where execution starts |
-| 12 | api_version | `1`. Bit 31 (`0x80000000`) set means the image uses compressed (RV32C) instructions |
+| 12 | api_version | `1`. Bit 31 (`0x80000000`) set means the image uses compressed (RV32C) instructions. **CrossDeck defines:** bit 30 (`0x40000000`) set means a paged image (1.6) |
 
 The loader refuses an image when:
 
@@ -92,6 +92,33 @@ firmware's input task, display task and watchdog need it. The runtime runs the
 app in **slices** of a fixed instruction count (CrossDeck defines: 20,000) and
 returns to the firmware's loop between slices. Blocking calls (`wait_event`,
 the asynchronous calls in 3.4) park the app without using CPU at all.
+
+### 1.6 Paged images
+
+**CrossDeck defines**, from `deck_version` 1.1. An app too big for the X4's
+memory keeps its code and constants in `app.bin` on the card. The runtime reads
+them a page (1,024 bytes) at a time and keeps the pages in use in memory.
+
+`api_version` is `0x40000001`, which an older runtime refuses, and the header
+goes on:
+
+| Offset | Word | Meaning |
+| --- | --- | --- |
+| 16 | ram_size | how many bytes at the start of `app.bin` are copied to address 0: the header and the data |
+| 20 | code_size | how many bytes are read as pages, a multiple of 4, at most 4 MB |
+| 24 | cache_size | the memory for pages when they do not all fit, 8 to 128 pages |
+| 28 | reserved | 0 |
+
+- The paged part starts in `app.bin` at `ram_size` rounded up to a whole page,
+  and is seen by the app at guest address `0x10000000`. It can be run and read;
+  a store there is a fault. `entry` may lie in it.
+- `mem_size` does not include it. When the whole of it fits under the board's
+  cap besides `mem_size`, it is all read at launch and the card is not needed
+  again. Otherwise `mem_size` and `cache_size` together must fit under the cap.
+- A page that cannot be read ends the app with a fault.
+- What an app passes to a call must be in its own block (2.2), so a constant
+  has to be copied there first. The SDK's wrappers do this when `DECK_PAGED`
+  is defined.
 
 ## 2. Calling the firmware
 
@@ -470,6 +497,8 @@ call) and falls back, so it still runs on Dessen.
 | 1027 | `wait_event_timeout(u32 ms)` | 2 | `wait_event`, but returns 0 when `ms` passes with no event. For clocks and timers. The device may still sleep on its own sleep timer |
 | 1028 | `reading_stats(out stats)` | 3 | totals the firmware already keeps, so an app need not parse the session log. **CrossDeck defines:** the 16-byte record in 6.3, summed from `/.crosspoint/reading_sessions.jsonl`; returns `DSN_ERR_TOO_BIG` when the buffer is under 16 bytes |
 | 1029 | `sound(u16 hz, u16 ms)` | later | a tone, where the board has a buzzer |
+| 1030 | `touch()` | 2 | where the finger is now, for drawing and dragging. Bit 0: a finger is down, with x and y as in a TAP event (3.1). Bit 1: the panel is still updating. 0 without a touch screen. From an app's first `touch` until its next `wait_event`, `refresh` and `refresh_full` return at once and the panel updates behind the app; `touch` and `wait_event_timeout` go on working meanwhile, and any other call waits for the panel, so draw when bit 1 is clear. Points outside the safe area are moved to its edge. A finger that `touch` has reported gives no events until it is lifted, so the app sees to taps and swipes itself. From `deck_version` 1.1 |
+| 1031 | `fs_write_at(buf path, u32 offset, buf data)` | 2 | writes `data` over the file from `offset`, leaving the rest as it is; returns its length. The file grows when `data` passes its end, so `offset` at the end appends. An `offset` past the end is `DSN_ERR_INVALID`. A missing file is made when `offset` is 0. From `deck_version` 1.1 |
 
 Add a call here first, with its number, before building it.
 

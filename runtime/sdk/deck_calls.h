@@ -7,6 +7,20 @@
 extern uint32_t deck_host_ecall(uint32_t call_no, const uint32_t regs[7]);
 #endif
 
+// A paged app's constants (spec 1.6) are not in its memory block, where calls
+// read what they are passed: hand them a copy on the stack.
+#ifdef DECK_PAGED
+static inline const void* deck_copy_in(void* copy, const void* data, uint32_t len) {
+  for (uint32_t i = 0; i < len; ++i) ((uint8_t*)copy)[i] = ((const uint8_t*)data)[i];
+  return copy;
+}
+#define DECK_IN(data, len) \
+  ((uint32_t)(uintptr_t)(data) < 0x10000000u ? (const void*)(data) \
+                                             : deck_copy_in(__builtin_alloca(len), (data), (len)))
+#else
+#define DECK_IN(data, len) (data)
+#endif
+
 static inline __attribute__((always_inline)) uint32_t deck_ecall0(uint32_t call_no) {
 #ifdef DECK_HOST_TEST
   uint32_t regs[7] = {0, 0, 0, 0, 0, 0, 0};
@@ -187,7 +201,7 @@ static inline uint32_t dsn_device(void* info, uint32_t info_len) {
 }
 
 static inline int32_t dsn_panic(const void* text, uint32_t text_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)text);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(text, text_len));
   const uint32_t _r1 = ((uint32_t)text_len);
   return (int32_t)deck_ecall2(6, _r0, _r1);
 }
@@ -235,14 +249,14 @@ static inline void dsn_triangle(int16_t ax, int16_t ay, int16_t bx, int16_t by, 
 static inline int32_t dsn_text_box(int16_t x, int16_t y, int16_t w, int16_t h, const char* s, uint32_t s_len, uint8_t font, uint8_t align, uint8_t max_lines, uint8_t flags) {
   const uint32_t _r0 = ((uint32_t)(uint16_t)(int16_t)x) | ((uint32_t)(uint16_t)(int16_t)y) << 16;
   const uint32_t _r1 = ((uint32_t)(uint16_t)(int16_t)w) | ((uint32_t)(uint16_t)(int16_t)h) << 16;
-  const uint32_t _r2 = ((uint32_t)(uintptr_t)s);
+  const uint32_t _r2 = ((uint32_t)(uintptr_t)DECK_IN(s, s_len));
   const uint32_t _r3 = ((uint32_t)s_len);
   const uint32_t _r4 = ((uint32_t)(uint8_t)font) | ((uint32_t)(uint8_t)align) << 8 | ((uint32_t)(uint8_t)max_lines) << 16 | ((uint32_t)(uint8_t)flags) << 24;
   return (int32_t)deck_ecall5(22, _r0, _r1, _r2, _r3, _r4);
 }
 
 static inline uint32_t dsn_measure_text(const char* s, uint32_t s_len, uint8_t font, uint8_t flags) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)s);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(s, s_len));
   const uint32_t _r1 = ((uint32_t)s_len);
   const uint32_t _r2 = ((uint32_t)(uint8_t)font) | ((uint32_t)(uint8_t)flags) << 8;
   return (uint32_t)deck_ecall3(23, _r0, _r1, _r2);
@@ -256,7 +270,7 @@ static inline int32_t dsn_line_height(uint8_t font) {
 static inline int32_t dsn_bitmap(int16_t x, int16_t y, int16_t w, int16_t h, const void* data, uint32_t data_len, uint16_t bw, uint16_t bh, uint8_t format, uint8_t mode, uint8_t color, uint8_t rotation) {
   const uint32_t _r0 = ((uint32_t)(uint16_t)(int16_t)x) | ((uint32_t)(uint16_t)(int16_t)y) << 16;
   const uint32_t _r1 = ((uint32_t)(uint16_t)(int16_t)w) | ((uint32_t)(uint16_t)(int16_t)h) << 16;
-  const uint32_t _r2 = ((uint32_t)(uintptr_t)data);
+  const uint32_t _r2 = ((uint32_t)(uintptr_t)DECK_IN(data, data_len));
   const uint32_t _r3 = ((uint32_t)data_len);
   const uint32_t _r4 = ((uint32_t)(uint16_t)bw) | ((uint32_t)(uint16_t)bh) << 16;
   const uint32_t _r5 = ((uint32_t)(uint8_t)format) | ((uint32_t)(uint8_t)mode) << 8 | ((uint32_t)(uint8_t)color) << 16 | ((uint32_t)(uint8_t)rotation) << 24;
@@ -270,13 +284,13 @@ static inline int32_t dsn_set_clip(int16_t x, int16_t y, int16_t w, int16_t h) {
 }
 
 static inline int32_t dsn_button_hints(const void* labels, uint32_t labels_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)labels);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(labels, labels_len));
   const uint32_t _r1 = ((uint32_t)labels_len);
   return (int32_t)deck_ecall2(27, _r0, _r1);
 }
 
 static inline int32_t dsn_describe(const void* text, uint32_t text_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)text);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(text, text_len));
   const uint32_t _r1 = ((uint32_t)text_len);
   return (int32_t)deck_ecall2(28, _r0, _r1);
 }
@@ -316,7 +330,7 @@ static inline int32_t dsn_locale(void* code, uint32_t code_len) {
 }
 
 static inline int32_t dsn_text_input(const char* prompt, uint32_t prompt_len, void* text, uint32_t text_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)prompt);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(prompt, prompt_len));
   const uint32_t _r1 = ((uint32_t)prompt_len);
   const uint32_t _r2 = ((uint32_t)(uintptr_t)text);
   const uint32_t _r3 = ((uint32_t)text_len);
@@ -324,7 +338,7 @@ static inline int32_t dsn_text_input(const char* prompt, uint32_t prompt_len, vo
 }
 
 static inline int32_t dsn_fs_list(const void* path, uint32_t path_len, void* entries, uint32_t entries_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)path);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(path, path_len));
   const uint32_t _r1 = ((uint32_t)path_len);
   const uint32_t _r2 = ((uint32_t)(uintptr_t)entries);
   const uint32_t _r3 = ((uint32_t)entries_len);
@@ -332,7 +346,7 @@ static inline int32_t dsn_fs_list(const void* path, uint32_t path_len, void* ent
 }
 
 static inline int32_t dsn_fs_read(const void* path, uint32_t path_len, void* data, uint32_t data_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)path);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(path, path_len));
   const uint32_t _r1 = ((uint32_t)path_len);
   const uint32_t _r2 = ((uint32_t)(uintptr_t)data);
   const uint32_t _r3 = ((uint32_t)data_len);
@@ -340,15 +354,15 @@ static inline int32_t dsn_fs_read(const void* path, uint32_t path_len, void* dat
 }
 
 static inline int32_t dsn_fs_write(const void* path, uint32_t path_len, const void* data, uint32_t data_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)path);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(path, path_len));
   const uint32_t _r1 = ((uint32_t)path_len);
-  const uint32_t _r2 = ((uint32_t)(uintptr_t)data);
+  const uint32_t _r2 = ((uint32_t)(uintptr_t)DECK_IN(data, data_len));
   const uint32_t _r3 = ((uint32_t)data_len);
   return (int32_t)deck_ecall4(50, _r0, _r1, _r2, _r3);
 }
 
 static inline int32_t dsn_fs_delete(const void* path, uint32_t path_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)path);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(path, path_len));
   const uint32_t _r1 = ((uint32_t)path_len);
   return (int32_t)deck_ecall2(51, _r0, _r1);
 }
@@ -360,16 +374,16 @@ static inline int32_t dsn_fs_app_dir(void* path, uint32_t path_len) {
 }
 
 static inline int32_t dsn_keystore(const void* path, uint32_t path_len, const void* key, uint32_t key_len, uint32_t expires) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)path);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(path, path_len));
   const uint32_t _r1 = ((uint32_t)path_len);
-  const uint32_t _r2 = ((uint32_t)(uintptr_t)key);
+  const uint32_t _r2 = ((uint32_t)(uintptr_t)DECK_IN(key, key_len));
   const uint32_t _r3 = ((uint32_t)key_len);
   const uint32_t _r4 = ((uint32_t)expires);
   return (int32_t)deck_ecall5(53, _r0, _r1, _r2, _r3, _r4);
 }
 
 static inline int32_t dsn_fs_read_at(const void* path, uint32_t path_len, uint32_t offset, void* data, uint32_t data_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)path);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(path, path_len));
   const uint32_t _r1 = ((uint32_t)path_len);
   const uint32_t _r2 = ((uint32_t)offset);
   const uint32_t _r3 = ((uint32_t)(uintptr_t)data);
@@ -378,18 +392,18 @@ static inline int32_t dsn_fs_read_at(const void* path, uint32_t path_len, uint32
 }
 
 static inline int32_t dsn_image_convert(const void* src, uint32_t src_len, const void* dest, uint32_t dest_len, uint16_t height) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)src);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(src, src_len));
   const uint32_t _r1 = ((uint32_t)src_len);
-  const uint32_t _r2 = ((uint32_t)(uintptr_t)dest);
+  const uint32_t _r2 = ((uint32_t)(uintptr_t)DECK_IN(dest, dest_len));
   const uint32_t _r3 = ((uint32_t)dest_len);
   const uint32_t _r4 = ((uint32_t)(uint16_t)height);
   return (int32_t)deck_ecall5(55, _r0, _r1, _r2, _r3, _r4);
 }
 
 static inline int32_t dsn_net_request(const void* head, uint32_t head_len, const void* body, uint32_t body_len, void* resp, uint32_t resp_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)head);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(head, head_len));
   const uint32_t _r1 = ((uint32_t)head_len);
-  const uint32_t _r2 = ((uint32_t)(uintptr_t)body);
+  const uint32_t _r2 = ((uint32_t)(uintptr_t)DECK_IN(body, body_len));
   const uint32_t _r3 = ((uint32_t)body_len);
   const uint32_t _r4 = ((uint32_t)(uintptr_t)resp);
   const uint32_t _r5 = ((uint32_t)resp_len);
@@ -397,16 +411,16 @@ static inline int32_t dsn_net_request(const void* head, uint32_t head_len, const
 }
 
 static inline int32_t dsn_fetch_to_sd(const void* request, uint32_t request_len, const void* dest, uint32_t dest_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)request);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(request, request_len));
   const uint32_t _r1 = ((uint32_t)request_len);
-  const uint32_t _r2 = ((uint32_t)(uintptr_t)dest);
+  const uint32_t _r2 = ((uint32_t)(uintptr_t)DECK_IN(dest, dest_len));
   const uint32_t _r3 = ((uint32_t)dest_len);
   return (int32_t)deck_ecall4(57, _r0, _r1, _r2, _r3);
 }
 
 static inline int32_t dsn_hash(uint8_t algo, const void* data, uint32_t data_len, void* digest, uint32_t digest_len) {
   const uint32_t _r0 = ((uint32_t)(uint8_t)algo);
-  const uint32_t _r1 = ((uint32_t)(uintptr_t)data);
+  const uint32_t _r1 = ((uint32_t)(uintptr_t)DECK_IN(data, data_len));
   const uint32_t _r2 = ((uint32_t)data_len);
   const uint32_t _r3 = ((uint32_t)(uintptr_t)digest);
   const uint32_t _r4 = ((uint32_t)digest_len);
@@ -415,9 +429,9 @@ static inline int32_t dsn_hash(uint8_t algo, const void* data, uint32_t data_len
 
 static inline int32_t dsn_aes_cbc(uint8_t flags, const void* keyiv, uint32_t keyiv_len, const void* data, uint32_t data_len, void* dst, uint32_t dst_len) {
   const uint32_t _r0 = ((uint32_t)(uint8_t)flags);
-  const uint32_t _r1 = ((uint32_t)(uintptr_t)keyiv);
+  const uint32_t _r1 = ((uint32_t)(uintptr_t)DECK_IN(keyiv, keyiv_len));
   const uint32_t _r2 = ((uint32_t)keyiv_len);
-  const uint32_t _r3 = ((uint32_t)(uintptr_t)data);
+  const uint32_t _r3 = ((uint32_t)(uintptr_t)DECK_IN(data, data_len));
   const uint32_t _r4 = ((uint32_t)data_len);
   const uint32_t _r5 = ((uint32_t)(uintptr_t)dst);
   const uint32_t _r6 = ((uint32_t)dst_len);
@@ -434,9 +448,9 @@ static inline int32_t dsn_rsa_keygen(uint16_t bits, void* pub, uint32_t pub_len,
 }
 
 static inline int32_t dsn_rsa_encrypt(const void* cert, uint32_t cert_len, const void* data, uint32_t data_len, void* ct, uint32_t ct_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)cert);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(cert, cert_len));
   const uint32_t _r1 = ((uint32_t)cert_len);
-  const uint32_t _r2 = ((uint32_t)(uintptr_t)data);
+  const uint32_t _r2 = ((uint32_t)(uintptr_t)DECK_IN(data, data_len));
   const uint32_t _r3 = ((uint32_t)data_len);
   const uint32_t _r4 = ((uint32_t)(uintptr_t)ct);
   const uint32_t _r5 = ((uint32_t)ct_len);
@@ -445,9 +459,9 @@ static inline int32_t dsn_rsa_encrypt(const void* cert, uint32_t cert_len, const
 
 static inline int32_t dsn_rsa_decrypt(uint8_t flags, const void* priv, uint32_t priv_len, const void* data, uint32_t data_len, void* pt, uint32_t pt_len) {
   const uint32_t _r0 = ((uint32_t)(uint8_t)flags);
-  const uint32_t _r1 = ((uint32_t)(uintptr_t)priv);
+  const uint32_t _r1 = ((uint32_t)(uintptr_t)DECK_IN(priv, priv_len));
   const uint32_t _r2 = ((uint32_t)priv_len);
-  const uint32_t _r3 = ((uint32_t)(uintptr_t)data);
+  const uint32_t _r3 = ((uint32_t)(uintptr_t)DECK_IN(data, data_len));
   const uint32_t _r4 = ((uint32_t)data_len);
   const uint32_t _r5 = ((uint32_t)(uintptr_t)pt);
   const uint32_t _r6 = ((uint32_t)pt_len);
@@ -456,9 +470,9 @@ static inline int32_t dsn_rsa_decrypt(uint8_t flags, const void* priv, uint32_t 
 
 static inline int32_t dsn_rsa_sign(uint8_t algo, const void* priv, uint32_t priv_len, const void* digest, uint32_t digest_len, void* sig, uint32_t sig_len) {
   const uint32_t _r0 = ((uint32_t)(uint8_t)algo);
-  const uint32_t _r1 = ((uint32_t)(uintptr_t)priv);
+  const uint32_t _r1 = ((uint32_t)(uintptr_t)DECK_IN(priv, priv_len));
   const uint32_t _r2 = ((uint32_t)priv_len);
-  const uint32_t _r3 = ((uint32_t)(uintptr_t)digest);
+  const uint32_t _r3 = ((uint32_t)(uintptr_t)DECK_IN(digest, digest_len));
   const uint32_t _r4 = ((uint32_t)digest_len);
   const uint32_t _r5 = ((uint32_t)(uintptr_t)sig);
   const uint32_t _r6 = ((uint32_t)sig_len);
@@ -466,9 +480,9 @@ static inline int32_t dsn_rsa_sign(uint8_t algo, const void* priv, uint32_t priv
 }
 
 static inline int32_t dsn_pkcs12_parse(const void* p12, uint32_t p12_len, const char* pass, uint32_t pass_len, void* blob, uint32_t blob_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)p12);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(p12, p12_len));
   const uint32_t _r1 = ((uint32_t)p12_len);
-  const uint32_t _r2 = ((uint32_t)(uintptr_t)pass);
+  const uint32_t _r2 = ((uint32_t)(uintptr_t)DECK_IN(pass, pass_len));
   const uint32_t _r3 = ((uint32_t)pass_len);
   const uint32_t _r4 = ((uint32_t)(uintptr_t)blob);
   const uint32_t _r5 = ((uint32_t)blob_len);
@@ -500,7 +514,7 @@ static inline int32_t dsn_accel(void* xyz, uint32_t xyz_len) {
 }
 
 static inline int32_t dsn_open_book(const void* path, uint32_t path_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)path);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(path, path_len));
   const uint32_t _r1 = ((uint32_t)path_len);
   return (int32_t)deck_ecall2(96, _r0, _r1);
 }
@@ -520,7 +534,7 @@ static inline int32_t dsn_recents(void* list, uint32_t list_len) {
 }
 
 static inline int32_t dsn_book_progress(const void* path, uint32_t path_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)path);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(path, path_len));
   const uint32_t _r1 = ((uint32_t)path_len);
   return (int32_t)deck_ecall2(100, _r0, _r1);
 }
@@ -531,7 +545,7 @@ static inline int32_t dsn_open_home(uint8_t dest) {
 }
 
 static inline int32_t dsn_open_app(const void* path, uint32_t path_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)path);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(path, path_len));
   const uint32_t _r1 = ((uint32_t)path_len);
   return (int32_t)deck_ecall2(102, _r0, _r1);
 }
@@ -549,7 +563,7 @@ static inline int32_t dsn_recent_shelf(uint32_t first, uint16_t count, void* lis
 }
 
 static inline int32_t dsn_book_cover(const void* path, uint32_t path_len, uint16_t height, void* pixels, uint32_t pixels_len) {
-  const uint32_t _r0 = ((uint32_t)(uintptr_t)path);
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(path, path_len));
   const uint32_t _r1 = ((uint32_t)path_len);
   const uint32_t _r2 = ((uint32_t)(uint16_t)height);
   const uint32_t _r3 = ((uint32_t)(uintptr_t)pixels);
@@ -583,4 +597,17 @@ static inline int32_t dsn_reading_stats(void* stats, uint32_t stats_len) {
 static inline int32_t dsn_sound(uint16_t hz, uint16_t ms) {
   const uint32_t _r0 = ((uint32_t)(uint16_t)hz) | ((uint32_t)(uint16_t)ms) << 16;
   return (int32_t)deck_ecall1(1029, _r0);
+}
+
+static inline uint32_t dsn_touch(void) {
+  return (uint32_t)deck_ecall0(1030);
+}
+
+static inline int32_t dsn_fs_write_at(const void* path, uint32_t path_len, uint32_t offset, const void* data, uint32_t data_len) {
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(path, path_len));
+  const uint32_t _r1 = ((uint32_t)path_len);
+  const uint32_t _r2 = ((uint32_t)offset);
+  const uint32_t _r3 = ((uint32_t)(uintptr_t)DECK_IN(data, data_len));
+  const uint32_t _r4 = ((uint32_t)data_len);
+  return (int32_t)deck_ecall5(1031, _r0, _r1, _r2, _r3, _r4);
 }

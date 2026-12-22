@@ -181,7 +181,8 @@ def pack_expression_for_arg(arg):
             term += f" << {arg.offset}"
         return [(arg.reg, term)]
     if t in PTR_TYPES:
-        return [(arg.reg, f"((uint32_t)(uintptr_t){arg.name})"), (arg.reg2, f"((uint32_t){arg.name}_len)")]
+        data = arg.name if t == "out" else f"DECK_IN({arg.name}, {arg.name}_len)"
+        return [(arg.reg, f"((uint32_t)(uintptr_t){data})"), (arg.reg2, f"((uint32_t){arg.name}_len)")]
     raise ValueError(t)
 
 
@@ -202,6 +203,20 @@ def generate_wrappers(calls):
     out.append("")
     out.append("#ifdef DECK_HOST_TEST")
     out.append("extern uint32_t deck_host_ecall(uint32_t call_no, const uint32_t regs[7]);")
+    out.append("#endif")
+    out.append("")
+    out.append("// A paged app's constants (spec 1.6) are not in its memory block, where calls")
+    out.append("// read what they are passed: hand them a copy on the stack.")
+    out.append("#ifdef DECK_PAGED")
+    out.append("static inline const void* deck_copy_in(void* copy, const void* data, uint32_t len) {")
+    out.append("  for (uint32_t i = 0; i < len; ++i) ((uint8_t*)copy)[i] = ((const uint8_t*)data)[i];")
+    out.append("  return copy;")
+    out.append("}")
+    out.append("#define DECK_IN(data, len) \\")
+    out.append("  ((uint32_t)(uintptr_t)(data) < 0x10000000u ? (const void*)(data) \\")
+    out.append("                                             : deck_copy_in(__builtin_alloca(len), (data), (len)))")
+    out.append("#else")
+    out.append("#define DECK_IN(data, len) (data)")
     out.append("#endif")
     out.append("")
     for n in range(8):

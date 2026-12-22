@@ -213,6 +213,7 @@ int32_t DeckServices::call_exit(int32_t code) {
 }
 
 int32_t DeckServices::call_wait_event() {
+  followsTouch = false;
   uint32_t ev = 0;
   if (popEvent(ev)) return static_cast<int32_t>(ev);
   waitKind = WaitKind::Event;
@@ -246,6 +247,17 @@ void DeckServices::draw_hints() {
 
 void DeckServices::present(bool full) {
   draw_hints();
+  if (followsTouch) {
+    // The activity refreshes on the render task,
+    // so touch() keeps reading it while the panel updates.
+    refreshRequested = true;
+    refreshFull = full;
+    return;
+  }
+  updatePanel(full);
+}
+
+void DeckServices::updatePanel(bool full) {
   if (full) {
     renderer.displayBuffer(HalDisplay::FULL_REFRESH);
     pagesUntilFullRefresh = refreshmode::pageFullRefreshInterval();
@@ -862,6 +874,21 @@ int32_t DeckServices::call_fs_read_at(uint32_t path_addr, uint32_t path_len, uin
   const int got = file.read(vm.mem + data_addr, data_len);
   if (got < 0) return DSN_ERR_IO;
   return static_cast<int32_t>(got);
+}
+
+int32_t DeckServices::call_fs_write_at(uint32_t path_addr, uint32_t path_len, uint32_t offset, uint32_t data_addr,
+                                       uint32_t data_len) {
+  const int32_t pr = resolve_path(path_addr, path_len, DeckPathAccess::Write);
+  if (pr < 0) return pr;
+  if (!guest_ok(data_addr, data_len)) return DSN_ERR_INVALID;
+  HalFile file = Storage.open(pathBuf, offset == 0 ? (O_RDWR | O_CREAT) : O_RDWR);
+  if (!file || file.isDirectory()) return DSN_ERR_IO;
+  if (offset > file.fileSize64()) return DSN_ERR_INVALID;
+  if (data_len == 0) return 0;
+  if (!file.seek64(offset)) return DSN_ERR_IO;
+  if (file.write(vm.mem + data_addr, data_len) != data_len) return DSN_ERR_IO;
+  file.flush();
+  return static_cast<int32_t>(data_len);
 }
 
 int32_t DeckServices::call_image_convert(uint32_t src_addr, uint32_t src_len, uint32_t dest_addr, uint32_t dest_len,
@@ -1658,6 +1685,16 @@ int32_t DeckServices::call_reading_stats(uint32_t stats_addr, uint32_t stats_len
   std::memcpy(vm.mem + stats_addr, &stats, sizeof(stats));
   return static_cast<int32_t>(sizeof(stats));
 }
+int32_t DeckServices::call_touch() {
+  followsTouch = true;
+  int x = 0, y = 0;
+  if (!mappedInput.hasTouch() || !mappedInput.isScreenTouchHeld(x, y)) return 0;
+  touchTaken = true;
+  const int sx = std::clamp(x - safeX, 0, std::max(0, safeW - 1));
+  const int sy = std::clamp(y - safeY, 0, std::max(0, safeH - 1));
+  return static_cast<int32_t>(1u | static_cast<uint32_t>(sx & 0xFFF) << 8 | static_cast<uint32_t>(sy & 0xFFF) << 20);
+}
+
 int32_t DeckServices::call_sound(uint32_t, uint32_t) { return DSN_ERR_UNAVAILABLE; }
 
 #endif  // CROSSDECK_RUNTIME

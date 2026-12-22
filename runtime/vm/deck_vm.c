@@ -54,6 +54,133 @@ int deck_vm_load(DeckVM* vm, const uint8_t* image, uint32_t image_len, uint8_t* 
   return DECK_LOAD_OK;
 }
 
+static uint32_t whole_pages(uint32_t bytes) { return (bytes + DECK_VM_PAGE_SIZE - 1u) / DECK_VM_PAGE_SIZE; }
+
+int deck_vm_plan(const uint8_t* header, uint32_t header_len, uint32_t image_len, uint32_t max_mem, DeckImage* out) {
+  if (!header || !out) return DECK_LOAD_ERR_ARG;
+  memset(out, 0, sizeof(*out));
+  if (header_len < 16 || image_len < 16) return DECK_LOAD_ERR_TOO_SMALL;
+  if (read_le32(header) != DECK_VM_MAGIC || read_le32(header + 12) != (DECK_VM_PAGED | DECK_VM_API_VERSION)) {
+    const int err = deck_vm_header_check(header, image_len, max_mem, &out->mem_size, &out->entry);
+    out->ram_size = err == DECK_LOAD_OK ? image_len : 0;
+    return err;
+  }
+  if (header_len < DECK_VM_PAGED_HEADER || image_len < DECK_VM_PAGED_HEADER) return DECK_LOAD_ERR_TOO_SMALL;
+  const uint32_t mem_size = read_le32(header + 4);
+  const uint32_t entry = read_le32(header + 8);
+  const uint32_t ram_size = read_le32(header + 16);
+  const uint32_t code_size = read_le32(header + 20);
+  const uint32_t cache_size = read_le32(header + 24);
+  if (ram_size < DECK_VM_PAGED_HEADER || ram_size > image_len) return DECK_LOAD_ERR_PAGED;
+  if (mem_size < ram_size) return DECK_LOAD_ERR_TOO_SMALL;
+  if (mem_size > max_mem) return DECK_LOAD_ERR_TOO_BIG;
+  const uint32_t code_offset = whole_pages(ram_size) * DECK_VM_PAGE_SIZE;
+  if (code_size == 0 || (code_size & 3u) || code_size > DECK_VM_CODE_MAX) return DECK_LOAD_ERR_PAGED;
+  if (!deck_range_ok(code_offset, code_size, image_len)) return DECK_LOAD_ERR_PAGED;
+  if (entry >= ram_size && entry - DECK_VM_CODE_BASE >= code_size) return DECK_LOAD_ERR_ENTRY;
+
+  const uint32_t all = whole_pages(code_size);
+  uint32_t kept = all;
+  if (all * DECK_VM_PAGE_SIZE > max_mem - mem_size) {
+    kept = cache_size / DECK_VM_PAGE_SIZE;
+    if (kept < DECK_VM_MIN_PAGES || kept > DECK_VM_MAX_PAGES || kept > all) return DECK_LOAD_ERR_PAGED;
+    if (kept * DECK_VM_PAGE_SIZE > max_mem - mem_size) return DECK_LOAD_ERR_TOO_BIG;
+  }
+  out->mem_size = mem_size;
+  out->entry = entry;
+  out->ram_size = ram_size;
+  out->code_size = code_size;
+  out->code_offset = code_offset;
+  out->page_count = kept;
+  out->code_mem = kept * DECK_VM_PAGE_SIZE + (kept < all ? kept * 3u + all : 0u);
+  return DECK_LOAD_OK;
+}
+
+int deck_vm_start(DeckVM* vm, const DeckImage* plan, uint8_t* block, uint8_t* code_mem, DeckReadImage read_image,
+                  void* read_context) {
+  if (!vm || !plan || !block || plan->mem_size < plan->ram_size) return DECK_LOAD_ERR_ARG;
+  if (plan->code_size && (!code_mem || !read_image)) return DECK_LOAD_ERR_ARG;
+  memset(vm, 0, sizeof(*vm));
+  memset(block + plan->ram_size, 0, plan->mem_size - plan->ram_size);
+  vm->mem = block;
+  vm->mem_size = plan->mem_size;
+  vm->pc = plan->entry;
+  vm->x[2] = plan->mem_size & ~15u;  // sp starts at the top of the block, 16-byte aligned
+  vm->fault = DECK_FAULT_NONE;
+  if (!plan->code_size) return DECK_LOAD_OK;
+
+  const uint32_t all = whole_pages(plan->code_size);
+  vm->code_size = plan->code_size;
+  vm->code_offset = plan->code_offset;
+  vm->pages = code_mem;
+  vm->page_count = plan->page_count;
+  vm->read_image = read_image;
+  vm->read_context = read_context;
+  if (plan->page_count == all) {  // all of it fits: read once, never again
+    return read_image(read_context, plan->code_offset, code_mem, plan->code_size) ? DECK_LOAD_OK
+                                                                                 : DECK_LOAD_ERR_PAGED;
+  }
+  uint8_t* tables = code_mem + plan->page_count * DECK_VM_PAGE_SIZE;
+  memset(tables, 0, plan->page_count * 3u + all);
+  vm->page_held = (uint16_t*)(void*)tables;
+  vm->page_used = tables + plan->page_count * 2u;
+  vm->page_place = vm->page_used + plan->page_count;
+  return DECK_LOAD_OK;
+}
+
+// The bytes of one page of the paged part, read from the card when it is not
+// in memory. NULL when the card does not give them. A page stays where it is
+// until another one is read.
+static const uint8_t* code_page(DeckVM* vm, uint32_t page) {
+  if (!vm->page_place) return vm->pages + page * DECK_VM_PAGE_SIZE;
+  uint32_t place = vm->page_place[page];
+  if (place) {
+    vm->page_used[place - 1u] = 1;
+    return vm->pages + (place - 1u) * DECK_VM_PAGE_SIZE;
+  }
+  while (vm->page_used[vm->page_hand]) {
+    vm->page_used[vm->page_hand] = 0;
+    vm->page_hand = (vm->page_hand + 1u) % vm->page_count;
+  }
+  place = vm->page_hand;
+  vm->page_hand = (vm->page_hand + 1u) % vm->page_count;
+  if (vm->page_held[place]) vm->page_place[vm->page_held[place] - 1u] = 0;
+  vm->page_held[place] = 0;
+  uint8_t* bytes = vm->pages + place * DECK_VM_PAGE_SIZE;
+  const uint32_t offset = page * DECK_VM_PAGE_SIZE;
+  const uint32_t left = vm->code_size - offset;
+  ++vm->page_reads;
+  if (!vm->read_image(vm->read_context, vm->code_offset + offset, bytes,
+                      left < DECK_VM_PAGE_SIZE ? left : DECK_VM_PAGE_SIZE)) {
+    return 0;
+  }
+  vm->page_held[place] = (uint16_t)(page + 1u);
+  vm->page_place[page] = (uint8_t)(place + 1u);
+  vm->page_used[place] = 1;
+  return bytes;
+}
+
+// Loads from the paged part. Returns 1 when done, 0 outside it, -1 when the
+// card did not give the page.
+static int code_read(DeckVM* vm, uint32_t addr, uint32_t size, uint32_t* out) {
+  const uint32_t offset = addr - DECK_VM_CODE_BASE;
+  if (!vm->code_size || !deck_range_ok(offset, size, vm->code_size)) return 0;
+  const uint8_t* bytes = code_page(vm, offset / DECK_VM_PAGE_SIZE);
+  if (!bytes) return -1;
+  uint32_t at = offset % DECK_VM_PAGE_SIZE;
+  uint32_t value = 0;
+  for (uint32_t i = 0; i < size; ++i, ++at) {
+    if (at == DECK_VM_PAGE_SIZE) {  // a misaligned load across two pages
+      bytes = code_page(vm, offset / DECK_VM_PAGE_SIZE + 1u);
+      if (!bytes) return -1;
+      at = 0;
+    }
+    value |= (uint32_t)bytes[at] << (8 * i);
+  }
+  *out = value;
+  return 1;
+}
+
 static int raw_read(const DeckVM* vm, uint32_t addr, uint32_t size, uint32_t* out) {
   if (!deck_range_ok(addr, size, vm->mem_size)) return 0;
   uint32_t value = 0;
@@ -93,11 +220,34 @@ DeckRunResult deck_vm_run(DeckVM* vm, uint32_t max_instructions) {
     return DECK_RUN_FAULT;
   }
   uint32_t executed = 0;
+  // The stretch of guest memory instructions are fetched from: the block, or
+  // one page of the paged part. A page read may reuse its place, which
+  // page_reads tells.
+  const uint8_t* fetch = vm->mem;
+  uint32_t fetch_base = 0;
+  uint32_t fetch_len = vm->mem_size;
+  uint32_t fetch_reads = vm->page_reads;
   while (executed < max_instructions) {
     const uint32_t pc = vm->pc;
     if (pc & 3u) return do_fault(vm, DECK_FAULT_MISALIGNED_PC, pc, pc);
-    if (!deck_range_ok(pc, 4, vm->mem_size)) return do_fault(vm, DECK_FAULT_INST_ACCESS, pc, pc);
-    const uint32_t insn = read_le32(vm->mem + pc);
+    if (!deck_range_ok(pc - fetch_base, 4, fetch_len) || fetch_reads != vm->page_reads) {
+      const uint32_t offset = pc - DECK_VM_CODE_BASE;
+      if (deck_range_ok(pc, 4, vm->mem_size)) {
+        fetch = vm->mem;
+        fetch_base = 0;
+        fetch_len = vm->mem_size;
+      } else if (vm->code_size && deck_range_ok(offset, 4, vm->code_size)) {
+        const uint32_t start = offset - offset % DECK_VM_PAGE_SIZE;
+        fetch = code_page(vm, offset / DECK_VM_PAGE_SIZE);
+        if (!fetch) return do_fault(vm, DECK_FAULT_CODE_READ, pc, pc);
+        fetch_base = DECK_VM_CODE_BASE + start;
+        fetch_len = vm->code_size - start < DECK_VM_PAGE_SIZE ? vm->code_size - start : DECK_VM_PAGE_SIZE;
+      } else {
+        return do_fault(vm, DECK_FAULT_INST_ACCESS, pc, pc);
+      }
+      fetch_reads = vm->page_reads;
+    }
+    const uint32_t insn = read_le32(fetch + (pc - fetch_base));
     const uint32_t opcode = insn & 0x7Fu;
     const uint32_t rd = (insn >> 7) & 0x1Fu;
     const uint32_t funct3 = (insn >> 12) & 0x7u;
@@ -176,7 +326,11 @@ DeckRunResult deck_vm_run(DeckVM* vm, uint32_t max_instructions) {
           case 5: size = 2; break;                   // LHU
           default: return do_fault(vm, DECK_FAULT_ILLEGAL_INSTRUCTION, pc, pc);
         }
-        if (!raw_read(vm, addr, size, &value)) return do_fault(vm, DECK_FAULT_LOAD_ACCESS, pc, addr);
+        if (!raw_read(vm, addr, size, &value)) {
+          const int got = code_read(vm, addr, size, &value);
+          if (got == 0) return do_fault(vm, DECK_FAULT_LOAD_ACCESS, pc, addr);
+          if (got < 0) return do_fault(vm, DECK_FAULT_CODE_READ, pc, addr);
+        }
         if (sign_extend) value = sext(value, (int)(size * 8));
         if (rd) vm->x[rd] = value;
         vm->pc = next_pc;
@@ -324,6 +478,7 @@ const char* deck_vm_fault_string(int fault) {
     case DECK_FAULT_STORE_ACCESS: return "store outside the app block";
     case DECK_FAULT_EBREAK: return "ebreak";
     case DECK_FAULT_FENCE: return "unsupported fence";
+    case DECK_FAULT_CODE_READ: return "app.bin could not be read from the card";
     case DECK_FAULT_NONE:
     default: return "no fault";
   }
@@ -339,6 +494,7 @@ const char* deck_vm_load_error_string(int error) {
     case DECK_LOAD_ERR_TOO_SMALL: return "mem_size is smaller than the image";
     case DECK_LOAD_ERR_TOO_BIG: return "mem_size is larger than the board allows";
     case DECK_LOAD_ERR_ENTRY: return "entry point is outside the image";
+    case DECK_LOAD_ERR_PAGED: return "the paged part of the image is not valid";
     default: return "unknown load error";
   }
 }

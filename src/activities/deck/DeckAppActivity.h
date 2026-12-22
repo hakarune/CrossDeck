@@ -3,8 +3,10 @@
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
 
 #include <GfxRenderer.h>
+#include <HalStorage.h>
 #include <MappedInputManager.h>
 
+#include <atomic>
 #include <memory>
 #include <string>
 
@@ -35,9 +37,18 @@ class DeckAppActivity final : public Activity {
   DeckVM vm{};
   uint8_t* block = nullptr;
   uint32_t blockSize = 0;
+  // A paged app (spec 1.6): the memory for its pages, and app.bin they come
+  // from, open while the app runs.
+  uint8_t* codeMem = nullptr;
+  HalFile codeFile;
   std::unique_ptr<DeckServices> services;
   Phase phase = Phase::Message;
   bool isHomeLauncher = false;
+  // The render task is updating the panel for an app that follows a finger, and
+  // a call the app made meanwhile that has to wait for it.
+  std::atomic<bool> refreshing{false};
+  bool callWaiting = false;
+  DeckRunResult waitingResult = DECK_RUN_BUDGET;
 
   int savedClip[4] = {0, 0, 0, 0};
   GfxRenderer::Orientation savedOrientation = GfxRenderer::Orientation::Portrait;
@@ -56,6 +67,7 @@ class DeckAppActivity final : public Activity {
   bool pollInput(uint32_t& event);
   void endApp();
   void restoreClip();
+  void freeMemory();
 };
 
 #endif  // CROSSDECK_RUNTIME

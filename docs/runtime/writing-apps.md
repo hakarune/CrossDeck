@@ -171,6 +171,18 @@ you keep all share it.
   text, string length, copy, compare).
 - There is no floating point. Use integers, or fixed point (value x 256).
 - To read a file bigger than memory, read it in pieces with `dsn_fs_read_at`.
+  `dsn_fs_write_at` changes part of a file in place (runtime 1.1).
+
+An app whose code does not fit on the X4 can leave it on the card: build it as
+a **paged image** ([spec.md](spec.md), 1.6) by linking with
+`runtime/sdk/paged.ld` instead of `app.ld` and passing `-DDECK_PAGED` to the
+compiler for `start.S` and your own files. Only data and the stack are then in
+the app's memory, and `APP_CACHE` sets how much more is used for the code being
+run (32 KB unless set). Such an app needs `"min_runtime": "1.1"` in its
+manifest. Reading a page takes about as long as thousands of instructions, so
+prefer a plain image when it fits. The desktop runner with `DECK_MEM_CAP=131072`
+has an X4's memory, and with `DECK_STATS=1` it prints how many pages were read
+between two waits for input.
 
 ## Saving
 
@@ -194,6 +206,11 @@ leave at any time.
 app that cannot work at all without touch says so in its manifest
 (`"requires": ["touch"]`) and is not offered on the X4.
 
+To draw with a finger, call `dsn_touch()` in a loop with
+`dsn_wait_event_timeout(10)`. Collect the points it gives, and draw and
+refresh only when `DSN_TOUCH_BUSY` is clear, so that no point is missed while
+the panel updates.
+
 ## Shelves
 
 CrossDeck lists apps on shelves by the `tags` in their manifests: `game`,
@@ -211,6 +228,8 @@ Every app keeps a test the build runs:
   and tested there (`runtime/apps/<app>/test_<app>.c`).
 - **Screens** with the desktop runner: a list of inputs and the text each
   screen must show, run at 480 x 800, 800 x 480 and 1,448 x 1,072.
+  `DECK_TEXT` is what its keyboard types, and `DECK_PICTURES=1` prints the bytes
+  of each bitmap for a tool that draws the screens.
 
 ## Publishing
 

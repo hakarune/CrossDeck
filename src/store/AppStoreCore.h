@@ -22,7 +22,7 @@ constexpr const char* DEFAULT_CATALOG_URL =
 
 // Runtime version as dsn_deck_version() reports it (docs/runtime/spec.md):
 // major << 16 | minor. The catalog min_runtime strings compare against this.
-constexpr uint32_t RUNTIME_VERSION = (1u << 16) | 0u;
+constexpr uint32_t RUNTIME_VERSION = (1u << 16) | 1u;
 
 // Upper bound for a catalog JSON file read into memory.
 constexpr size_t MAX_CATALOG_BYTES = 128 * 1024;
@@ -30,7 +30,7 @@ constexpr size_t MAX_CATALOG_BYTES = 128 * 1024;
 // a malformed archive from filling the card during extraction.
 constexpr uint32_t MAX_PACKAGE_ENTRIES = 128;
 constexpr uint32_t MAX_PACKAGE_FILE_BYTES = 8u * 1024u * 1024u;
-constexpr uint32_t MAX_PACKAGE_TOTAL_BYTES = 16u * 1024u * 1024u;
+constexpr uint32_t MAX_PACKAGE_TOTAL_BYTES = 32u * 1024u * 1024u;
 constexpr size_t MAX_PACKAGE_NAME_BYTES = 255;
 
 struct CatalogApp {

@@ -154,7 +154,7 @@ well, listing only entries that contain an `app.bin`.
   an installed app, and uploads a package zip for installing without a
   catalog. The web install still checks every zip path, requires `app.bin` and
   a valid `manifest.json`, and takes the id and version from that manifest.
-  Uploads are capped at 16 MB plus 64 KB of zip overhead, the manifest size is
+  Uploads are capped at 32 MB plus 64 KB of zip overhead, the manifest size is
   checked before it is read into memory, and archives with comments over 1000
   bytes are refused because `ZipFile` only scans the last 1024 bytes for the
   end record.

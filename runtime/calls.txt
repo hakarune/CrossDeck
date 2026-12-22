@@ -88,3 +88,5 @@
 1027 wait_event_timeout(u32 ms) -> u32
 1028 reading_stats(out stats) -> i32
 1029 sound(u16 hz, u16 ms) -> i32
+1030 touch() -> u32
+1031 fs_write_at(buf path, u32 offset, buf data) -> i32

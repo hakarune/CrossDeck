@@ -34,11 +34,35 @@ class DeckServices {
   unsigned long waitDeadline = 0;
 
   bool exitRequested = false;
+  bool touchTaken = false;
+  // The app reads the finger itself, from its touch() until its next
+  // wait_event(): the panel is refreshed behind it.
+  bool followsTouch = false;
+  bool refreshRequested = false;
+  bool refreshFull = false;
   int32_t exitCode = 0;
 
   // Launcher and asynchronous requests set by the calls; the activity acts on them.
   bool takeLauncherRequest(LauncherTarget& target, std::string& arg, int& dest);
   bool takeTextInputRequest(std::string& prompt, uint32_t& outAddr, uint32_t& outCap);
+
+  // A finger the app has read with touch() gives no events until it is lifted.
+  // Call once per input update.
+  bool takesTouch() {
+    int x = 0, y = 0;
+    const bool taken = touchTaken;
+    if (taken && !mappedInput.isScreenTouchHeld(x, y)) touchTaken = false;
+    return taken;
+  }
+
+  // Sends the frame to the panel and waits for it.
+  void updatePanel(bool full);
+  // The calls an app may make while the panel refreshes: they use neither the
+  // frame nor the card.
+  static bool worksDuringRefresh(uint32_t callNo) {
+    constexpr uint32_t WAIT_EVENT_TIMEOUT = 1027, TOUCH = 1030;
+    return callNo == TOUCH || callNo == WAIT_EVENT_TIMEOUT;
+  }
 
   // Input events queued between wait_event calls.
   void pushEvent(uint32_t ev) {
@@ -117,6 +141,8 @@ class DeckServices {
   int32_t call_keystore(uint32_t path_addr, uint32_t path_len, uint32_t key_addr, uint32_t key_len, uint32_t expires);
   int32_t call_fs_read_at(uint32_t path_addr, uint32_t path_len, uint32_t offset, uint32_t data_addr,
                           uint32_t data_len);
+  int32_t call_fs_write_at(uint32_t path_addr, uint32_t path_len, uint32_t offset, uint32_t data_addr,
+                          uint32_t data_len);
   int32_t call_image_convert(uint32_t src_addr, uint32_t src_len, uint32_t dest_addr, uint32_t dest_len,
                              uint32_t height);
 
@@ -167,6 +193,7 @@ class DeckServices {
   int32_t call_wait_event_timeout(uint32_t ms);
   int32_t call_reading_stats(uint32_t stats_addr, uint32_t stats_len);
   int32_t call_sound(uint32_t hz, uint32_t ms);
+  int32_t call_touch();
 
  private:
   DeckVM& vm;

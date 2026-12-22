@@ -15,6 +15,12 @@ CASES = {
 }
 
 
+# Every sample app is also built as a paged image (spec 1.6) and run twice: with
+# room for all of its code, and with room for only the smallest number of pages.
+PAGED_MEM = 32768
+PAGED_CACHE = 8192
+
+
 def find_riscv_gcc(explicit):
     if explicit and Path(explicit).exists():
         return explicit
@@ -33,9 +39,9 @@ def shutil_which(name):
     return shutil.which(name)
 
 
-def build_app(gcc, runtime_dir, build_dir, app):
+def build_app(gcc, runtime_dir, build_dir, app, paged=False):
     objcopy = gcc.replace("riscv32-esp-elf-gcc", "riscv32-esp-elf-objcopy")
-    out_dir = Path(build_dir) / app
+    out_dir = Path(build_dir) / (f"{app}-paged" if paged else app)
     out_dir.mkdir(parents=True, exist_ok=True)
     elf = out_dir / "app.elf"
     binary = out_dir / "app.bin"
@@ -43,7 +49,9 @@ def build_app(gcc, runtime_dir, build_dir, app):
         gcc, "-march=rv32im", "-mabi=ilp32", "-Os", "-ffreestanding", "-nostdlib",
         "-ffunction-sections", "-fdata-sections", "-fno-builtin", "-Wall", "-Wextra",
         "-I", str(runtime_dir / "sdk"),
-        "-T", str(runtime_dir / "sdk" / "app.ld"),
+        "-T", str(runtime_dir / "sdk" / ("paged.ld" if paged else "app.ld")),
+        *(["-DDECK_PAGED", "-Xlinker", f"--defsym=APP_MEM={PAGED_MEM}", "-Xlinker", f"--defsym=APP_CACHE={PAGED_CACHE}"]
+          if paged else []),
         "-Wl,--gc-sections", "-Wl,--build-id=none", "-Wl,--no-warn-rwx-segments",
         str(runtime_dir / "sdk" / "start.S"),
         str(runtime_dir / "apps" / app / "app.c"),
@@ -77,9 +85,13 @@ def main():
     runtime_dir = Path(args.runtime_dir)
     expected_dir = Path(args.expected_dir)
     failed = 0
-    for app, case in CASES.items():
-        binary = build_app(gcc, runtime_dir, args.build_dir, app)
+    runs = [(app, case, paged, cap) for app, case in CASES.items()
+            for paged, cap in ((False, None), (True, None), (True, PAGED_MEM + PAGED_CACHE))]
+    for app, case, paged, cap in runs:
+        binary = build_app(gcc, runtime_dir, args.build_dir, app, paged)
         env = dict(os.environ)
+        if cap:
+            env["DECK_MEM_CAP"] = str(cap)
         env.setdefault("DECK_SCREEN", "480x800")
         env.setdefault("DECK_RANDOM_SEED", "12648430")
         result = subprocess.run([args.runner, str(binary)], input=case["input"], capture_output=True,

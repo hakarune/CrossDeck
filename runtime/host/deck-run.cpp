@@ -117,8 +117,10 @@ struct HostServices {
   uint32_t rng = 0xC0FFEEu;
   uint32_t refresh_mode = 2;
   bool has_touch = true;
+  bool print_pictures = false;
   uint32_t idle_timeouts = 0;
   uint32_t waiting_ms = 0;
+  std::vector<uint32_t> drag;
   uint64_t elapsed_ms = 0;
   int32_t backlight_brightness = 0;
   int32_t backlight_warm = 0;
@@ -192,6 +194,11 @@ struct HostServices {
       elapsed_ms += step;
       return 0;
     }
+    if (!drag.empty() && timeout_ms != 0) {
+      elapsed_ms += timeout_ms;
+      return 0;
+    }
+    drag.clear();
     if (eof_reached) return 0xFFFFFFFFu;
     std::string line;
     for (;;) {
@@ -215,6 +222,13 @@ struct HostServices {
         waiting_ms = pause;
       } else {
         elapsed_ms += pause;
+      }
+      return read_event(timeout_ms);
+    }
+    if (line[0] == 'd' && line.size() > 1) {
+      int x = 0, y = 0, used = 0;
+      for (const char* p = line.c_str(); std::sscanf(p + 1, "%d,%d%n", &x, &y, &used) == 2; p += used + 1) {
+        drag.push_back(((uint32_t)x & 0xFFFu) << 8 | ((uint32_t)y & 0xFFFu) << 20);
       }
       return read_event(timeout_ms);
     }
@@ -480,8 +494,13 @@ struct HostServices {
     const uint64_t row_bytes = (uint64_t)(bw + 7u) / 8u;
     const uint64_t need = row_bytes * (uint64_t)bh;
     if (need > (uint64_t)data_len) return -1;
-    std::printf("bitmap %d,%d %dx%d %ux%u format=%u mode=%u color=%s rotation=%u\n", (int)x, (int)y, (int)w, (int)h,
+    std::printf("bitmap %d,%d %dx%d %ux%u format=%u mode=%u color=%s rotation=%u", (int)x, (int)y, (int)w, (int)h,
                 bw, bh, format, mode, color_name(color), rotation);
+    if (print_pictures) {
+      std::printf(" data=");
+      for (uint32_t i = 0; i < (uint32_t)need; ++i) std::printf("%02x", vm->mem[data_addr + i]);
+    }
+    std::printf("\n");
     return 0;
   }
 
@@ -591,9 +610,13 @@ struct HostServices {
   int32_t call_text_input(uint32_t prompt_addr, uint32_t prompt_len, uint32_t text_addr, uint32_t text_len) {
     (void)prompt_addr;
     (void)prompt_len;
-    (void)text_addr;
-    (void)text_len;
-    return DSN_ERR_UNAVAILABLE;
+    // DECK_TEXT is what the reader's owner types; without it there is no keyboard.
+    const char* typed = std::getenv("DECK_TEXT");
+    if (!typed) return DSN_ERR_UNAVAILABLE;
+    if (!range_ok(text_addr, text_len)) return DSN_ERR_INVALID;
+    const uint32_t n = (uint32_t)std::strlen(typed);
+    if (n > text_len) return DSN_ERR_TOO_BIG;
+    return write_guest(text_addr, typed, n) ? (int32_t)n : DSN_ERR_INVALID;
   }
 
   int32_t call_fs_list(uint32_t path_addr, uint32_t path_len, uint32_t entries_addr, uint32_t entries_len) {
@@ -694,6 +717,30 @@ struct HostServices {
     const std::streamsize got = file.gcount();
     if (got < 0) return DSN_ERR_IO;
     return (int32_t)got;
+  }
+
+  int32_t call_fs_write_at(uint32_t path_addr, uint32_t path_len, uint32_t offset, uint32_t data_addr,
+                           uint32_t data_len) {
+    std::string path;
+    const int32_t pr = resolve_guest_path(path_addr, path_len, DeckPathAccess::Write, path);
+    if (pr < 0) return pr;
+    if (!range_ok(data_addr, data_len)) return DSN_ERR_INVALID;
+    const std::string disk = map_path(path);
+    std::error_code ec;
+    uint64_t size = std::filesystem::file_size(disk, ec);
+    if (ec) {
+      if (offset != 0) return DSN_ERR_IO;
+      std::filesystem::create_directories(std::filesystem::path(disk).parent_path(), ec);
+      std::ofstream made(disk, std::ios::binary);
+      size = 0;
+    }
+    if (offset > size) return DSN_ERR_INVALID;
+    std::fstream file(disk, std::ios::binary | std::ios::in | std::ios::out);
+    if (!file) return DSN_ERR_IO;
+    file.seekp((std::streamoff)offset);
+    if (data_len) file.write(reinterpret_cast<const char*>(vm->mem + data_addr), data_len);
+    if (!file.flush()) return DSN_ERR_IO;
+    return (int32_t)data_len;
   }
 
   // src and dest are card paths. The desktop copies a BMP; it has no JPEG or
@@ -935,12 +982,27 @@ struct HostServices {
     (void)stats_len;
     return DSN_ERR_UNAVAILABLE;
   }
+  // The points of a drag ("d10,20,30,40"), one each call, then no finger.
+  int32_t call_touch() {
+    if (drag.empty()) return 0;
+    const uint32_t at = drag.front();
+    drag.erase(drag.begin());
+    return (int32_t)(1u | at);
+  }
   int32_t call_sound(uint32_t hz, uint32_t ms) {
     (void)hz;
     (void)ms;
     return DSN_ERR_UNAVAILABLE;
   }
 };
+
+// Pages of a paged app (spec 1.6) come from the image already read.
+static int read_image(void* context, uint32_t offset, uint8_t* out, uint32_t len) {
+  const auto& image = *static_cast<const std::vector<uint8_t>*>(context);
+  if (offset > image.size() || len > image.size() - offset) return 0;
+  std::memcpy(out, image.data() + offset, len);
+  return 1;
+}
 
 int main(int argc, char** argv) {
   if (argc < 2) {
@@ -964,17 +1026,16 @@ int main(int argc, char** argv) {
     return 2;
   }
   const uint32_t cap = env_u32("DECK_MEM_CAP", 4u * 1024u * 1024u);
-  uint32_t mem_size = 0;
-  uint32_t entry = 0;
-  const int err = deck_vm_header_check(image.data(), (uint32_t)image.size(), cap, &mem_size, &entry);
-  if (err != DECK_LOAD_OK) {
-    std::fprintf(stderr, "load error: %s\n", deck_vm_load_error_string(err));
-    return 2;
-  }
-  std::vector<uint8_t> block(mem_size);
+  DeckImage plan;
+  int err = deck_vm_plan(image.data(), (uint32_t)image.size(), (uint32_t)image.size(), cap, &plan);
+  std::vector<uint8_t> block(plan.mem_size);
+  std::vector<uint32_t> code((plan.code_mem + 3u) / 4u);
   DeckVM vm;
-  if (deck_vm_load(&vm, image.data(), (uint32_t)image.size(), block.data(), (uint32_t)block.size()) !=
-      DECK_LOAD_OK) {
+  if (err == DECK_LOAD_OK) {
+    std::memcpy(block.data(), image.data(), plan.ram_size);
+    err = deck_vm_start(&vm, &plan, block.data(), reinterpret_cast<uint8_t*>(code.data()), read_image, &image);
+  }
+  if (err != DECK_LOAD_OK) {
     std::fprintf(stderr, "load error: %s\n", deck_vm_load_error_string(err));
     return 2;
   }
@@ -995,13 +1056,17 @@ int main(int argc, char** argv) {
   services.refresh_mode = env_u32("DECK_REFRESH_MODE", 2);
   // DECK_TOUCH=0 is a reader with buttons only, with the hint bar they bring.
   services.has_touch = env_u32("DECK_TOUCH", 1) != 0;
+  // DECK_PICTURES=1 prints each bitmap's bytes too, for a tool that draws them.
+  services.print_pictures = env_u32("DECK_PICTURES", 0) != 0;
   if (const char* root = std::getenv("DECK_FS_ROOT")) services.fs_root = root;
   if (const char* root = std::getenv("DECK_NET_ROOT")) services.net_root = root;
 
   // DECK_STATS=1 prints the work between two waits for input, in millions of
   // instructions, when it is over a million: the reader's owner sits it out.
+  // So do the pages a paged app read from the card.
   const bool stats = env_u32("DECK_STATS", 0) != 0;
   uint32_t slices = 0;
+  uint32_t page_reads = 0;
   for (;;) {
     const DeckRunResult result = deck_vm_run(&vm, DECK_VM_SLICE_INSTRUCTIONS);
     if (result == DECK_RUN_BUDGET) {
@@ -1021,6 +1086,8 @@ int main(int argc, char** argv) {
     if (call_no == 1u || call_no == 1027u) {
       const uint32_t millions = (uint32_t)((uint64_t)slices * DECK_VM_SLICE_INSTRUCTIONS / 1000000u);
       if (stats && millions > 0) std::fprintf(stderr, "work: %u million instructions\n", millions);
+      if (stats && vm.page_reads != page_reads) std::fprintf(stderr, "read: %u pages\n", vm.page_reads - page_reads);
+      page_reads = vm.page_reads;
       slices = 0;
     }
     const int32_t ret = deck_dispatch_call(call_no, regs, services);
