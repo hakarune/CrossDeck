@@ -4,20 +4,25 @@ E-reader firmware for the Xteink X4 Pro and X4: [CrossPoint Reader](docs/crosspo
 plus apps you add from the SD card, a store fed by catalogs you choose, and a
 faster screen.
 
-**Status:** based on CrossPoint's `develop` branch as of 2026-12-20. The
-CrossDeck runtime, app store, shelves, refresh modes, Turbo and reading-speed
-work are implemented and host-tested; device tests and remaining work are
-listed in [docs/crossdeck/status.md](docs/crossdeck/status.md). The apps
-ported so far live in [CrossDeck-apps](https://github.com/hakarune/CrossDeck-apps).
+**Version 0.4.0**, based on CrossPoint's `develop` branch as of 2026-12-20. Made
+for the X4, X3 and X4 Pro; CrossPoint's other boards build and are released too,
+without CrossDeck's additions having been tried on them. What is done and what
+still needs trying on a device is in [docs/crossdeck/status.md](docs/crossdeck/status.md).
+
+Everything CrossPoint does is still here. What is kept, changed, removed and
+added is listed file by file in [docs/crossdeck/upstream.md](docs/crossdeck/upstream.md).
 
 ## What it adds
 
 - **Apps without reflashing.** Games and tools are small programs on the card,
   run in a sandbox by the firmware. One app file runs on every supported
-  board. See [docs/runtime/writing-apps.md](docs/runtime/writing-apps.md).
+  board. There are 67 so far in [CrossDeck-apps](https://github.com/hakarune/CrossDeck-apps),
+  among them chess, sudoku, flashcards, weather, a calendar, a wallet for loyalty
+  cards and a finder for free books: [see them all](https://hakarune.github.io/CrossDeck-apps/).
+  To make one, see [docs/runtime/writing-apps.md](docs/runtime/writing-apps.md).
 - **A store with no server of its own.** You add catalog links (a JSON file
   anyone can host); the store installs and updates apps from them, only when
-  you ask. See [docs/crossdeck/app-store.md](docs/crossdeck/app-store.md).
+  you ask. CrossDeck-apps is in it from the start. See [docs/crossdeck/app-store.md](docs/crossdeck/app-store.md).
 - **Speed.** Four refresh modes, Super, Fast, Normal and Pristine, with a
   shortcut to switch, an optional Turbo for the X4 Pro, and faster page
   turns. See [docs/crossdeck/roadmap.md](docs/crossdeck/roadmap.md).
@@ -39,13 +44,21 @@ ported so far live in [CrossDeck-apps](https://github.com/hakarune/CrossDeck-app
 | [docs/runtime/writing-apps.md](docs/runtime/writing-apps.md) | how to write an app |
 | [docs/crossdeck/app-store.md](docs/crossdeck/app-store.md) | catalogs, packages and the store screens |
 | [docs/crossdeck/home-screens.md](docs/crossdeck/home-screens.md) | the Home screens, reading stats and medals |
+| [docs/crossdeck/building.md](docs/crossdeck/building.md) | building, testing and releasing |
+| [docs/crossdeck/upstream.md](docs/crossdeck/upstream.md) | what is kept from CrossPoint, what is changed or removed, and how to merge from it |
 | [docs/crossdeck/status.md](docs/crossdeck/status.md) | what is done, known issues and device tests |
 
 ## Building
 
-As CrossPoint: see [docs/crosspoint-readme.md](docs/crosspoint-readme.md) and
-[docs/contributing](docs/contributing). Clone with `--recurse-submodules` for
-the FreeInk SDK.
+```sh
+git clone --recurse-submodules https://github.com/hakarune/CrossDeck.git
+cd CrossDeck
+pio run -e default    # X4 and X3
+pio run -e x4pro      # X4 Pro
+```
+
+Tests, flags and how a release is made are in
+[docs/crossdeck/building.md](docs/crossdeck/building.md).
 
 ## Releases and updates
 
@@ -58,13 +71,10 @@ CrossPoint. CrossDeck numbers its own releases (`[crossdeck] version` in
 
 ## Upstream
 
-CrossDeck merges CrossPoint's `develop` directly. The remote is called
-`crosspoint`:
-
-```sh
-git fetch crosspoint
-git merge crosspoint/develop
-```
+CrossDeck merges CrossPoint's `develop` directly. How to do that, and the record
+of every file that differs, is in
+[docs/crossdeck/upstream.md](docs/crossdeck/upstream.md);
+`python scripts/check_upstream.py` checks that the record is complete.
 
 ## Licence
 

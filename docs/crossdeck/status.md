@@ -1,6 +1,6 @@
 # CrossDeck status
 
-Last updated: 2026-12-22. The owner reads this first.
+Last updated: 2026-12-23. The owner reads this first.
 
 ## Done
 
@@ -122,7 +122,7 @@ Last updated: 2026-12-22. The owner reads this first.
   existing tabs and does not show Store, shelves or Tools.
 
 - **Step 7: CrossDeck-apps repository (first apps; all are ported now).** Created
-  `E:\Programming\GitHub\CrossDeck-apps` as a git repository with
+  https://github.com/hakarune/CrossDeck-apps as a git repository with
   GPL-3.0-or-later `LICENSE`, `README.md`, a Makefile that builds every app
   with `../CrossDeck/runtime/sdk` and runs host logic tests and desktop-runner
   screen tests, `tools/make_catalog.py` (makes `dist/<app>.zip` packages and
@@ -183,6 +183,12 @@ Last updated: 2026-12-22. The owner reads this first.
   reading of book details only build; no host test covers them. Not on a
   device yet.
 
+- **New apps and upstream record (2026-12-23).** Book Finder, Cards and Calendar
+  are in the store, which makes 67 apps; they were made for CrossDeck and not
+  ported. [upstream.md](upstream.md) lists every file that differs from
+  CrossPoint, checked by `scripts/check_upstream.py`; how to build, test and
+  release is in [building.md](building.md).
+
 ## Not done yet
 
 - The device tests below. No test on a reader is recorded for any release
@@ -220,6 +226,11 @@ Last updated: 2026-12-22. The owner reads this first.
 
 ## To test on a device
 
+- The three new apps, on the X4 and the X4 Pro. Cards: a phone's camera and a
+  shop's scanner read each kind of barcode from the screen; a Catima export with
+  photos imports; a badge with a photo looks right. Book Finder: a download with
+  pictures opens in the reader. Calendar: a real Google or Outlook address
+  updates in a time you can live with and its times are right.
 - Bookshelf home, on the X4 first: choose it in Settings -> Display -> Home
   Screen and go Home. Time the first filling on a card with many books; the
   second visit must be quick. Every tab, page and grouping shows the right

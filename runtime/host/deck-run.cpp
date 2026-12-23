@@ -284,6 +284,8 @@ struct HostServices {
     }
     const size_t query = rest.find('?');
     if (query != std::string::npos) rest.resize(query);
+    // A folder of the web is a file here: "/search/?q=x" is served from "search".
+    while (rest.size() > 1 && rest.back() == '/') rest.pop_back();
     if (rest.empty()) rest = "/";
     if (rest.rfind("/status/", 0) == 0) {
       int code = 0;
