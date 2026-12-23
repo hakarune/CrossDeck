@@ -83,6 +83,7 @@ add_subdirectory(home_button)
 add_subdirectory(reading_stats)
 add_subdirectory(reading_views)
 add_subdirectory(bookshelf)
+add_subdirectory(book_receiver)
 add_subdirectory(button_press_navigation)
 
 add_subdirectory(inflate_stream)

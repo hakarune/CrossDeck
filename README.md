@@ -44,6 +44,7 @@ added is listed file by file in [docs/crossdeck/upstream.md](docs/crossdeck/upst
 | [docs/runtime/writing-apps.md](docs/runtime/writing-apps.md) | how to write an app |
 | [docs/crossdeck/app-store.md](docs/crossdeck/app-store.md) | catalogs, packages and the store screens |
 | [docs/crossdeck/home-screens.md](docs/crossdeck/home-screens.md) | the Home screens, reading stats and medals |
+| [docs/crossdeck/bluetooth-transfer.md](docs/crossdeck/bluetooth-transfer.md) | books over Bluetooth, without Wi-Fi |
 | [docs/crossdeck/building.md](docs/crossdeck/building.md) | building, testing and releasing |
 | [docs/crossdeck/upstream.md](docs/crossdeck/upstream.md) | what is kept from CrossPoint, what is changed or removed, and how to merge from it |
 | [docs/crossdeck/status.md](docs/crossdeck/status.md) | what is done, known issues and device tests |

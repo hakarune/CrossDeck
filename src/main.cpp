@@ -146,7 +146,8 @@ constexpr uint32_t SILENT_REBOOT_TARGET_HOME = 0;
 constexpr uint32_t SILENT_REBOOT_TARGET_READER = 1;
 constexpr uint32_t SILENT_REBOOT_TARGET_SETTINGS = 2;
 constexpr uint32_t SILENT_REBOOT_TARGET_JOIN_NETWORK = 3;
-constexpr uint32_t SILENT_REBOOT_TARGET_MAX = SILENT_REBOOT_TARGET_JOIN_NETWORK;
+constexpr uint32_t SILENT_REBOOT_TARGET_BLUETOOTH = 4;
+constexpr uint32_t SILENT_REBOOT_TARGET_MAX = SILENT_REBOOT_TARGET_BLUETOOTH;
 constexpr uint32_t SILENT_REBOOT_LIGHT_ON = 1U << 0;
 constexpr uint32_t SILENT_REBOOT_SUPPRESS_POWER = 1U << 1;
 
@@ -214,20 +215,24 @@ void silentRestartToReader() { silentRestartTo(SILENT_REBOOT_TARGET_READER, "rea
 
 void silentRestartToSettings() { silentRestartTo(SILENT_REBOOT_TARGET_SETTINGS, "settings"); }
 
-void silentRestartToJoinNetwork() {
+static void silentRestartOnTheWayIn(const uint32_t target, const char* targetName) {
   if (deepSleepInProgress) return;
 #if FREEINK_CAP_TOUCH
   // A software reset would cycle touch/frontlight rails; those boards proceed
-  // into Join Network without the fresh-heap reboot (return, don't stop WiFi —
+  // into the screen without the fresh-heap reboot (return, don't stop WiFi —
   // this runs on the way *in*, unlike the exit-time silentRestart()).
   if (BoardConfig::hasTouch()) return;
 #endif
-  armSilentReboot(SILENT_REBOOT_TARGET_JOIN_NETWORK);
-  LOG_DBG("MAIN", "Silent restart (target=join-network)");
+  armSilentReboot(target);
+  LOG_DBG("MAIN", "Silent restart (target=%s)", targetName);
   GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
   delay(50);
   ESP.restart();
 }
+
+void silentRestartToJoinNetwork() { silentRestartOnTheWayIn(SILENT_REBOOT_TARGET_JOIN_NETWORK, "join-network"); }
+
+void silentRestartToBluetooth() { silentRestartOnTheWayIn(SILENT_REBOOT_TARGET_BLUETOOTH, "bluetooth"); }
 
 void restartToHomeAfterStorageHandoff() {
   if (deepSleepInProgress) return;  // sleeping supersedes the storage handoff reboot
@@ -959,6 +964,8 @@ void setup() {
     // Rebooted on the way *into* File Transfer > Join Network for a fresh heap;
     // resume that flow directly instead of landing on home.
     activityManager.goToJoinNetwork();
+  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_BLUETOOTH) {
+    activityManager.goToBluetoothReceive();
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_SETTINGS) {
     // Back out of the WiFi rows and the user is where they left off, not on Home.
     activityManager.goToSettings(SettingsSection::Network);

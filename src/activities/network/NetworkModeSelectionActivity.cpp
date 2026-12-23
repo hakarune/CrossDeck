@@ -24,6 +24,9 @@ constexpr ModeRow MODE_ROWS[] = {
     {NetworkMode::CONNECT_CALIBRE, StrId::STR_CALIBRE_WIRELESS, StrId::STR_CALIBRE_DESC, UIIcon::Library},
     {NetworkMode::CREATE_HOTSPOT, StrId::STR_CREATE_HOTSPOT, StrId::STR_HOTSPOT_DESC, UIIcon::Hotspot},
     {NetworkMode::OPDS_BROWSER, StrId::STR_OPDS_BROWSER, StrId::STR_OPDS_DESC, UIIcon::Book},
+#if FREEINK_CAP_BLE_HID_HOST
+    {NetworkMode::BLUETOOTH, StrId::STR_BT_TRANSFER, StrId::STR_BT_TRANSFER_DESC, UIIcon::Hotspot},
+#endif
 #if FREEINK_CAP_USB_MSC
     {NetworkMode::USB_DRIVE, StrId::STR_USB_DRIVE, StrId::STR_USB_DRIVE_DESC, UIIcon::Usb},
 #endif

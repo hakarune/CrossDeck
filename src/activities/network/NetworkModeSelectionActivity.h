@@ -4,7 +4,7 @@
 
 #include "activities/UiListActivity.h"
 
-enum class NetworkMode { JOIN_NETWORK, CONNECT_CALIBRE, CREATE_HOTSPOT, USB_DRIVE, OPDS_BROWSER };
+enum class NetworkMode { JOIN_NETWORK, CONNECT_CALIBRE, CREATE_HOTSPOT, USB_DRIVE, OPDS_BROWSER, BLUETOOTH };
 
 /**
  * NetworkModeSelectionActivity presents the user with a choice:
@@ -13,6 +13,7 @@ enum class NetworkMode { JOIN_NETWORK, CONNECT_CALIBRE, CREATE_HOTSPOT, USB_DRIV
  * - "Create Hotspot" - Create an Access Point that others can connect to (AP mode)
  * - "OPDS Browser" - Browse OPDS catalogs, or add a server when none is configured.
  *   Hidden while Home shows it (plugins off and a server configured).
+ * - "Bluetooth" - Take books from the sending page, without Wi-Fi
  * - "USB Drive" - Expose the SD card over USB (boards with USB mass storage)
  *
  * The onModeSelected callback is called with the user's choice.
@@ -24,11 +25,7 @@ class NetworkModeSelectionActivity final : public UiListActivity {
  public:
   explicit NetworkModeSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
 
-#if FREEINK_CAP_USB_MSC
-  static constexpr int MAX_ITEM_COUNT = 5;
-#else
-  static constexpr int MAX_ITEM_COUNT = 4;
-#endif
+  static constexpr int MAX_ITEM_COUNT = 4 + (FREEINK_CAP_USB_MSC ? 1 : 0) + (FREEINK_CAP_BLE_HID_HOST ? 1 : 0);
 
   void onModeSelected(NetworkMode mode);
   void onCancel();
