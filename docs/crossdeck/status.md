@@ -1,6 +1,6 @@
 # CrossDeck status
 
-Last updated: 2026-12-21. The owner reads this first.
+Last updated: 2026-12-22. The owner reads this first.
 
 ## Done
 
@@ -155,7 +155,7 @@ Last updated: 2026-12-21. The owner reads this first.
   image page bases. Both boards build and the host tests pass after the
   fixes. The rest are listed under "Known issues" below.
 
-- **Own version and updates.** CrossDeck has its own version (`0.1.0`,
+- **Own version and updates.** CrossDeck has its own version (`0.2.0`,
   `[crossdeck]` in `platformio.ini`), shown on the boot screen, Settings and
   About. Check for updates reads CrossDeck's GitHub releases and installs
   `crossdeck-<version>-<board>.bin`; release builds attach those names.
@@ -163,7 +163,7 @@ Last updated: 2026-12-21. The owner reads this first.
 - **Preset catalog.** The store starts with one catalog link,
   CrossDeck-apps on GitHub (`DEFAULT_CATALOG_URL`), until the reader saves
   their own list; it is read only when the reader opens it.
-- **Runtime 1.1 (after 0.1.0).** Paged apps: an app too large for the X4's
+- **Runtime 1.1 (in 0.2.0).** Paged apps: an app too large for the X4's
   memory keeps its code and constants in `app.bin` on the card and reads them
   a page at a time (`docs/runtime/spec.md`, 1.6). New calls `touch` (1030) and
   `fs_write_at` (1031). The store takes packages of up to 32 MB unpacked. Both
@@ -175,8 +175,9 @@ Last updated: 2026-12-21. The owner reads this first.
 
 ## Not done yet
 
-- A CrossDeck release with runtime 1.1. Readers on 0.1.0 see the apps that need
-  it in the store but cannot install them.
+- The device tests below. No test on a reader is recorded for 0.1.0 or 0.2.0
+  yet. Readers on 0.1.0 see the apps that need runtime 1.1 in the store but
+  cannot install them until they update.
 
 ## Known issues
 
@@ -214,7 +215,7 @@ Last updated: 2026-12-21. The owner reads this first.
   from the card), and leaving gives the memory back: open a book afterwards.
   Pull the card while one is open: it ends with an error, not a restart. On
   the X4 Pro, draw a fast line in Drawing.
-- Updates: About and the boot screen show "CrossDeck 0.1.0". Settings ->
+- Updates: About and the boot screen show "CrossDeck 0.2.0". Settings ->
   Check for updates with Wi-Fi says there is no newer version (or offers a
   newer CrossDeck release), never a CrossPoint one.
 - Store preset catalog: on a card with no `/.crossdeck/store/catalogs.json`,
