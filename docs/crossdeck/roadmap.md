@@ -86,6 +86,12 @@ someone who has not read Dessen's code ([clean-room.md](clean-room.md)).
   it the whole Home screen.
 - A second Home page (or a menu button) for the tools most people use rarely:
   OPDS, file transfer, LocalSend, Calibre.
+- A choice of Home screens ([home-screens.md](home-screens.md)). **Simple** and
+  **Reading** are done. Next is **Bookshelf**: the current book on top, tabs for
+  Recent, Home and Collections, and shelves by author, series or folder with
+  drawn spines, thicker for longer books. It needs series and book length in
+  the library index, and works with buttons as well as touch. The idea is
+  AndyHazz's Bookshelf plugin for KOReader; no code comes from it.
 
 ## Phase 5: porting CrossRetro's apps
 

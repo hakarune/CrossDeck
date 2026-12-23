@@ -23,6 +23,9 @@ ported so far live in [CrossDeck-apps](https://github.com/hakarune/CrossDeck-app
   turns. See [docs/crossdeck/roadmap.md](docs/crossdeck/roadmap.md).
 - **Shelves** for Games, Apps and an optional Kids shelf, filled from the tags
   apps carry.
+- **A Reading home, if you want it.** Your book, the time left in it, days read
+  in a row, reading stats and medals, all counted on the reader. See
+  [docs/crossdeck/home-screens.md](docs/crossdeck/home-screens.md).
 
 ## Documents
 
@@ -33,6 +36,7 @@ ported so far live in [CrossDeck-apps](https://github.com/hakarune/CrossDeck-app
 | [docs/runtime/spec.md](docs/runtime/spec.md) | the app runtime's interface: the contract |
 | [docs/runtime/writing-apps.md](docs/runtime/writing-apps.md) | how to write an app |
 | [docs/crossdeck/app-store.md](docs/crossdeck/app-store.md) | catalogs, packages and the store screens |
+| [docs/crossdeck/home-screens.md](docs/crossdeck/home-screens.md) | the Home screens, reading stats and medals |
 | [docs/crossdeck/status.md](docs/crossdeck/status.md) | what is done, known issues and device tests |
 
 ## Building

@@ -21,6 +21,10 @@ namespace readingSessionLog {
 // neither is set. fromChip, when given, says whether the chip supplied the time.
 int64_t clockNow(bool* fromChip = nullptr);
 
+// Where the log is, and the reader's UTC offset in minutes at a time, for readingStatsStore.
+const char* filePath();
+int zoneMinutes(int64_t at);
+
 // startFromChip: startTime came from the clock chip (clockNow() set fromChip), so the line is marked clk.
 bool append(const std::string& document, const std::string& bookPath, const std::string& title, int64_t startTime,
             bool startFromChip, uint32_t seconds, uint16_t startProgressBp, uint16_t endProgressBp);

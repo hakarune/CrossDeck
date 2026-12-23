@@ -217,6 +217,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   };
 
   // UI Theme
+  // Which screen Home is: the theme's own, or the current book with reading stats.
+  enum HOME_SCREEN { HOME_SIMPLE = 0, HOME_READING = 1, HOME_SCREEN_COUNT };
   enum UI_THEME { CLASSIC = 0, LYRA = 1, LYRA_3_COVERS = 2, ROUNDEDRAFF = 3, COVER_GRID = 4 };
 
   // Image rendering in EPUB reader. IMAGES_DISPLAY_BW lays images out like
@@ -373,6 +375,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t longPressMenuFunction = LP_MENU_DISABLED;
   // UI Theme
   uint8_t uiTheme = LYRA;
+  // Home screen (HOME_SCREEN)
+  uint8_t homeScreen = HOME_SIMPLE;
   // Sunlight fading compensation
   uint8_t fadingFix = 0;
   // The fading fix compensates the X4/X3 grayscale waveforms; other boards never get it.

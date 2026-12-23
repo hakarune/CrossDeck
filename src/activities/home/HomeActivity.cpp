@@ -78,44 +78,16 @@ void HomeActivity::buildMenuEntries() {
 }
 
 void HomeActivity::loadShelfApps() {
-  hasShelfGames = hasShelfApps = hasShelfKids = false;
-  kidsApps.clear();
-  std::vector<appstore::InstalledApp> installed;
-  appstore::loadInstalledApps(installed);
-  const bool touch = mappedInput.hasTouch();
-  const bool buttons = BoardConfig::ACTIVE.input.confirm != BoardConfig::PIN_UNASSIGNED ||
-                       BoardConfig::hasHorizontalKeys();
-#if defined(BOARD_HAS_PSRAM)
-  const bool psram = true;
-#else
-  const bool psram = false;
-#endif
-  const auto hasTag = [](const std::vector<std::string>& tags, const char* wanted) {
-    for (const std::string& raw : tags) {
-      std::string tag = appstore::toLowerAscii(raw);
-      const std::string want = appstore::toLowerAscii(wanted);
-      if (tag == want) return true;
-      if ((want == "game" && tag == "games") || (want == "games" && tag == "game")) return true;
-      if ((want == "app" && tag == "apps") || (want == "apps" && tag == "app")) return true;
-      if ((want == "tool" && tag == "tools") || (want == "tools" && tag == "tool")) return true;
-    }
-    return false;
-  };
-  for (const appstore::InstalledApp& app : installed) {
-    std::string reason;
-    if (!appstore::isCompatible(app, touch, buttons, psram, appstore::RUNTIME_VERSION, reason)) continue;
-    if (hasTag(app.tags, "game")) hasShelfGames = true;
-    if (hasTag(app.tags, "app")) hasShelfApps = true;
-    if (hasTag(app.tags, "kids")) {
-      hasShelfKids = true;
-      kidsApps.push_back(ShelfApp{app.title, app.dir});
-    }
-  }
+  homemenu::Shelves shelves = homemenu::loadShelves(mappedInput.hasTouch());
+  hasShelfGames = shelves.games;
+  hasShelfApps = shelves.apps;
+  hasShelfKids = !shelves.kids.empty();
+  kidsApps = std::move(shelves.kids);
 }
 
 void HomeActivity::activateKidsSelection() {
   if (selectorIndex >= 0 && selectorIndex < static_cast<int>(kidsApps.size())) {
-    const ShelfApp app = kidsApps[static_cast<size_t>(selectorIndex)];
+    const homemenu::ShelfApp app = kidsApps[static_cast<size_t>(selectorIndex)];
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
     auto deck = makeUniqueNoThrow<DeckAppActivity>(renderer, mappedInput, app.dir, app.title);
     if (!deck) {
@@ -666,7 +638,7 @@ void HomeActivity::render(RenderLock&&) {
     std::vector<UIIcon> menuIcons;
     menuItems.reserve(kidsApps.size() + 1);
     menuIcons.reserve(kidsApps.size() + 1);
-    for (const ShelfApp& app : kidsApps) {
+    for (const homemenu::ShelfApp& app : kidsApps) {
       menuItems.push_back(app.title.c_str());
       menuIcons.push_back(Book);
     }

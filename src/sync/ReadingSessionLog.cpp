@@ -97,6 +97,10 @@ bool chipEpoch(int64_t& out) {
 }
 }  // namespace
 
+const char* readingSessionLog::filePath() { return LOG_PATH; }
+
+int readingSessionLog::zoneMinutes(const int64_t at) { return utcOffsetMinutes(static_cast<time_t>(at)); }
+
 int64_t readingSessionLog::clockNow(bool* fromChip) {
   // Sessions follow the status bar clock where there is one. The trusted clock never steps back,
   // so once it ran ahead it kept stamping sessions ahead after the chip and SNTP were right (#4641).

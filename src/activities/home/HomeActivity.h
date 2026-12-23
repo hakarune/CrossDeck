@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "./FileBrowserActivity.h"
+#include "HomeMenu.h"
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "components/CoverGridHomeUi.h"
@@ -52,11 +53,7 @@ class HomeActivity final : public Activity {
   bool hasShelfKids = false;
   // Kids Home: only apps tagged kids fill the whole Home screen.
   bool kidsHomeMode = false;
-  struct ShelfApp {
-    std::string title;
-    std::string dir;
-  };
-  std::vector<ShelfApp> kidsApps;
+  std::vector<homemenu::ShelfApp> kidsApps;
 
   // Convert HomeMenuItem to menu index (used in onEnter). Unknown items fall
   // back to the Tools row, or the first row.

@@ -1,0 +1,49 @@
+# The strings are generated, like the firmware build does before compiling. I18n.cpp
+# is built from a copy beside them: in lib/I18n it would find the firmware's own.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(READING_VIEWS_I18N ${CMAKE_CURRENT_BINARY_DIR}/i18n)
+foreach(I18N_FILE I18n.h I18n.cpp)
+  configure_file(${REPO_ROOT}/lib/I18n/${I18N_FILE} ${READING_VIEWS_I18N}/${I18N_FILE} COPYONLY)
+endforeach()
+file(GLOB TRANSLATIONS ${REPO_ROOT}/lib/I18n/translations/*.yaml)
+add_custom_command(
+  OUTPUT ${READING_VIEWS_I18N}/I18nStrings.cpp ${READING_VIEWS_I18N}/I18nStrings.h ${READING_VIEWS_I18N}/I18nKeys.h
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/scripts/gen_i18n.py ${REPO_ROOT}/lib/I18n/translations ${READING_VIEWS_I18N}
+  DEPENDS ${TRANSLATIONS} ${REPO_ROOT}/scripts/gen_i18n.py
+  WORKING_DIRECTORY ${REPO_ROOT}
+)
+
+add_executable(ReadingViewsTest
+  ReadingViewsTest.cpp
+  stubs/GfxRenderer.cpp
+  ${READING_VIEWS_I18N}/I18n.cpp
+  ${READING_VIEWS_I18N}/I18nStrings.cpp
+  ${REPO_ROOT}/src/components/MedalArt.cpp
+  ${REPO_ROOT}/src/components/ReadingViews.cpp
+  ${REPO_ROOT}/src/stats/ReadingStats.cpp
+  ${REPO_ROOT}/lib/EpdFont/EpdFont.cpp
+  ${REPO_ROOT}/lib/EpdFont/EpdFontFamily.cpp
+  ${REPO_ROOT}/lib/EpdFont/FontDecompressor.cpp
+  ${REPO_ROOT}/lib/InflateReader/InflateReader.cpp
+  ${REPO_ROOT}/lib/uzlib/src/tinflate.c
+  ${REPO_ROOT}/lib/Utf8/Utf8.cpp
+)
+
+target_include_directories(ReadingViewsTest PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/stubs
+  ${READING_VIEWS_I18N}
+  ${REPO_ROOT}/test/font_decompressor/stubs
+  ${REPO_ROOT}/src
+  ${REPO_ROOT}/lib/EpdFont
+  ${REPO_ROOT}/lib/InflateReader
+  ${REPO_ROOT}/lib/uzlib/src
+  ${REPO_ROOT}/lib/Utf8
+  ${REPO_ROOT}/lib/Memory
+)
+
+target_link_libraries(ReadingViewsTest PRIVATE
+  crosspoint_test_common
+  GTest::gtest_main
+)
+
+gtest_discover_tests(ReadingViewsTest)

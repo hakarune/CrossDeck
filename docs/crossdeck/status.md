@@ -155,7 +155,7 @@ Last updated: 2026-12-22. The owner reads this first.
   image page bases. Both boards build and the host tests pass after the
   fixes. The rest are listed under "Known issues" below.
 
-- **Own version and updates.** CrossDeck has its own version (`0.2.0`,
+- **Own version and updates.** CrossDeck has its own version (`0.3.0`,
   `[crossdeck]` in `platformio.ini`), shown on the boot screen, Settings and
   About. Check for updates reads CrossDeck's GitHub releases and installs
   `crossdeck-<version>-<board>.bin`; release builds attach those names.
@@ -172,10 +172,15 @@ Last updated: 2026-12-22. The owner reads this first.
   CrossDeck-apps, except the emulators and the Z-machine, which are left out
   on purpose. Study, Drawing, Pet and Reading Quest need runtime 1.1, and
   Drawing needs the X4 Pro.
+- **Reading home, stats and medals (0.3.0).** Settings -> Display -> Home
+  Screen offers Simple (unchanged) and Reading; see
+  [home-screens.md](home-screens.md). Host tests: `test/reading_stats` (18 for
+  the rules, 8 for the saved file) and `test/reading_views` (6, every screen
+  size). Not on a device yet.
 
 ## Not done yet
 
-- The device tests below. No test on a reader is recorded for 0.1.0 or 0.2.0
+- The device tests below. No test on a reader is recorded for any release
   yet. Readers on 0.1.0 see the apps that need runtime 1.1 in the store but
   cannot install them until they update.
 
@@ -210,12 +215,20 @@ Last updated: 2026-12-22. The owner reads this first.
 
 ## To test on a device
 
+- Reading home, on the X4 first: turn it on in Settings -> Display -> Home
+  Screen. The cover appears and the numbers look right for the last book; Up,
+  Down and Select reach all four places; every menu row opens and coming Home
+  again puts the menu on that row; the medals and stats pages turn and Back
+  returns. Read for a minute and go Home: today goes up. The first visit counts
+  the whole reading log, so time it on a card with a long one. On the X4 Pro,
+  do the same by touch, and in night mode (the cover must not turn negative).
+  Set Simple again: Home is as before.
 - Runtime 1.1, on the X4 first: install Pet, Reading Quest and Study. Screens
   change in a time you can live with (each reads up to about 180 pages of 1 KB
   from the card), and leaving gives the memory back: open a book afterwards.
   Pull the card while one is open: it ends with an error, not a restart. On
   the X4 Pro, draw a fast line in Drawing.
-- Updates: About and the boot screen show "CrossDeck 0.2.0". Settings ->
+- Updates: About and the boot screen show "CrossDeck 0.3.0". Settings ->
   Check for updates with Wi-Fi says there is no newer version (or offers a
   newer CrossDeck release), never a CrossPoint one.
 - Store preset catalog: on a card with no `/.crossdeck/store/catalogs.json`,
