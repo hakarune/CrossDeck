@@ -155,7 +155,7 @@ Last updated: 2026-12-23. The owner reads this first.
   image page bases. Both boards build and the host tests pass after the
   fixes. The rest are listed under "Known issues" below.
 
-- **Own version and updates.** CrossDeck has its own version (`0.4.0`,
+- **Own version and updates.** CrossDeck has its own version (`0.4.1`,
   `[crossdeck]` in `platformio.ini`), shown on the boot screen, Settings and
   About. Check for updates reads CrossDeck's GitHub releases and installs
   `crossdeck-<version>-<board>.bin`; release builds attach those names.
@@ -188,6 +188,10 @@ Last updated: 2026-12-23. The owner reads this first.
   ported. [upstream.md](upstream.md) lists every file that differs from
   CrossPoint, checked by `scripts/check_upstream.py`; how to build, test and
   release is in [building.md](building.md).
+- **Wallpaper order (0.4.1).** A `sleep.bmp` inside `.sleep` or `sleep` is shown
+  before the pictures beside it, and one at the top of the card before both; see
+  [wallpapers.md](wallpapers.md). The order was checked on a computer with the
+  function itself and real files. Not on a device yet.
 
 ## Not done yet
 
@@ -252,7 +256,11 @@ Last updated: 2026-12-23. The owner reads this first.
   from the card), and leaving gives the memory back: open a book afterwards.
   Pull the card while one is open: it ends with an error, not a restart. On
   the X4 Pro, draw a fast line in Drawing.
-- Updates: About and the boot screen show "CrossDeck 0.4.0". Settings ->
+- Wallpapers: with Sleep Screen on Custom and many pictures in `.sleep`, one of
+  them named `sleep.bmp`, sleep three times: that one shows each time. In Cards,
+  Show it while asleep: the card shows instead. Return wallpapers: `sleep.bmp`
+  from `.sleep` is back. Rename it: the pictures take turns.
+- Updates: About and the boot screen show "CrossDeck 0.4.1". Settings ->
   Check for updates with Wi-Fi says there is no newer version (or offers a
   newer CrossDeck release), never a CrossPoint one.
 - Store preset catalog: on a card with no `/.crossdeck/store/catalogs.json`,
