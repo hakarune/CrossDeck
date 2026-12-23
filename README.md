@@ -26,6 +26,8 @@ ported so far live in [CrossDeck-apps](https://github.com/hakarune/CrossDeck-app
 - **A Reading home, if you want it.** Your book, the time left in it, days read
   in a row, reading stats and medals, all counted on the reader. See
   [docs/crossdeck/home-screens.md](docs/crossdeck/home-screens.md).
+- **Or a Bookshelf home.** Your library as spines on shelves, by author, series
+  or folder, thicker for longer books, with favorites and your own collections.
 
 ## Documents
 

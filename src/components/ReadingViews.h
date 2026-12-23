@@ -61,7 +61,7 @@ HomeLayout layoutHome(const GfxRenderer& renderer, Box area);
 void drawHome(const GfxRenderer& renderer, const HomeLayout& layout, const HomeModel& model, HomeSpot selected);
 
 // The pages: stats first, then the medals.
-constexpr int MEDALS_PER_PAGE = 12;
+constexpr int MEDALS_PER_PAGE = 15;
 constexpr int PAGE_COUNT = 1 + (readingstats::MEDAL_COUNT + MEDALS_PER_PAGE - 1) / MEDALS_PER_PAGE;
 constexpr int PAGER_HEIGHT = 48;
 void drawPage(const GfxRenderer& renderer, Box area, const readingstats::ReadingStats& stats, int32_t today, int page);

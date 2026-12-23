@@ -82,11 +82,15 @@ class GfxRenderer {
                                        EpdFontFamily::Style style = EpdFontFamily::REGULAR) const;
   void drawText(int font, int x, int y, const char* text, bool black = true,
                 EpdFontFamily::Style style = EpdFontFamily::REGULAR) const;
+  // Runs up the screen from x, y.
+  void drawTextRotated90CW(int font, int x, int y, const char* text, bool black = true,
+                           EpdFontFamily::Style style = EpdFontFamily::REGULAR) const;
 
   bool savePbm(const char* path) const;
 
  private:
   static const EpdFontFamily& family(int font);
+  void glyphs(int font, int x, int y, const char* text, bool black, EpdFontFamily::Style style, bool rotated) const;
   void roundedRect(int x, int y, int w, int h, int radius, int lineWidth, bool state) const;
   mutable FontDecompressor decompressor;
 };

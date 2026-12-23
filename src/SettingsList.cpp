@@ -57,8 +57,12 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                           StrId::STR_PAGES_30, StrId::STR_NEVER},
                          "refreshFrequency", StrId::STR_CAT_DISPLAY));
   emit(SettingInfo::Enum(StrId::STR_HOME_SCREEN, &CrossPointSettings::homeScreen,
-                         {StrId::STR_HOME_SCREEN_SIMPLE, StrId::STR_HOME_SCREEN_READING}, "homeScreen",
-                         StrId::STR_CAT_DISPLAY));
+                         {StrId::STR_HOME_SCREEN_SIMPLE, StrId::STR_HOME_SCREEN_READING,
+                          StrId::STR_HOME_SCREEN_BOOKSHELF},
+                         "homeScreen", StrId::STR_CAT_DISPLAY));
+  emit(SettingInfo::Enum(StrId::STR_SHELF_ORDER, &CrossPointSettings::shelfOrder,
+                         {StrId::STR_LIBRARY_TAB_AUTHOR, StrId::STR_SHELF_SERIES, StrId::STR_SHELF_FOLDER},
+                         "shelfOrder", StrId::STR_CAT_DISPLAY));
   emit(SettingInfo::Enum(StrId::STR_UI_THEME, &CrossPointSettings::uiTheme, homeThemeValues(), "uiTheme",
                          StrId::STR_CAT_DISPLAY));
   if (!BoardConfig::hasTouch()) {

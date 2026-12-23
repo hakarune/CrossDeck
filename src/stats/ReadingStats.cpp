@@ -152,6 +152,13 @@ void ReadingStats::award(const MedalKind kind, const uint32_t value, const int32
   }
 }
 
+bool ReadingStats::earned(const MedalKind kind) const {
+  for (int i = 0; i < MEDAL_COUNT; ++i) {
+    if (MEDALS[i].kind == kind && earned(i)) return true;
+  }
+  return false;
+}
+
 void ReadingStats::keepMedals(const ReadingStats& earlier, const int32_t today) {
   for (int i = 0; i < MEDAL_COUNT; ++i) {
     const int32_t day = earlier.medalDay[i];

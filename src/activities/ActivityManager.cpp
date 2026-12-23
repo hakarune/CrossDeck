@@ -22,6 +22,7 @@
 #include "browser/OpdsBookBrowserActivity.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UiAppHelpers.h"
+#include "home/BookshelfHomeActivity.h"
 #include "home/CrashActivity.h"
 #include "home/FileBrowserActivity.h"
 #include "home/HomeActivity.h"
@@ -510,6 +511,11 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
   if (SETTINGS.homeScreen == CrossPointSettings::HOME_READING && !SETTINGS.kidsHome) {
     replaceActivity(
         std::make_unique<ReadingHomeActivity>(renderer, mappedInput, initialMenuItem, cleanInitialRefresh));
+    return;
+  }
+  if (SETTINGS.homeScreen == CrossPointSettings::HOME_BOOKSHELF && !SETTINGS.kidsHome) {
+    replaceActivity(
+        std::make_unique<BookshelfHomeActivity>(renderer, mappedInput, initialMenuItem, cleanInitialRefresh));
     return;
   }
   replaceActivity(std::make_unique<HomeActivity>(renderer, mappedInput, initialMenuItem, cleanInitialRefresh));

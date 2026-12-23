@@ -19,6 +19,7 @@ add_executable(ReadingStatsStoreTest
   ReadingStatsStoreTest.cpp
   ${REPO_ROOT}/src/stats/ReadingStats.cpp
   ${REPO_ROOT}/src/stats/ReadingStatsStore.cpp
+  ${REPO_ROOT}/src/shelf/ShelfFile.cpp
 )
 target_include_directories(ReadingStatsStoreTest PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/stubs

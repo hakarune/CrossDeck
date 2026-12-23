@@ -90,6 +90,28 @@ void face(const GfxRenderer& renderer, const int medal, const bool earned, const
       renderer.drawLine(cx, cy - h / 2, cx, cy + h, 2, !ink);
       return;
     }
+    case MedalKind::Epic: {
+      // A stack of thick books.
+      const int w = radius * 12 / 20;
+      const int h = std::max(5, radius * 7 / 20);
+      for (int i = -1; i <= 1; ++i) {
+        const int shift = i * w / 6;
+        renderer.fillRect(cx - w + shift, cy + i * (h + 2) - h / 2, w * 2, h, ink);
+        renderer.fillRect(cx - w + shift + 4, cy + i * (h + 2) - h / 2, 2, h, !ink);
+      }
+      return;
+    }
+    case MedalKind::WholeSeries: {
+      // Books side by side on a board.
+      const int h = radius * 11 / 20;
+      const int w = std::max(5, radius * 6 / 20);
+      for (int i = -1; i <= 1; ++i) {
+        renderer.fillRect(cx + i * (w + 2) - w / 2, cy - h, w, h * 2 - 4, ink);
+        renderer.fillRect(cx + i * (w + 2) - w / 2, cy - h + 4, w, 2, !ink);
+      }
+      renderer.fillRect(cx - radius * 13 / 20, cy + h - 2, radius * 13 / 10, 3, ink);
+      return;
+    }
     case MedalKind::LongSit:
     case MedalKind::BigDay:
       snprintf(text, sizeof(text), "%s", medalart::format(StrId::STR_HOURS_FORMAT, m.goal).c_str());
@@ -206,6 +228,10 @@ std::string medalart::title(const int medal) {
       return tr(STR_MEDAL_PAGE_TURNER);
     case MedalKind::BooksInAMonth:
       return tr(STR_MEDAL_BOOK_MONTH);
+    case MedalKind::Epic:
+      return tr(STR_MEDAL_EPIC);
+    case MedalKind::WholeSeries:
+      return tr(STR_MEDAL_WHOLE_SERIES);
   }
   return "";
 }
@@ -224,6 +250,10 @@ const char* medalart::howTo(const int medal) {
       return tr(STR_MEDAL_PAGE_TURNER_HOW);
     case MedalKind::BooksInAMonth:
       return tr(STR_MEDAL_BOOK_MONTH_HOW);
+    case MedalKind::Epic:
+      return tr(STR_MEDAL_EPIC_HOW);
+    case MedalKind::WholeSeries:
+      return tr(STR_MEDAL_WHOLE_SERIES_HOW);
     default:
       return nullptr;
   }

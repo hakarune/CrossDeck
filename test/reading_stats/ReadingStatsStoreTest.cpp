@@ -5,6 +5,7 @@
 
 #include <string>
 
+#include "src/shelf/ShelfFile.h"
 #include "src/sync/ReadingSessionLog.h"
 
 using namespace readingstats;
@@ -136,4 +137,56 @@ TEST_F(ReadingStatsStoreTest, ClockThatRanAhead) {
   const auto loaded = load();
   EXPECT_EQ(loaded.stats->totalSeconds(), 200u);  // the session from the future is left out
   EXPECT_EQ(loaded.stats->streak(loaded.today), 2);
+}
+
+namespace {
+void put(std::string& file, const void* data, const size_t size) { file.append(static_cast<const char*>(data), size); }
+
+// A series of three books, the last one very long, filed as the Bookshelf does.
+void fillShelves() {
+  std::string& file = Storage.files[shelf::ROWS_PATH];
+  shelf::Footer footer;
+  footer.books = 3;
+  for (int by = 0; by < shelf::GROUPINGS; ++by) {
+    footer.groups[by] = 1;
+    for (int i = 0; i < 3; ++i) {
+      shelf::Row row;
+      row.book = bookId(("/x/part" + std::to_string(i) + ".epub").c_str());
+      row.hundredWords = i == 2 ? 2000 : 500;
+      put(file, &row, sizeof(row));
+    }
+    shelf::Group group;
+    group.name[0] = 'S';
+    group.count = 3;
+    put(file, &group, sizeof(group));
+  }
+  put(file, &footer, sizeof(footer));
+}
+}  // namespace
+
+TEST_F(ReadingStatsStoreTest, MedalsThatNeedTheLibrary) {
+  for (int i = 0; i < 2; ++i) log() += line(i, 3600, 0, 10000, "part" + std::to_string(i));
+  EXPECT_FALSE(load().stats->earned(MedalKind::Epic));  // nothing known of the books yet
+  fillShelves();
+  EXPECT_FALSE(load().stats->earned(MedalKind::WholeSeries));
+
+  log() += line(3, 3600, 0, 10000, "part2");
+  const auto loaded = load();
+  EXPECT_TRUE(loaded.stats->earned(MedalKind::Epic));
+  EXPECT_TRUE(loaded.stats->earned(MedalKind::WholeSeries));
+
+  // Kept without the shelves, and not written again.
+  Storage.files.erase(shelf::ROWS_PATH);
+  const int writes = Storage.writes;
+  EXPECT_TRUE(load().stats->earned(MedalKind::Epic));
+  EXPECT_EQ(Storage.writes, writes);
+}
+
+TEST_F(ReadingStatsStoreTest, LibraryMedalsForBooksFinishedBefore) {
+  for (int i = 0; i < 3; ++i) log() += line(i, 3600, 0, 10000, "part" + std::to_string(i));
+  load();
+  fillShelves();
+  EXPECT_TRUE(load().stats->earned(MedalKind::WholeSeries));  // no new session needed
+  Storage.files.erase(shelf::ROWS_PATH);
+  EXPECT_TRUE(load().stats->earned(MedalKind::WholeSeries));
 }

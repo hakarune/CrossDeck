@@ -13,13 +13,15 @@ add_custom_command(
   WORKING_DIRECTORY ${REPO_ROOT}
 )
 
-add_executable(ReadingViewsTest
-  ReadingViewsTest.cpp
+# The screens and what they are drawn with, for both tests.
+add_library(ReadingScreens STATIC
   stubs/GfxRenderer.cpp
   ${READING_VIEWS_I18N}/I18n.cpp
   ${READING_VIEWS_I18N}/I18nStrings.cpp
   ${REPO_ROOT}/src/components/MedalArt.cpp
   ${REPO_ROOT}/src/components/ReadingViews.cpp
+  ${REPO_ROOT}/src/components/ShelfViews.cpp
+  ${REPO_ROOT}/src/shelf/ShelfFile.cpp
   ${REPO_ROOT}/src/stats/ReadingStats.cpp
   ${REPO_ROOT}/lib/EpdFont/EpdFont.cpp
   ${REPO_ROOT}/lib/EpdFont/EpdFontFamily.cpp
@@ -28,11 +30,11 @@ add_executable(ReadingViewsTest
   ${REPO_ROOT}/lib/uzlib/src/tinflate.c
   ${REPO_ROOT}/lib/Utf8/Utf8.cpp
 )
-
-target_include_directories(ReadingViewsTest PRIVATE
+target_include_directories(ReadingScreens PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/stubs
   ${READING_VIEWS_I18N}
   ${REPO_ROOT}/test/font_decompressor/stubs
+  ${REPO_ROOT}/test/reading_stats/stubs
   ${REPO_ROOT}/src
   ${REPO_ROOT}/lib/EpdFont
   ${REPO_ROOT}/lib/InflateReader
@@ -40,10 +42,10 @@ target_include_directories(ReadingViewsTest PRIVATE
   ${REPO_ROOT}/lib/Utf8
   ${REPO_ROOT}/lib/Memory
 )
+target_link_libraries(ReadingScreens PUBLIC crosspoint_test_common)
 
-target_link_libraries(ReadingViewsTest PRIVATE
-  crosspoint_test_common
-  GTest::gtest_main
-)
-
-gtest_discover_tests(ReadingViewsTest)
+foreach(SCREEN_TEST ReadingViewsTest ShelfViewsTest)
+  add_executable(${SCREEN_TEST} ${SCREEN_TEST}.cpp)
+  target_link_libraries(${SCREEN_TEST} PRIVATE ReadingScreens GTest::gtest_main)
+  gtest_discover_tests(${SCREEN_TEST})
+endforeach()

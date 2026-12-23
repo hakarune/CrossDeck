@@ -155,7 +155,7 @@ Last updated: 2026-12-22. The owner reads this first.
   image page bases. Both boards build and the host tests pass after the
   fixes. The rest are listed under "Known issues" below.
 
-- **Own version and updates.** CrossDeck has its own version (`0.3.0`,
+- **Own version and updates.** CrossDeck has its own version (`0.4.0`,
   `[crossdeck]` in `platformio.ini`), shown on the boot screen, Settings and
   About. Check for updates reads CrossDeck's GitHub releases and installs
   `crossdeck-<version>-<board>.bin`; release builds attach those names.
@@ -175,8 +175,13 @@ Last updated: 2026-12-22. The owner reads this first.
 - **Reading home, stats and medals (0.3.0).** Settings -> Display -> Home
   Screen offers Simple (unchanged) and Reading; see
   [home-screens.md](home-screens.md). Host tests: `test/reading_stats` (18 for
-  the rules, 8 for the saved file) and `test/reading_views` (6, every screen
+  the rules, 10 for the saved file) and `test/reading_views` (6, every screen
   size). Not on a device yet.
+- **Bookshelf home (0.4.0).** The third Home Screen choice; see
+  [home-screens.md](home-screens.md). Host tests: `test/bookshelf` (10) and
+  `ShelfViewsTest` in `test/reading_views` (6). The two activities and the
+  reading of book details only build; no host test covers them. Not on a
+  device yet.
 
 ## Not done yet
 
@@ -215,6 +220,14 @@ Last updated: 2026-12-22. The owner reads this first.
 
 ## To test on a device
 
+- Bookshelf home, on the X4 first: choose it in Settings -> Display -> Home
+  Screen and go Home. Time the first filling on a card with many books; the
+  second visit must be quick. Every tab, page and grouping shows the right
+  books; the buttons reach every book and holding them turns pages; the book
+  page opens the book, and a favorite then stands cover out. Make a
+  collection, fill it, delete it. Copy a book to the card by File Transfer: it
+  is on the shelf at the next Home. Open a large EPUB afterwards to see that
+  the memory came back. On the X4 Pro, the same by touch and in night mode.
 - Reading home, on the X4 first: turn it on in Settings -> Display -> Home
   Screen. The cover appears and the numbers look right for the last book; Up,
   Down and Select reach all four places; every menu row opens and coming Home
@@ -228,7 +241,7 @@ Last updated: 2026-12-22. The owner reads this first.
   from the card), and leaving gives the memory back: open a book afterwards.
   Pull the card while one is open: it ends with an error, not a restart. On
   the X4 Pro, draw a fast line in Drawing.
-- Updates: About and the boot screen show "CrossDeck 0.3.0". Settings ->
+- Updates: About and the boot screen show "CrossDeck 0.4.0". Settings ->
   Check for updates with Wi-Fi says there is no newer version (or offers a
   newer CrossDeck release), never a CrossPoint one.
 - Store preset catalog: on a card with no `/.crossdeck/store/catalogs.json`,

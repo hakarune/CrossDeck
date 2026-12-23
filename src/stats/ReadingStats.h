@@ -42,6 +42,8 @@ enum class MedalKind : uint8_t {
   BigDay,         // hours in one day
   PageTurner,     // a whole book within so many days
   BooksInAMonth,  // books finished within 30 days
+  Epic,           // a very long book finished
+  WholeSeries,    // every book of a series finished
 };
 
 struct Medal {
@@ -59,6 +61,7 @@ constexpr Medal MEDALS[] = {
     {MedalKind::Streak, 30},    {MedalKind::Streak, 100},  {MedalKind::Streak, 365},
     {MedalKind::NightOwl, 1},   {MedalKind::EarlyBird, 1}, {MedalKind::LongSit, 1},
     {MedalKind::BigDay, 3},     {MedalKind::PageTurner, 7}, {MedalKind::BooksInAMonth, 3},
+    {MedalKind::Epic, 1},       {MedalKind::WholeSeries, 1},
 };
 constexpr int MEDAL_COUNT = sizeof(MEDALS) / sizeof(MEDALS[0]);
 
@@ -89,6 +92,12 @@ class ReadingStats {
   bool earned(int medal) const { return medalDay[medal] != NO_DAY; }
   int32_t earnedDay(int medal) const { return medalDay[medal]; }
   int earnedCount() const;
+  // For the medals the reading log cannot tell: those need the library.
+  void awardFromLibrary(const MedalKind kind, const int32_t day) { award(kind, 1, day); }
+  bool earned(MedalKind kind) const;
+  // The books counted as finished, in no useful order.
+  const uint32_t* finishedIds() const { return finished; }
+  int finishedIdCount() const { return static_cast<int>(finishedCount < MAX_FINISHED ? finishedCount : MAX_FINISHED); }
   int newestMedal() const { return newest; }  // -1 when there is none
   // How far a medal has come, in its own unit (books, hours, days). Medals with
   // no count of their own return 0.

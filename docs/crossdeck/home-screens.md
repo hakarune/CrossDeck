@@ -6,9 +6,9 @@ Settings -> Display -> **Home Screen** picks what Home is:
 | --- | --- |
 | **Simple** (the default) | CrossPoint's Home, in whichever UI theme is set |
 | **Reading** | the current book, how reading is going, and the medals |
+| **Bookshelf** | the current book on top, and the library as spines on shelves |
 
-A third one, **Bookshelf** (spines on shelves), is planned; see
-[roadmap.md](roadmap.md). Kids Home, when it is on, replaces either.
+Kids Home, when it is on, replaces any of them.
 
 ## The Reading home
 
@@ -25,13 +25,52 @@ A third one, **Bookshelf** (spines on shelves), is planned; see
 
 On a reader with buttons, Up and Down move between the four and Select opens.
 
+## The Bookshelf home
+
+The card on top is the book in hand; a tap opens it. Below are three tabs and
+the menu button, which leads to the same places as on the Reading home.
+
+- **Recent**: the books opened last, covers out.
+- **Home**: every book, on shelves by author, by series or by folder. Choose
+  the tab again while it is open to change that, to jump to a letter or to look
+  for new books. The setting is also Settings -> Display -> **Bookshelf
+  Shelves**.
+- **Collections**: favorites and up to 19 collections of your own, up to 200
+  books each. Choose the tab again to make or delete one. Deleting a collection
+  leaves its books alone.
+
+On the shelves:
+
+- A longer book has a thicker spine. The books of a series share one design and
+  carry their number, and a book looks the same every time.
+- Favorites stand with the cover out. A finished book has a tick.
+- Authors, series or folders with fewer than three books share a board.
+- A tap takes a book out: its cover, how long it is, how far you are, and
+  buttons to open it, make it a favorite or put it into collections. Holding a
+  finger on a book, or holding Select, offers the same as a menu.
+- A swipe or the arrows at the bottom turn the page. With buttons, Up and Down
+  go through the card, the tabs, the menu and then the books; held down among
+  the books they turn whole pages. Back returns to the card, and from there
+  opens the book.
+
+The first time, every book is opened once for its series and length. That takes
+a while on a large card; afterwards only new and changed books are read. If a
+book stops the reader while this runs, Home does not start it again by itself:
+Look for new books does.
+
+The length is an estimate, from the packed size of the text for EPUB, from the
+file size for plain text and from the pages for XTC. Series come from the
+EPUB's own metadata.
+
 ## Reading stats and medals
 
-Three pages: the numbers with a chart of the last 14 days, then the 24 medals.
+Three pages: the numbers with a chart of the last 14 days, then the 26 medals.
 A medal that was earned is black with its date; the others show how far they
 are. They are for finished books (1 to 100), hours read (1 to 500), days in a
 row (3 to 365), and reading past midnight, before 7 am, for an hour at once,
-for three hours in a day, a book in a week and three books in 30 days.
+for three hours in a day, a book in a week and three books in 30 days. Two need
+the Bookshelf to have been filled once: a finished book of 150,000 words or
+more, and every book of a series of three or more on the card.
 
 Everything comes from the reading log CrossPoint already keeps
 (`/.crosspoint/reading_sessions.jsonl`), so reading from before this version
@@ -44,7 +83,26 @@ counts. New medals show up on return to Home, never while reading.
 - Days need a date: until the clock is set (join Wi-Fi once), today, the row
   and the averages show a dash.
 
-## How it is kept
+## How the shelves are kept
+
+`src/shelf/ShelfBuilder` goes through the library index and writes two files:
+`/.crosspoint/bookshelf.books`, what is known of each book, and
+`/.crosspoint/bookshelf.rows`, the books in order for each of the three
+groupings. `ShelfFile` reads the second one a few rows at a time, so a large
+library does not need more memory. Both can be deleted. Collections are in
+`/.crosspoint/collections.bin`; that file is the only copy. Collections know a
+book by its file name, so moving it is fine and renaming it is not.
+
+`src/components/ShelfViews` draws the shelves. `test/bookshelf` covers the
+filling, the boards and the collections, and `test/reading_views` the drawing.
+
+The idea comes from AndyHazz's
+[Bookshelf](https://github.com/AndyHazz/bookshelf.koplugin) plugin for KOReader
+and girlwithakeyboard's
+[crosspoint-bookshelf](https://github.com/girlwithakeyboard/crosspoint-bookshelf).
+No code is taken from either.
+
+## How the stats are kept
 
 `src/stats/ReadingStats` holds the rules and nothing else: no files, no clock.
 `src/stats/ReadingStatsStore` saves the count in

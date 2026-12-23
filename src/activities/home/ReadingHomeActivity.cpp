@@ -1,18 +1,14 @@
 #include "ReadingHomeActivity.h"
 
-#include <Bitmap.h>
-#include <Epub.h>
-#include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
-#include <HalStorage.h>
 #include <I18n.h>
 #include <Memory.h>
-#include <Xtc.h>
 
 #include <algorithm>
 
 #include "HapticFeedback.h"
+#include "HomeCover.h"
 #include "HomeMenu.h"
 #include "ReadingStatsActivity.h"
 #include "components/UITheme.h"
@@ -20,12 +16,6 @@
 #include "util/BookProgress.h"
 
 using readingviews::HomeSpot;
-
-namespace {
-// The book whose cover could not be made this boot, so returning Home does not
-// try it again every time.
-std::string coverlessBook;
-}  // namespace
 
 void ReadingHomeActivity::onEnter() {
   Activity::onEnter();
@@ -153,32 +143,14 @@ void ReadingHomeActivity::loop() {
 // Makes the cover picture in the size this screen shows. Returns whether the
 // screen has to be drawn again.
 bool ReadingHomeActivity::makeCover() {
-  if (!model.hasBook || book.path == coverlessBook) return false;
-  const int height = layout.cover.h;
-  const auto exists = [height](const std::string& pattern) {
-    return !pattern.empty() && Storage.exists(UITheme::getCoverThumbPath(pattern, height).c_str());
-  };
-  if (exists(book.coverBmpPath)) return false;
-  // One at a time and off the task stack: the parsers are large.
-  if (FsHelpers::hasReflowableBookExtension(book.path)) {
-    const auto epub = makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
-    if (!epub) return false;
-    book.coverBmpPath = epub->getThumbBmpPath();
-    if (exists(book.coverBmpPath)) return true;
-    GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
-    if (!epub->generateThumbBmpFromSource(height)) coverlessBook = book.path;
-    return true;
-  }
-  if (FsHelpers::hasXtcExtension(book.path)) {
-    const auto xtc = makeUniqueNoThrow<Xtc>(book.path, "/.crosspoint");
-    if (!xtc) return false;
-    book.coverBmpPath = xtc->getThumbBmpPath();
-    if (exists(book.coverBmpPath)) return true;
-    GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
-    if (!xtc->load() || !xtc->generateThumbBmp(height)) coverlessBook = book.path;
-    return true;
-  }
-  return false;
+  if (!model.hasBook || homecover::exists(book.coverBmpPath, layout.cover.h)) return false;
+  book.coverBmpPath = homecover::pattern(book.path);
+  if (book.coverBmpPath.empty()) return false;
+  if (homecover::exists(book.coverBmpPath, layout.cover.h)) return true;
+  if (homecover::failed(book.path)) return false;
+  GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
+  homecover::make(book.path, layout.cover.h);
+  return true;
 }
 
 void ReadingHomeActivity::drawCover() {
@@ -190,16 +162,7 @@ void ReadingHomeActivity::drawCover() {
   }
   coverPixels.reset();
   const Rect rect{box.x, box.y, box.w, box.h};
-  bool drawn = false;
-  if (!book.coverBmpPath.empty()) {
-    HalFile file;
-    const std::string path = UITheme::getCoverThumbPath(book.coverBmpPath, box.h);
-    if (Storage.exists(path.c_str()) && Storage.openFileForRead("HOME", path, file)) {
-      Bitmap bitmap(file);
-      drawn = bitmap.parseHeaders() == BmpReaderError::Ok && GUI.drawCoverThumbFill(renderer, bitmap, rect);
-      file.close();
-    }
-  }
+  const bool drawn = homecover::draw(renderer, book.coverBmpPath, rect);
   if (!drawn) GUI.drawCoverPlaceholder(renderer, rect);
   renderer.drawRect(box.x, box.y, box.w, box.h);
   if (!drawn) return;

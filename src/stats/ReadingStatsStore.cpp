@@ -10,6 +10,7 @@
 #include <new>
 #include <type_traits>
 
+#include "shelf/ShelfFile.h"
 #include "sync/ReadingSessionLog.h"
 #include "util/TaskWatchdog.h"
 
@@ -130,6 +131,21 @@ void addLines(HalFile& log, uint32_t& offset, ReadingStats& stats, const int32_t
     }
   }
 }
+
+// The medals that need to know the books: how long they are and which series
+// they belong to. The Bookshelf keeps that; without it there is nothing to do.
+bool awardFromLibrary(ReadingStats& stats, const int32_t today) {
+  using readingstats::MedalKind;
+  const bool epic = stats.earned(MedalKind::Epic);
+  const bool series = stats.earned(MedalKind::WholeSeries);
+  shelf::ShelfFile file;
+  if ((epic && series) || stats.finishedIdCount() == 0 || !file.open()) return false;
+  const auto found = shelf::milestones(file, shelf::FinishedBooks(stats.finishedIds(), stats.finishedIdCount()));
+  file.close();
+  if (found.epic && !epic) stats.awardFromLibrary(MedalKind::Epic, today);
+  if (found.wholeSeries && !series) stats.awardFromLibrary(MedalKind::WholeSeries, today);
+  return (found.epic && !epic) || (found.wholeSeries && !series);
+}
 }  // namespace
 
 readingStatsStore::Loaded readingStatsStore::load() {
@@ -170,12 +186,10 @@ readingStatsStore::Loaded readingStatsStore::load() {
   const uint32_t before = header.offset;
   if (size > before) addLines(log, header.offset, *loaded.stats, loaded.today);
   if (earlier) loaded.stats->keepMedals(*earlier, loaded.today);
-  if (header.offset != before || earlier) {
-    header.tailHash = tailHash(log, header.offset);
-    log.close();
-    saveState(header, *loaded.stats);
-  } else {
-    log.close();
-  }
+  const bool counted = header.offset != before || earlier;
+  if (counted) header.tailHash = tailHash(log, header.offset);
+  log.close();
+  const bool awarded = awardFromLibrary(*loaded.stats, loaded.today);
+  if (counted || awarded) saveState(header, *loaded.stats);
   return loaded;
 }

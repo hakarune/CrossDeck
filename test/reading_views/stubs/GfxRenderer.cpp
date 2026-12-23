@@ -117,11 +117,20 @@ std::vector<std::string> GfxRenderer::wrappedText(const int font, const char* te
 
 void GfxRenderer::drawText(const int font, const int x, const int y, const char* text, const bool black,
                            const EpdFontFamily::Style style) const {
+  glyphs(font, x, y, text, black, style, false);
+}
+
+void GfxRenderer::drawTextRotated90CW(const int font, const int x, const int y, const char* text, const bool black,
+                                      const EpdFontFamily::Style style) const {
+  glyphs(font, x, y, text, black, style, true);
+}
+
+void GfxRenderer::glyphs(const int font, const int x, const int y, const char* text, const bool black,
+                         const EpdFontFamily::Style style, const bool rotated) const {
   const EpdFontFamily& fonts = family(font);
   const EpdFontData* data = fonts.getData(style);
-  const int baseline = y + data->ascender;
   int left = width, top = height, right = 0, bottom = 0;
-  int cursor = fp4::fromPixel(x);
+  int cursor = 0;
   uint32_t previous = 0;
   const auto* bytes = reinterpret_cast<const unsigned char*>(text);
   while (const uint32_t cp = utf8NextCodepoint(&bytes)) {
@@ -137,8 +146,10 @@ void GfxRenderer::drawText(const int font, const int x, const int y, const char*
       const bool ink = data->is2Bit ? ((bitmap[i >> 2] >> ((3 - (i & 3)) * 2)) & 3) > 0
                                     : ((bitmap[i >> 3] >> (7 - (i & 7))) & 1) != 0;
       if (!ink) continue;
-      const int px = fp4::toPixel(cursor) + glyph->left + i % glyph->width;
-      const int py = baseline - glyph->top + i / glyph->width;
+      const int along = fp4::toPixel(cursor) + glyph->left + i % glyph->width;
+      const int down = data->ascender - glyph->top + i / glyph->width;
+      const int px = rotated ? x + down : x + along;
+      const int py = rotated ? y - along : y + down;
       drawPixel(px, py, black);
       left = std::min(left, px);
       right = std::max(right, px + 1);
