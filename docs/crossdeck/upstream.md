@@ -46,6 +46,7 @@ own.
 | `src/activities/reader/ReaderActivity.cpp`, `src/activities/reader/ReaderActivity.h`, `src/activities/reader/ReaderUtils.h`, `src/activities/reader/XtcReaderActivity.cpp` | refresh modes; the end-of-book hook |
 | `src/activities/settings/SettingsActivity.cpp` | the Turbo warning and switch |
 | `src/activities/settings/AboutActivity.cpp`, `src/activities/settings/SettingsListActivity.cpp`, `src/activities/settings/OtaUpdateActivity.cpp`, `src/activities/boot_sleep/BootActivity.cpp`, `lib/hal/HalSystem.cpp` | show CrossDeck's version |
+| `src/activities/boot_sleep/SleepActivity.cpp` | a `sleep.bmp` inside `.sleep` or `sleep` is shown before the pictures beside it |
 | `src/network/OtaUpdater.cpp` | updates come from CrossDeck's releases, never CrossPoint's |
 | `src/network/CrossPointWebServer.cpp`, `src/network/CrossPointWebServer.h` | the store's web page: catalog links and installing a package from a computer |
 | `src/network/html/shared/Header.html.inc`, `src/network/html/shared/Footer.html.inc` | the store's link; CrossDeck's name |

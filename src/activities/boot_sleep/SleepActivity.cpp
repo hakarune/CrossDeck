@@ -863,7 +863,10 @@ bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
 
 void SleepActivity::renderCustomSleepScreen() const {
   // /sleep.bmp on the SD root takes priority over both custom sleep directories.
-  if (renderCustomSleepBmp("/sleep.bmp")) return;
+  // CrossDeck: a sleep.bmp inside one of them then wins over the pictures beside it.
+  for (const char* path : {"/sleep.bmp", "/.sleep/sleep.bmp", "/sleep/sleep.bmp"}) {
+    if (renderCustomSleepBmp(path)) return;
+  }
 
   std::string selectedPath;
   selectRandomSleepFile("/.sleep", "/sleep", SleepRecentKind::Standard, selectedPath);
