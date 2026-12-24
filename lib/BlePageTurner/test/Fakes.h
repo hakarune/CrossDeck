@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "BlePageTurner.h"
@@ -39,6 +40,8 @@ struct Radio {
   std::string name;
   std::vector<bleturner::port::RawEdge> raw;
   std::vector<bleturner::port::KeyPress> keys;
+  bool isPad = false;
+  bleturner::PadState pad;
   // "arm" and "poll", in order.
   std::vector<std::string> events;
   bool armResult = true;
@@ -72,6 +75,9 @@ struct HostState {
   // The render lock is held by someone else: releaseCaches fails while true.
   bool renderBusy = false;
   std::vector<bleturner::Action> delivered;
+  std::vector<std::pair<bleturner::ScreenButton, bool>> buttons;
+  // Characters as they are, the other keys as <Name>.
+  std::string typed;
   bool deliverResult = true;
   bool yieldResult = true;
   unsigned yields = 0;

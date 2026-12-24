@@ -40,6 +40,7 @@ class DeckServices {
   bool followsTouch = false;
   bool refreshRequested = false;
   bool refreshFull = false;
+  bool wifiUsed = false;  // wifi_connect turned Wi-Fi on
   int32_t exitCode = 0;
 
   // Launcher and asynchronous requests set by the calls; the activity acts on them.

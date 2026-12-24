@@ -219,10 +219,26 @@ Last updated: 2026-12-23. The owner reads this first.
 - **Two CrossPoint changes of 2026-12-20 (0.5.0).** Footnote links open the right
   page, and on the X4 Pro the next page is drawn while the current one is still
   being shown. The page drawn ahead follows CrossDeck's refresh modes.
-- **Bluetooth remotes, keyboards and gamepads.** CrossPoint's page turner takes
-  any of them over Bluetooth LE, in books and the reader's menu only. The SDK
-  fork also reads a gamepad's sticks and buttons, but nothing uses that yet:
-  apps get no Bluetooth input, and a keyboard does not type into text fields.
+- **Bluetooth remotes, keyboards and gamepads outside a book (not released).**
+  On the X4 Pro and the other ESP32-S3 readers with PSRAM only. Both boards
+  build and host tests cover the mapping; no real remote, keyboard or gamepad
+  has been tried yet.
+  - **Home, the store, shelves, settings:** a gamepad's D-pad or left stick
+    moves, button 1 confirms, button 2 goes back. On a remote, the button
+    mapped to next or previous page is Right or Left, next or previous
+    chapter is Down or Up, and Confirm and Back are themselves. On a keyboard
+    the arrows, Enter and Esc do it. Holding works as on the device.
+  - **Apps:** the same presses arrive as the usual events of
+    [spec.md](../runtime/spec.md) 3.1, so games run unchanged. Holding Confirm
+    is a long press and holding Back for a second ends the app.
+  - **Text fields:** a keyboard types into the on-screen keyboard's field.
+    Enter accepts and Esc cancels. The arrows move over the keys on the screen
+    until the keyboard has typed a letter or digit; from then on they move the
+    text cursor.
+  - **Not on the X4 and X3.** By calculation, not measured on an X4: the
+    Bluetooth stack took 50,644 to 51,188 bytes in the X3 logs, the smallest
+    app image needs 65,536, and Home on that same build had 87,308 free, about
+    29,000 too few. Remotes there still work in books, as before.
 
 ## Not done yet
 
@@ -232,6 +248,15 @@ Last updated: 2026-12-23. The owner reads this first.
 
 ## Known issues
 
+- Bluetooth remotes stop while Wi-Fi is on, as both need the same memory. So
+  there is no remote during store downloads or in an app once it has gone
+  online, and a Bluetooth keyboard cannot type the Wi-Fi password. The remote
+  should reconnect after Wi-Fi goes off.
+- A remote is off while File Transfer -> Bluetooth is open: the radio is the
+  sender's there.
+- A gamepad on which Confirm or Back was mapped in the Bluetooth settings uses
+  only that mapping for both, so map both or neither. A key held on a keyboard
+  types once.
 - `net_request` copies the response through a heap buffer as large as the
   app's response buffer, so big responses fail on the X4 (`DSN_ERR_IO`).
   Needs a choice: write straight into the app's buffer, or cap the size.
@@ -261,6 +286,26 @@ Last updated: 2026-12-23. The owner reads this first.
 
 ## To test on a device
 
+- Bluetooth outside a book (X4 Pro, with a remote, a keyboard and a gamepad
+  paired under Settings):
+  - Each one moves, confirms and goes back on all three Homes, in the store,
+    on a shelf and in settings. One press is one step; holding a direction
+    repeats. Opening a screen with Confirm held presses nothing there.
+  - It stays connected from Home into settings, an app, a book and back, and
+    still turns pages and opens the reader menu.
+  - In 2048 and Minesweeper every direction works, holding Confirm flags a
+    mine, and holding Back for a second leaves the app.
+  - In a text field the keyboard types capitals and symbols, Backspace, Delete,
+    Home and End work, and fast typing loses nothing.
+  - Open the store and download an app with the remote connected: Wi-Fi joins,
+    and the remote works again afterwards. Do the same with an app that goes
+    online.
+  - Send a book over Bluetooth after using a remote, open the light panel
+    meanwhile, and check that the remote comes back afterwards.
+  - Watch the `MEM` lines with a remote connected in each place and note the
+    lowest `MaxAlloc`. Switch the remote off with a button held: nothing keeps
+    moving, and after 30 seconds the radio stops.
+  - On the X4: remotes still work in books and do nothing elsewhere.
 - The three new apps, on the X4 and the X4 Pro. Cards: a phone's camera and a
   shop's scanner read each kind of barcode from the screen; a Catima export with
   photos imports; a badge with a photo looks right. Book Finder: a download with

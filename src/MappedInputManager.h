@@ -8,6 +8,7 @@
 #include "util/PowerButtonClickInput.h"
 #include "util/PowerButtonInput.h"
 #include "util/RemoteButtonInput.h"
+#include "util/RemotePadInput.h"
 
 class GfxRenderer;
 namespace freeink {
@@ -82,6 +83,14 @@ class MappedInputManager {
   }
   bool suppressPowerAfterRestart() const { return isPowerHeld() && powerButtonInput.suppressesHold(); }
   bool injectRemoteClick(RemoteButton button);
+  // Buttons of a Bluetooth remote outside a book, seen by wasPressed(), isPressed() and the others as
+  // the device's own from the next update() on.
+  void remotePadButton(PadButton button, bool down) const { padInput.push(button, down); }
+  // Another screen, or the remote is gone: what it holds no longer counts, and its release is not shown.
+  void cancelRemotePad() const;
+  bool remotePadUsed() const { return padInput.everUsed(); }
+  // The press or release of this frame came from it.
+  bool isRemotePadFrame() const { return padInput.active(); }
   bool hasRemoteClick() const { return remoteInput.button != RemoteButton::None; }
   bool wasPressed(Button button) const;
   bool wasReleased(Button button) const;
@@ -190,8 +199,11 @@ class MappedInputManager {
 #endif
   void rememberTouchHeldTime() const;
   void suppressNextRelease(Button button) const;
+  // The remote buttons that mean `button`. Its directions are the user's, whatever way the screen is turned.
+  static uint8_t padBits(Button button);
 
   mutable RemoteButtonInput remoteInput;
+  mutable RemotePadInput padInput;
 #if FREEINK_CAP_TOUCH && FREEINK_CAP_FRONTLIGHT
   mutable TouchView touchView = TouchView::Live;
 #endif

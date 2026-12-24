@@ -28,6 +28,7 @@ class DeckAppActivity final : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   bool skipLoopDelay() override;
+  RemoteUse remoteUse() const override { return RemoteUse::App; }
 
  private:
   enum class Phase : uint8_t { Message, Running, WaitEvent, WaitTimeout };

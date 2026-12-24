@@ -58,6 +58,7 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "network/CrossPointWebServer.h"
+#include "platform/WifiRadioGuard.h"
 #include "platform/UsbSerialJtagHandoff.h"
 #include "sync/SyncEngine.h"
 #include "util/ButtonNavigator.h"
@@ -354,8 +355,51 @@ void log(const bool error, const char* format, va_list args) {
 #endif
 }
 
+// Outside a book a remote's buttons are the device's own (MappedInputManager).
+void button(const bleturner::ScreenButton button, const bool down) {
+  switch (button) {
+    case bleturner::ScreenButton::Up:
+      return mappedInputManager.remotePadButton(PadButton::Up, down);
+    case bleturner::ScreenButton::Down:
+      return mappedInputManager.remotePadButton(PadButton::Down, down);
+    case bleturner::ScreenButton::Left:
+      return mappedInputManager.remotePadButton(PadButton::Left, down);
+    case bleturner::ScreenButton::Right:
+      return mappedInputManager.remotePadButton(PadButton::Right, down);
+    case bleturner::ScreenButton::Confirm:
+      return mappedInputManager.remotePadButton(PadButton::Confirm, down);
+    case bleturner::ScreenButton::Back:
+      return mappedInputManager.remotePadButton(PadButton::Back, down);
+    case bleturner::ScreenButton::None:
+      return mappedInputManager.cancelRemotePad();
+  }
+}
+
+void text(const bleturner::TextKey key, const char character) {
+  switch (key) {
+    case bleturner::TextKey::Character:
+      return activityManager.remoteText(RemoteTextKey::Character, character);
+    case bleturner::TextKey::Backspace:
+      return activityManager.remoteText(RemoteTextKey::Backspace, 0);
+    case bleturner::TextKey::Delete:
+      return activityManager.remoteText(RemoteTextKey::Delete, 0);
+    case bleturner::TextKey::Left:
+      return activityManager.remoteText(RemoteTextKey::Left, 0);
+    case bleturner::TextKey::Right:
+      return activityManager.remoteText(RemoteTextKey::Right, 0);
+    case bleturner::TextKey::Home:
+      return activityManager.remoteText(RemoteTextKey::Home, 0);
+    case bleturner::TextKey::End:
+      return activityManager.remoteText(RemoteTextKey::End, 0);
+    case bleturner::TextKey::Enter:
+      return activityManager.remoteText(RemoteTextKey::Enter, 0);
+    case bleturner::TextKey::None:
+      return;
+  }
+}
+
 const bleturner::Host host{heap,          releaseCaches, deliver, yieldForRadio, fileTransferActive, restartIntoBook,
-                           holdFullSpeed, log,           nullptr};
+                           holdFullSpeed, log,           nullptr, button,        text};
 }  // namespace pageturner
 
 constexpr char SLEEP_FRAME_FILE[] = "/.crosspoint/sleep_frame.bin";
@@ -1022,21 +1066,33 @@ void loop() {
   static unsigned long lastMemPrint = 0;
 
   gpio.setSharedConfirmPowerShortPressEmitsPower(SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP);
+  // A remote's button held since the screen before belongs there.
+  static uint32_t padVisit = 0;
+  if (padVisit != activityManager.visit()) {
+    padVisit = activityManager.visit();
+    mappedInputManager.cancelRemotePad();
+  }
   mappedInputManager.update();
 
   // Bluetooth page turner, before the USB drive's early return: a card handed to USB stops the radio
   // before anything else.
   bleturner::Scene scene{};
-  // Home counts only for builds whose radio may start there (the S3 profile, RadioPolicy.h).
+  // Home and the other screens count only for builds whose radio may start there (the S3 profile, RadioPolicy.h).
   const bool homeShown = activityManager.isForegroundHomeShown();
   const bool remoteContext = activityManager.isRemoteReaderContext();
+  const RemoteUse remoteUse = activityManager.remoteUse();
+  const bool onScreen = remoteUse != RemoteUse::None && remoteUse != RemoteUse::Book;
   scene.where = remoteContext ? bleturner::Where::Reader
                 : homeShown   ? bleturner::Where::Home
+                : onScreen    ? bleturner::Where::Screen
                               : bleturner::Where::Elsewhere;
   scene.visit = activityManager.visit();
-  scene.pageShown = homeShown || remoteContext;
+  // An app draws by itself, without the render task.
+  scene.pageShown = remoteContext || remoteUse == RemoteUse::App || (onScreen && activityManager.isForegroundShown());
+  scene.textField = remoteUse == RemoteUse::Text;
+  scene.wantsRemote = homeShown || remoteUse == RemoteUse::App || remoteUse == RemoteUse::Text;
   scene.storageBusy = activityManager.requiresExclusiveStorageLoop();
-  scene.wifiOn = WiFi.getMode() != WIFI_MODE_NULL;
+  scene.wifiOn = WiFi.getMode() != WIFI_MODE_NULL || wifiStartedRecently();
   bool remoteActed = bleturner::tick(scene);
 
   if (activityManager.requiresExclusiveStorageLoop()) {

@@ -39,14 +39,14 @@ own.
 
 | File | What CrossDeck changes |
 | --- | --- |
-| `src/activities/ActivityManager.cpp`, `src/activities/ActivityManager.h` | picks the chosen Home; opens the store, shelves, tools, apps and the Bluetooth transfer; app hooks when a book ends |
+| `src/activities/ActivityManager.cpp`, `src/activities/ActivityManager.h` | picks the chosen Home; opens the store, shelves, tools, apps and the Bluetooth transfer; app hooks when a book ends; keeps a Bluetooth remote connected from screen to screen |
 | `src/activities/home/HomeActivity.cpp`, `src/activities/home/HomeActivity.h` | Store, Games, Apps, Kids and Tools entries; a menu that always fits; shared parts opened to the two new Homes |
 | `src/components/themes/BaseTheme.cpp`, `src/components/themes/BaseTheme.h`, `src/components/themes/lyra/LyraTheme.cpp`, `src/components/themes/roundedraff/RoundedRaffTheme.cpp`, `src/components/themes/roundedraff/RoundedRaffTheme.h` | `menuLayout`: Home's rows move closer together, then go in pages, when there are many |
 | `src/activities/network/NetworkModeSelectionActivity.cpp`, `src/activities/network/NetworkModeSelectionActivity.h`, `src/activities/network/CrossPointWebServerActivity.cpp` | File Transfer has a Bluetooth row |
 | `src/SilentRestart.h` | the restart on the way into the Bluetooth transfer (in `src/main.cpp`) |
 | `src/activities/plugins/PluginCatalogActivity.cpp`, `src/activities/plugins/PluginCatalogActivity.h` | a plugin folder with an `app.bin` opens as an app |
 | `src/activities/reader/EpubReaderActivity.cpp` | refresh modes; both gray planes painted in one pass on readers without PSRAM |
-| `src/activities/reader/ReaderActivity.cpp`, `src/activities/reader/ReaderActivity.h`, `src/activities/reader/ReaderUtils.h`, `src/activities/reader/XtcReaderActivity.cpp` | refresh modes; the end-of-book hook |
+| `src/activities/reader/ReaderActivity.cpp`, `src/activities/reader/ReaderActivity.h`, `src/activities/reader/ReaderUtils.h`, `src/activities/reader/XtcReaderActivity.cpp` | refresh modes; the end-of-book hook; page turns stay a remote's job in a book |
 | `src/activities/settings/SettingsActivity.cpp` | the Turbo warning and switch |
 | `src/activities/settings/AboutActivity.cpp`, `src/activities/settings/SettingsListActivity.cpp`, `src/activities/settings/OtaUpdateActivity.cpp`, `src/activities/boot_sleep/BootActivity.cpp`, `lib/hal/HalSystem.cpp` | show CrossDeck's version |
 | `src/activities/boot_sleep/SleepActivity.cpp` | a `sleep.bmp` inside `.sleep` or `sleep` is shown before the pictures beside it |
@@ -58,14 +58,18 @@ own.
 | `src/sync/ReadingSessionLog.cpp`, `src/sync/ReadingSessionLog.h` | tells the reading stats when a session was logged |
 | `src/util/PluginEvents.cpp`, `src/util/PluginEvents.h` | events can start apps; the `reader.end` event |
 | `src/util/PluginLocations.cpp`, `src/util/PluginLocations.h` | notices apps in plugin folders and their tags |
-| `src/MappedInputManager.cpp` | input times for the timing log (only with `CROSSDECK_TIMING`) |
-| `src/main.cpp` | the refresh mode, its shortcut (hold Left and Right) and Turbo off at every start; the restart into the Bluetooth transfer |
+| `src/MappedInputManager.cpp`, `src/MappedInputManager.h` | input times for the timing log (only with `CROSSDECK_TIMING`); a Bluetooth remote's buttons outside a book |
+| `src/main.cpp` | the refresh mode, its shortcut (hold Left and Right) and Turbo off at every start; the restart into the Bluetooth transfer; hands a Bluetooth remote's buttons and keys to the screen in front |
 | `lib/GfxRenderer/GfxRenderer.cpp`, `lib/GfxRenderer/GfxRenderer.h` | refresh modes; the paired gray pass on every board |
 | `lib/hal/HalDisplay.cpp`, `lib/hal/HalDisplay.h` | Turbo; the timing log |
 | `lib/I18n/translations/english.yaml` | CrossDeck's texts |
-| `platformio.ini` | `[crossdeck] version` and the `CROSSDECK_*` flags; NimBLE keeps its peripheral half, for the Bluetooth transfer. CrossPoint's own version stays, as plugin catalogs read it |
+| `platformio.ini` | `[crossdeck] version` and the `CROSSDECK_*` flags; NimBLE keeps its peripheral half, for the Bluetooth transfer. CrossPoint's own version stays, as plugin catalogs read it. Wi-Fi's start is wrapped (`src/platform/WifiRadioGuard.cpp`) |
 | `test/test_page_prerender_invalidation.py` | knows the refresh modes |
+| `lib/BlePageTurner/include/BlePageTurner.h`, `lib/BlePageTurner/src/NoRadio.cpp`, `lib/BlePageTurner/src/RadioPolicy.h`, `lib/BlePageTurner/src/RadioPort.h`, `lib/BlePageTurner/src/Runtime.cpp`, `lib/BlePageTurner/src/SdkRadio.cpp` | remotes, keyboards and gamepads work outside a book on readers with PSRAM |
+| `src/activities/Activity.h`, `src/activities/reader/EpubReaderMenuActivity.h`, `src/activities/settings/BleSettingsActivity.h`, `src/activities/settings/SdFirmwareUpdateActivity.h`, `src/activities/network/UsbDriveActivity.h`, `src/activities/boot_sleep/SleepActivity.h` | each screen says what a Bluetooth remote does on it |
+| `src/activities/util/KeyboardEntryActivity.cpp`, `src/activities/util/KeyboardEntryActivity.h` | a Bluetooth keyboard types; the selected key shows on touch screens once a remote is used |
 | `test/CMakeLists.txt` | adds CrossDeck's tests |
+| `lib/BlePageTurner/test/CMakeLists.txt`, `lib/BlePageTurner/test/Fakes.cpp`, `lib/BlePageTurner/test/Fakes.h`, `lib/BlePageTurner/test/SourceContractTest.cpp`, `test/test_remote_button_input.py` | tests for remotes outside a book |
 | `freeink-sdk`, `.gitmodules` | [CrossDeck's fork](https://github.com/hakarune/freeink-sdk) of the FreeInk SDK, branch `gb/main`: Free-Ink's `main`, newer than the one CrossPoint uses, merged with the fork's own work such as game controllers |
 | `scripts/build_release_license.py`, `LICENSE`, `licenses/README.md` | GPL-3.0-or-later for the whole, with CrossPoint's MIT notice kept |
 | `README.md` | CrossDeck's own. CrossPoint's is kept as `docs/crosspoint-readme.md` |
@@ -94,8 +98,9 @@ No feature of CrossPoint's is removed.
 | `src/stats/`, `src/components/ReadingViews.cpp`, `src/components/ReadingViews.h`, `src/components/MedalArt.cpp`, `src/components/MedalArt.h` | reading stats and medals |
 | `src/activities/home/BookPageActivity.cpp`, `src/activities/home/BookPageActivity.h`, `src/activities/home/BookshelfHomeActivity.cpp`, `src/activities/home/BookshelfHomeActivity.h`, `src/activities/home/HomeCover.cpp`, `src/activities/home/HomeCover.h`, `src/activities/home/HomeMenu.cpp`, `src/activities/home/HomeMenu.h`, `src/activities/home/ReadingHomeActivity.cpp`, `src/activities/home/ReadingHomeActivity.h`, `src/activities/home/ReadingStatsActivity.cpp`, `src/activities/home/ReadingStatsActivity.h` | the Reading and Bookshelf Homes and their screens |
 | `src/util/RefreshModePolicy.h` | what each refresh mode means |
+| `lib/BlePageTurner/src/ScreenKeys.h`, `src/util/RemotePadInput.h`, `src/util/RemoteUse.h`, `src/platform/WifiRadioGuard.cpp`, `src/platform/WifiRadioGuard.h` | Bluetooth remotes outside a book: which button is which, and the radio stopping before Wi-Fi starts |
 | `lib/hal/TimingLog.h` | the timing log |
-| `test/app_store/`, `test/bookshelf/`, `test/plugin_app_hooks/`, `test/reading_stats/`, `test/reading_views/` | tests |
+| `test/app_store/`, `test/bookshelf/`, `test/plugin_app_hooks/`, `test/reading_stats/`, `test/reading_views/`, `test/remote_pad/`, `lib/BlePageTurner/test/ScreenInputTest.cpp`, `lib/BlePageTurner/test/ScreenKeysTest.cpp` | tests |
 | `docs/crossdeck/`, `docs/runtime/`, `docs/crosspoint-readme.md` | documents |
 | `licenses/CrossPoint-MIT.txt` | CrossPoint's licence |
 | `scripts/check_upstream.py` | checks this page |

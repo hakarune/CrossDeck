@@ -4,11 +4,13 @@
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include <BlePageTurner.h>
 #include <BoardConfig.h>
 #include <HalDisplay.h>
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <WiFi.h>
 #include <esp_heap_caps.h>
 
 #include <cstring>
@@ -207,6 +209,11 @@ void DeckAppActivity::freeMemory() {
 
 void DeckAppActivity::onExit() {
   freeMemory();
+  // A Bluetooth remote waits for Wi-Fi to be off (WifiRadioGuard.h).
+  if (services && services->wifiUsed && bleturner::servesScreens()) {
+    WiFi.disconnect(false);
+    WiFi.mode(WIFI_OFF);
+  }
   services.reset();
   restoreClip();
   renderer.setOrientation(savedOrientation);

@@ -20,6 +20,7 @@ bool scanning() { return false; }
 void poll() {}
 bool popRaw(RawEdge&) { return false; }
 bool popKey(KeyPress&) { return false; }
+bool gamepad(PadState&) { return false; }
 bool armBondedReconnect(uint8_t, const char*) { return false; }
 Peer linked() { return {"", ""}; }
 void scan(uint32_t) {}

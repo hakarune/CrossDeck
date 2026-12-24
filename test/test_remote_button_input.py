@@ -16,6 +16,7 @@ for signature, following in (
     ("void MappedInputManager::update(", "bool MappedInputManager::isNavDirectionSwapped("),
     ("bool MappedInputManager::wasHomeGesture(", "bool MappedInputManager::wasLightPanelGesture("),
     ("bool MappedInputManager::injectRemoteClick(", "bool MappedInputManager::wasLongPressed("),
+    ("bool MappedInputManager::wasLongPressed(", "bool MappedInputManager::isPressed("),
     ("bool MappedInputManager::isPressed(", "MappedInputManager::Labels MappedInputManager::mapLabels("),
 ):
     methods.append(signature + source.split(signature, 1)[1].split(following, 1)[0])
@@ -43,6 +44,7 @@ struct HalGPIO {
   unsigned long getHeldTime() const { return 900; }
   unsigned long getPowerButtonHeldTime() const { return powerHeldMs; }
   bool wasCapacitivePagePressed() const { return false; }
+  bool isCapacitivePagePressed(uint8_t) const { return false; }
   bool hasHomeKey() const { return false; }
   bool wasHomeKeyTapped() const { return false; }
   bool wasHomeKeyLongPressed() const { return false; }
@@ -123,6 +125,53 @@ int main() {
     assert(!input.wasPressed(button) && !input.wasReleased(button));
     assert(input.getHeldTime() == 900);
   }
+  // Outside a book a remote's buttons read as the device's own: down, held, up.
+  struct PadMapping { PadButton pad; Button button; Button nav; Button other; };
+  for (const auto m : {
+      PadMapping{PadButton::Up, Button::Up, Button::NavPrevious, Button::NavNext},
+      PadMapping{PadButton::Down, Button::Down, Button::NavNext, Button::NavPrevious},
+      PadMapping{PadButton::Left, Button::Left, Button::NavPrevious, Button::NavNext},
+      PadMapping{PadButton::Right, Button::Right, Button::NavNext, Button::NavPrevious},
+      PadMapping{PadButton::Confirm, Button::Confirm, Button::Confirm, Button::Back},
+      PadMapping{PadButton::Back, Button::Back, Button::Back, Button::Confirm}}) {
+    input.remotePadButton(m.pad, true);
+    assert(!input.wasPressed(m.button));
+    input.update();
+    assert(input.wasPressed(m.button) && input.wasPressed(m.nav) && !input.wasPressed(m.other));
+    assert(!input.wasPressed(Button::Power) && !input.wasPressed(Button::PageForward));
+    clockMs += 600;
+    input.update();
+    assert(!input.wasPressed(m.button) && input.isPressed(m.button) && input.getHeldTime() == 600);
+    input.remotePadButton(m.pad, false);
+    input.update();
+    assert(input.wasReleased(m.button) && input.wasReleased(m.nav) && !input.isPressed(m.button));
+    input.update();
+    assert(!input.wasReleased(m.button) && input.getHeldTime() == 900);
+  }
+  // A long press swallows its own release, and only that one: also when the release never comes.
+  for (bool lost : {false, true}) {
+    input.remotePadButton(PadButton::Confirm, true);
+    input.update();
+    clockMs += 800;
+    input.update();
+    assert(input.wasLongPressed(Button::Confirm, 500) && !input.wasLongPressed(Button::Confirm, 500));
+    if (lost) {
+      input.cancelRemotePad();
+      input.update();
+      assert(!input.isPressed(Button::Confirm) && !input.consumeSuppressedRelease());
+    } else {
+      input.remotePadButton(PadButton::Confirm, false);
+      input.update();
+      assert(input.consumeSuppressedRelease());
+    }
+    input.remotePadButton(PadButton::Confirm, true);
+    input.update();
+    input.remotePadButton(PadButton::Confirm, false);
+    input.update();
+    assert(input.wasReleased(Button::Confirm) && !input.consumeSuppressedRelease());
+    input.update();
+  }
+
   // Physical edges and held Confirm/Back must win over a simultaneous remote click.
   gpio.pressed = true;
   assert(!input.injectRemoteClick(RemoteButton::Confirm));

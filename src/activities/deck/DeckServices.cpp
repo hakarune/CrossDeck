@@ -1458,6 +1458,7 @@ int32_t DeckServices::call_wifi_connect() {
   auto cred = last.empty() ? std::nullopt : WIFI_STORE.findCredential(last);
   if (!cred) cred = WIFI_STORE.getCredentialAt(0);
   if (!cred) return DSN_ERR_IO;
+  wifiUsed = true;
   WiFi.mode(WIFI_STA);
   WiFi.persistent(false);
   WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);

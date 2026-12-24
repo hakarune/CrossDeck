@@ -32,6 +32,8 @@ class KeyboardEntryActivity : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   bool preventAutoSleep() override { return true; }
+  RemoteUse remoteUse() const override { return RemoteUse::Text; }
+  void onRemoteText(RemoteTextKey key, char character) override;
 
  private:
   std::string title;
@@ -125,6 +127,8 @@ class KeyboardEntryActivity : public Activity {
   void moveSelectionCol(int delta);
   // Grid walk in reading order, for boards with no Left/Right keys.
   void moveSelectionLinear(int delta);
+  // Up and Down: by row where there are Left and Right keys too, on the device or on a remote.
+  void moveSelectionVertical(int delta);
   bool syncSelectionToValue(int16_t value);
   // Handles one key activation (by stable key id). Returns true when the
   // screen needs a repaint; OK/cancel finish the activity instead.

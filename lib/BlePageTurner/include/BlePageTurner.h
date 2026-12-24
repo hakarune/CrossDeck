@@ -101,7 +101,13 @@ enum class Why : uint8_t {
   IdleNoLink,      // nothing connected for kIdleOffMs
   HeapLow,         // not enough heap for the stack
   HeapInPieces,    // enough in total, but no block the stack can take
+  WifiOn,          // outside a book: Wi-Fi is on, and the two do not share the internal RAM
 };
+
+// A press outside a book (servesScreens()): the buttons every screen and app knows.
+enum class ScreenButton : uint8_t { None, Up, Down, Left, Right, Confirm, Back };
+// A key typed into a text field. Character carries a printable ASCII character.
+enum class TextKey : uint8_t { None, Character, Backspace, Delete, Left, Right, Home, End, Enter };
 
 // Module -> host. Every pointer is required except heapMap.
 struct Host {
@@ -127,11 +133,17 @@ struct Host {
   void (*log)(bool error, const char* format, va_list args);
   // Probe builds: print the heap block by block under `tag`. May be null.
   void (*heapMap)(const char* tag);
+  // Outside a book: one button went down or came up. None (up): forget every held button, the
+  // remote is gone. A release may come for a button that never went down here. May be null.
+  void (*button)(ScreenButton button, bool down);
+  // A key typed into the text field in front (Scene::textField). May be null.
+  void (*text)(TextKey key, char character);
 };
 
 // Home is the first screen after boot with its first frame up; only a build with the S3 profile
-// (RadioPolicy.h) lets the radio start there.
-enum class Where : uint8_t { Elsewhere, Reader, PairingScreen, Home };
+// (RadioPolicy.h) lets the radio start there. Screen is any other screen or app that takes a remote's
+// buttons, with the same profile; without it, it counts as Elsewhere.
+enum class Where : uint8_t { Elsewhere, Reader, PairingScreen, Home, Screen };
 
 // Host -> module, once per main-loop pass.
 struct Scene {
@@ -144,9 +156,13 @@ struct Scene {
   bool wifiOn;
   bool sleeping;  // on the way to sleep
   bool localKey;  // a page key (or touch) of the device was released this pass
+  bool textField;     // Screen: a text field is in front, a keyboard types into it
+  bool wantsRemote;   // Screen, Home: a visit of it starts a radio again that stopped for idleness
 };
 
 void begin(const Host& host, Config& config);
+// This build has the memory to keep the radio up outside a book (the S3 profile, RadioPolicy.h).
+bool servesScreens();
 void requestConnect();
 // Returns true when a remote press acted this pass (the host counts it as user activity).
 bool tick(const Scene& scene);
@@ -154,7 +170,9 @@ bool tick(const Scene& scene);
 // changing screens. endTimeoutMs: how long the SDK may wait for the stack to stop this call.
 // nextIsReader: the screen about to come is a book. A radio that came up at Home (S3 profile) is kept for
 // it, so the book finds the stack already in and the heap Home had.
-bool beforeScreenChange(uint32_t endTimeoutMs = 0, bool nextIsReader = false);
+// nextIsScreen: it takes a remote's buttons (Where::Home, Where::Screen). The radio is kept for it too, and a
+// start in flight goes on.
+bool beforeScreenChange(uint32_t endTimeoutMs = 0, bool nextIsReader = false, bool nextIsScreen = false);
 // Stops the radio now, waiting up to timeoutMs: a start in flight is cancelled or let finish, then
 // the stack stops. False: it did not stop in time. Main loop. A host that covers the page with a
 // sheet calls it first, and reports the book as Elsewhere while the sheet is up.

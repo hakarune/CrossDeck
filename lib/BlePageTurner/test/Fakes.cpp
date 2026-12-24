@@ -36,8 +36,18 @@ void hostLog(bool error, const char* format, va_list args) {
   theHost.logs.push_back(std::string(error ? "ERR " : "INF ") + line);
 }
 void hostMap(const char* tag) { theHost.maps.push_back(tag); }
-const bleturner::Host kHost{hostHeap,    hostRelease, hostDeliver, hostYield, hostTransfer,
-                            hostRestart, hostHold,    hostLog,     hostMap};
+void hostButton(const bleturner::ScreenButton button, const bool down) { theHost.buttons.emplace_back(button, down); }
+void hostText(const bleturner::TextKey key, const char character) {
+  static constexpr const char* kNames[] = {"<None>",  "",       "<Backspace>", "<Delete>", "<Left>",
+                                           "<Right>", "<Home>", "<End>",       "<Enter>"};
+  if (key == bleturner::TextKey::Character) {
+    theHost.typed += character;
+  } else {
+    theHost.typed += kNames[static_cast<size_t>(key)];
+  }
+}
+const bleturner::Host kHost{hostHeap,    hostRelease, hostDeliver, hostYield, hostTransfer, hostRestart,
+                            hostHold,    hostLog,     hostMap,     hostButton, hostText};
 }  // namespace
 
 Radio& radio() { return theRadio; }
@@ -121,6 +131,11 @@ bool popKey(KeyPress& out) {
   if (theRadio.keys.empty()) return false;
   out = theRadio.keys.front();
   theRadio.keys.erase(theRadio.keys.begin());
+  return true;
+}
+bool gamepad(PadState& out) {
+  if (!theRadio.connected || !theRadio.isPad) return false;
+  out = theRadio.pad;
   return true;
 }
 bool armBondedReconnect(uint8_t policy, const char* addr) {

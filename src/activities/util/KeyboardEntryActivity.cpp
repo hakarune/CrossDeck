@@ -247,6 +247,14 @@ void KeyboardEntryActivity::moveSelectionLinear(const int delta) {
   clampSelection();
 }
 
+void KeyboardEntryActivity::moveSelectionVertical(const int delta) {
+  if (BoardConfig::hasHorizontalKeys() || mappedInput.isRemotePadFrame()) {
+    moveSelectionRow(delta);
+  } else {
+    moveSelectionLinear(delta);
+  }
+}
+
 bool KeyboardEntryActivity::syncSelectionToValue(const int16_t value) {
   const fui::KeyboardLayout& layout = currentLayout();
   for (int r = 0; r < layout.rowCount; r++) {
@@ -613,7 +621,7 @@ void KeyboardEntryActivity::loop() {
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Up)) {
     if (upHeld && !upLongHandled && !cursorMode) {
-      BoardConfig::hasHorizontalKeys() ? moveSelectionRow(-1) : moveSelectionLinear(-1);
+      moveSelectionVertical(-1);
       requestUpdate();
     }
     upHeld = false;
@@ -636,7 +644,7 @@ void KeyboardEntryActivity::loop() {
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Down)) {
     if (downHeld && !downLongHandled && !cursorMode) {
-      BoardConfig::hasHorizontalKeys() ? moveSelectionRow(1) : moveSelectionLinear(1);
+      moveSelectionVertical(1);
       requestUpdate();
     }
     downHeld = false;
@@ -1006,7 +1014,9 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   props.modeLabel =
       (symbols || (inputType == InputType::Url && urlPanel)) ? tr(STR_KEY_MODE_ABC) : tr(STR_KEY_MODE_SYMBOLS);
   props.inputMask = static_cast<uint16_t>(fui::InputTouch | fui::InputLongPress);
-  props.selectedIndex = (cursorMode || mappedInput.hasTouch()) ? -1 : static_cast<int16_t>(selectedLogicalIndex());
+  // Touch boards type by touch; a remote needs to see which key it is on.
+  const bool showSelection = !mappedInput.hasTouch() || mappedInput.remotePadUsed();
+  props.selectedIndex = (cursorMode || !showSelection) ? -1 : static_cast<int16_t>(selectedLogicalIndex());
   // The 12-column Arabic rows need the smaller font for wide isolated letters.
   props.labelText.font = layoutId == fui::KeyboardLayoutId::ArabicAr && !symbols ? fui::GfxRendererTarget::FONT_SMALL
                                                                                  : fui::GfxRendererTarget::FONT_BODY;
@@ -1033,6 +1043,46 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 void KeyboardEntryActivity::onComplete(std::string text) {
   setResult(KeyboardResult{std::move(text)});
   finish();
+}
+
+void KeyboardEntryActivity::onRemoteText(const RemoteTextKey key, const char character) {
+  if (key == RemoteTextKey::Enter) {
+    onComplete(text);
+    return;
+  }
+  cursorMode = false;
+  togglePos = false;
+  hintVisible = false;
+  delPressCount = 0;
+  cursorPos = std::min(cursorPos, text.length());
+  switch (key) {
+    case RemoteTextKey::Character: {
+      const char typed[2] = {character, '\0'};
+      insertUtf8(typed);
+      break;
+    }
+    case RemoteTextKey::Backspace:
+      backspaceUtf8();
+      break;
+    case RemoteTextKey::Delete:
+      text.erase(cursorPos, utf8Next(text, cursorPos) - cursorPos);
+      break;
+    case RemoteTextKey::Left:
+      cursorPos = utf8Prev(text, cursorPos);
+      break;
+    case RemoteTextKey::Right:
+      cursorPos = utf8Next(text, cursorPos);
+      break;
+    case RemoteTextKey::Home:
+      cursorPos = 0;
+      break;
+    case RemoteTextKey::End:
+      cursorPos = text.length();
+      break;
+    case RemoteTextKey::Enter:
+      break;
+  }
+  requestUpdate();
 }
 
 void KeyboardEntryActivity::onCancel() {

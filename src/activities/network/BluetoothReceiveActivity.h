@@ -17,6 +17,8 @@ class BluetoothReceiveActivity final : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   bool preventAutoSleep() override { return state == State::Ready; }
+  // The radio is the sender's here.
+  RemoteUse remoteUse() const override { return RemoteUse::None; }
   bool skipLoopDelay() override { return receiver.receiving(); }
 
  private:

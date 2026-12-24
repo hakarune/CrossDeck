@@ -92,6 +92,7 @@ struct RadioInputs {
   Heap heap;
   bool connectionBusy = false;
   bool hasBond = false;  // a remote has been chosen (Config::peerAddr): a book or Home starts the radio only for one
+  bool wifiOn = false;   // Home and other screens: Wi-Fi is on
 };
 
 // The ONE answer to "may the radio be on now". Everything that starts, keeps or stops the
@@ -105,8 +106,9 @@ constexpr Why radioVerdict(const RadioInputs& in, const Profile& profile = activ
       // Pairing is the user asking for the radio now: the book's conditions do not apply.
       if (in.where == Where::PairingScreen) return Why::Ok;
       // S3: the stack goes in at Home, whose heap is whole, and the book inherits it.
-      if (in.where == Where::Home) {
+      if (in.where == Where::Home || in.where == Where::Screen) {
         if (profile.homeStartLargest == 0 || !in.hasBond) return Why::NotReading;
+        if (in.wifiOn) return Why::WifiOn;
         if (!in.pageShown) return Why::PageNotShown;
         return in.idleStopped ? Why::IdleNoLink : Why::Ok;
       }
@@ -129,6 +131,8 @@ constexpr Why radioVerdict(const RadioInputs& in, const Profile& profile = activ
         return stackFits && in.heap.largestBlock >= profile.homeStartLargest ? Why::Ok : Why::HeapLow;
       }
       if (stackFits) return Why::Ok;
+      // Any other screen the same: no book is in front, so a refusal must not count toward a restart.
+      if (in.where == Where::Screen) return Why::HeapLow;
       // Enough bytes in total, but no block the stack can take, or too few to leave the reader's
       // block beside the stack: the same verdict the rollback right after the start gave before
       // 07/10/2026, so the restart comes as it did. A heap short in total is not this: a restart
@@ -141,10 +145,12 @@ constexpr Why radioVerdict(const RadioInputs& in, const Profile& profile = activ
       if (in.storageBusy) return Why::StorageBusy;
       // The stack may come up and take the reader's last large block. The check before the start
       // found the bytes, so a stack that leaves no whole block behind split the heap: in pieces.
-      return in.heap.largestBlock >= profile.minimumLargest ? Why::Ok : Why::HeapInPieces;
+      if (in.heap.largestBlock >= profile.minimumLargest) return Why::Ok;
+      return in.where == Where::Screen ? Why::HeapLow : Why::HeapInPieces;
     case Phase::Running:
       if (!in.enabled) return Why::Off;
       if (in.storageBusy) return Why::StorageBusy;
+      if (in.wifiOn) return Why::WifiOn;
       // A linked remote is never idle: it sits quiet between two presses for a long time.
       if (!in.linked && !in.connectionBusy && in.idleMs >= kIdleOffMs) return Why::IdleNoLink;
       return Why::Ok;

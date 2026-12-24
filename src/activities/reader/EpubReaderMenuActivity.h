@@ -51,6 +51,7 @@ class EpubReaderMenuActivity final : public UiListActivity {
   void render(RenderLock&&) override;
   bool handleHomeGesture() override;
   bool acceptsRemoteInput() const override { return routingReady(); }
+  RemoteUse remoteUse() const override { return RemoteUse::Book; }
 
  private:
   // Row storage: menuItems is at most MAX_MENU_ITEMS, so a

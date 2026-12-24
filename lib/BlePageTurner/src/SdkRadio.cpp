@@ -70,6 +70,18 @@ bool popKey(KeyPress& out) {
   out.keycode = ev.keycode;
   out.mods = ev.mods;
   out.pressed = ev.pressed;
+  out.ch = ev.ch;
+  return true;
+}
+
+bool gamepad(PadState& out) {
+  if (!hid().hasGamepad()) return false;
+  freeink::GamepadState state;
+  hid().popGamepadState(state);
+  out.buttons = state.buttons;
+  out.hat = state.hat;
+  out.x = state.axes[freeink::AxisX];
+  out.y = state.axes[freeink::AxisY];
   return true;
 }
 

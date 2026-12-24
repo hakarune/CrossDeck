@@ -15,6 +15,7 @@
 #include "settings/SettingsSection.h"
 #include "util/EdgeLightSlide.h"
 #include "util/ScreenshotInfo.h"
+#include "util/RemoteUse.h"
 
 class Activity;    // forward declaration
 class RenderLock;  // forward declaration
@@ -48,6 +49,11 @@ class ActivityManager {
 #endif
 
   void exitActivity(const RenderLock& lock);
+  // What a remote does once the pending action is done. Leaving the last activity opens Home.
+  RemoteUse nextRemoteUse() const;
+  // A screen that keeps the radio off, or uses it itself, stays alive under the ones opened over it (the light
+  // panel): none of them starts it. `below` counts the stacked activities under `front`.
+  RemoteUse remoteUseOver(const Activity& front, size_t below) const;
 
   // Pending activity to be launched on next loop iteration
   std::unique_ptr<Activity> pendingActivity;
@@ -123,7 +129,11 @@ class ActivityManager {
   bool isForegroundReader() const;
   bool isRemoteReaderContext() const;
   bool remoteClick(RemoteButton button);
-  // Home is in front and has painted a frame of its own (not one left from the screen before).
+  // What a remote does with the activity in front; None while another is about to replace it.
+  RemoteUse remoteUse() const;
+  void remoteText(RemoteTextKey key, char character);
+  // The activity in front has painted a frame of its own (not one left from the screen before).
+  bool isForegroundShown() const;
   bool isForegroundHomeShown() const;
   uint32_t visit() const { return screenVisit; }
   bool remoteTurn(bool forward, bool chapter);

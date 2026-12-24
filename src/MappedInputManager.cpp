@@ -20,6 +20,7 @@ namespace fui = freeink::ui;
 
 void MappedInputManager::update(const bool deferHomeButtonAction) const {
   remoteInput.reset();
+  padInput.update(millis());
   gpio.update();
 #if CROSSDECK_TIMING
   if (gpio.hasHomeKey() &&
@@ -489,7 +490,7 @@ bool MappedInputManager::wasPressed(const Button button) const {
 #if FREEINK_CAP_TOUCH
   if (button == Button::Confirm && wasPowerConfirmClick()) return true;
 #endif
-  return mapButton(button, &HalGPIO::wasPressed);
+  return padInput.pressed(padBits(button)) || mapButton(button, &HalGPIO::wasPressed);
 }
 
 bool MappedInputManager::wasReleased(const Button button) const {
@@ -507,7 +508,7 @@ bool MappedInputManager::wasReleased(const Button button) const {
 #if FREEINK_CAP_TOUCH
   if (button == Button::Confirm && wasPowerConfirmClick()) return true;
 #endif
-  return mapButton(button, &HalGPIO::wasReleased);
+  return padInput.released(padBits(button)) || mapButton(button, &HalGPIO::wasReleased);
 }
 
 bool MappedInputManager::wasLongPressed(const Button button, const unsigned long thresholdMs) const {
@@ -530,7 +531,9 @@ bool MappedInputManager::consumeSuppressedRelease() const {
   uint16_t released = 0;
   for (uint8_t value = 0; value <= static_cast<uint8_t>(Button::ScreenDown); ++value) {
     const uint16_t bit = 1u << value;
-    if ((suppressedReleaseButtons & bit) != 0 && mapButton(static_cast<Button>(value), &HalGPIO::wasReleased)) {
+    const auto button = static_cast<Button>(value);
+    if ((suppressedReleaseButtons & bit) != 0 &&
+        (padInput.released(padBits(button)) || mapButton(button, &HalGPIO::wasReleased))) {
       released |= bit;
     }
   }
@@ -538,11 +541,49 @@ bool MappedInputManager::consumeSuppressedRelease() const {
   return released != 0;
 }
 
-bool MappedInputManager::isPressed(const Button button) const { return mapButton(button, &HalGPIO::isPressed); }
+bool MappedInputManager::isPressed(const Button button) const {
+  return padInput.held(padBits(button)) || mapButton(button, &HalGPIO::isPressed);
+}
+
+void MappedInputManager::cancelRemotePad() const {
+  // A long press waits for a release that will not come: it must not swallow the next press.
+  for (uint8_t value = 0; value <= static_cast<uint8_t>(Button::ScreenDown); ++value) {
+    if (padInput.held(padBits(static_cast<Button>(value)))) suppressedReleaseButtons &= ~(1u << value);
+  }
+  padInput.cancel();
+}
+
+uint8_t MappedInputManager::padBits(const Button button) {
+  switch (button) {
+    case Button::Back:
+      return RemotePadInput::bitOf(PadButton::Back);
+    case Button::Confirm:
+      return RemotePadInput::bitOf(PadButton::Confirm);
+    case Button::Left:
+    case Button::ScreenLeft:
+      return RemotePadInput::bitOf(PadButton::Left);
+    case Button::Right:
+    case Button::ScreenRight:
+      return RemotePadInput::bitOf(PadButton::Right);
+    case Button::Up:
+    case Button::ScreenUp:
+      return RemotePadInput::bitOf(PadButton::Up);
+    case Button::Down:
+    case Button::ScreenDown:
+      return RemotePadInput::bitOf(PadButton::Down);
+    case Button::NavNext:
+      return RemotePadInput::bitOf(PadButton::Down) | RemotePadInput::bitOf(PadButton::Right);
+    case Button::NavPrevious:
+      return RemotePadInput::bitOf(PadButton::Up) | RemotePadInput::bitOf(PadButton::Left);
+    default:  // Power and the page buttons are the device's own
+      return 0;
+  }
+}
 
 unsigned long MappedInputManager::getHeldTime() const {
   // A mapped action has its own meaning, independent of the contact duration.
   if (hasRemoteClick() || homeAction != HomeButtonAction::Ignore) return 0;
+  if (padInput.active()) return padInput.heldMs();
   if (!gpio.wasAnyPressed() && !gpio.wasAnyReleased() && touchHeldOverrideValid &&
       millis() - touchHeldOverrideAt <= TOUCH_HELD_OVERRIDE_WINDOW_MS) {
     return touchHeldOverrideMs;

@@ -11,6 +11,7 @@
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
 #include "RenderLock.h"
+#include "util/RemoteUse.h"
 #include "util/ScreenshotInfo.h"
 
 class Activity {
@@ -50,6 +51,9 @@ class Activity {
   virtual bool requiresExclusiveStorageLoop() const { return false; }
   virtual bool isReaderActivity() const { return false; }
   virtual bool acceptsRemoteInput() const { return false; }
+  virtual RemoteUse remoteUse() const { return RemoteUse::Screen; }
+  // A keyboard's key while remoteUse() is Text. Main loop.
+  virtual void onRemoteText(RemoteTextKey, char) {}
   // Returns true when the activity schedules its own forced refresh.
   virtual bool handleForcedRefresh() { return false; }
   virtual bool isHomeActivity() const { return false; }

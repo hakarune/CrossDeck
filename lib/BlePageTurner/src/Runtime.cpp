@@ -20,7 +20,8 @@ bool noTransfer() { return false; }
 void noRestart() {}
 void noHold(bool) {}
 void noLog(bool, const char*, va_list) {}
-constexpr Host kNoHost{noHeap, noRelease, noDeliver, noYield, noTransfer, noRestart, noHold, noLog, nullptr};
+constexpr Host kNoHost{noHeap,    noRelease, noDeliver, noYield, noTransfer, noRestart,
+                       noHold,    noLog,     nullptr,   nullptr, nullptr};
 Config noConfig;
 
 const Host* host = &kNoHost;
@@ -47,8 +48,9 @@ std::atomic<bool> rearmRequested{false};
 std::atomic<bool> heldForBuild{false};
 bool connectRequested = false;
 std::atomic<Why> startRefusal{Why::Ok};
-// The start in flight was asked for at Home (S3 profile): its heap rules differ. Set by the starter.
-std::atomic<bool> startFromHome{false};
+// Where the start in flight was asked for: the heap rules of Home and of other screens (S3 profile)
+// differ from a book's. Set by the starter.
+std::atomic<Where> startWhere{Where::Elsewhere};
 // Written by the start (one at a time), read by the main loop once no start is in flight.
 Tracker heapTracker{port::restartMemo()};
 
@@ -71,6 +73,27 @@ uint32_t idleAdvertisements = 0;
 // tap/hold decision still waiting.
 Router router;
 Scene lastScene{};
+// Presses outside a book. Main loop only.
+struct ScreenInput {
+  // Raw presses not yet released, and the button each one is: one held, one tapped meanwhile.
+  struct Open {
+    uint32_t code;
+    ScreenButton button;
+  };
+  Open open[2] = {};
+  // What of the gamepad is down. The first look at a pad only records it: a button held since the
+  // screen before belongs there.
+  bool padSeen = false;
+  ScreenButton direction = ScreenButton::None;
+  bool confirm = false;
+  bool back = false;
+};
+ScreenInput screenInput;
+// The host may hold buttons for a linked remote; it is told once when that ends.
+bool screenLive = false;
+// The remote that has typed a letter: a keyboard, whose arrows and Enter edit a text field. Any other
+// remote's arrows and Confirm move over the keys on the screen.
+char typist[sizeof(Config::peerAddr)] = "";
 // The remote the settings screen is pairing: it becomes the chosen one once it links. Main loop only.
 struct Pairing {
   char addr[sizeof(Config::peerAddr)] = "";
@@ -101,6 +124,7 @@ RadioInputs inputsFor(const Phase phase, const Scene& s) {
   in.heldForBuild = heldForBuild.load(std::memory_order_relaxed);
   in.idleStopped = radioIdleStopped.load(std::memory_order_relaxed);
   in.hasBond = config->peerAddr[0] != '\0';
+  in.wifiOn = s.wifiOn && (s.where == Where::Home || s.where == Where::Screen);
   in.linked = true;
   return in;
 }
@@ -108,7 +132,7 @@ RadioInputs inputsFor(const Phase phase, const Scene& s) {
 RadioInputs heapInputs(const Phase phase, const Heap heap, const bool storageBusy) {
   RadioInputs in{};
   in.phase = phase;
-  in.where = startFromHome.load(std::memory_order_relaxed) ? Where::Home : Where::Elsewhere;
+  in.where = startWhere.load(std::memory_order_relaxed);
   in.storageBusy = storageBusy;
   in.heap = heap;
   return in;
@@ -169,7 +193,7 @@ bool beginOwned() {
   const Heap after = host->heap();
   const Why started = radioVerdict(heapInputs(Phase::JustStarted, after, host->fileTransferActive()));
   startRefusal.store(started, std::memory_order_relaxed);
-  if (started == Why::HeapInPieces) {
+  if (started == Why::HeapInPieces || started == Why::HeapLow) {
     say(true, "HID begin rolled back (post-init-headroom): free=%zu largest=%zu required_largest=%zu\n",
         after.freeBytes, after.largestBlock, activeProfile().minimumLargest);
     heapTracker.refused(started);
@@ -197,7 +221,7 @@ void finishAttempt(const bool started, const bool reportReaderFailure) {
 }
 
 bool startSync() {
-  startFromHome.store(false, std::memory_order_relaxed);
+  startWhere.store(Where::Elsewhere, std::memory_order_relaxed);
   radioIdleStopped.store(false, std::memory_order_relaxed);
   readerStartDeferred.store(false, std::memory_order_relaxed);
   bool expected = false;
@@ -229,6 +253,19 @@ void drainRemote() {
   }
 }
 
+// The table of the remote that is linked, picked once per link and visit. True when it was picked
+// now: what was queued before belongs to the screen before and is dropped, so an old press cannot
+// skip a chapter when a book opens.
+bool chooseTable() {
+  router.follow(port::connected());
+  if (!router.linked || router.chosen) return false;
+  drainRemote();
+  const Peer peer = port::linked();
+  router.table = tableFor(config->remotes, config->remoteCount, peer.addr, peer.name);
+  router.chosen = true;
+  return true;
+}
+
 // Once per visit: the SDK finds a bonded remote again only after this.
 void armReconnectOnce() {
   if (visit.reconnectArmed || port::stopping()) return;
@@ -248,16 +285,7 @@ bool serveReader() {
   // Without a table the raw ring is only drained and the key path below decides.
   port::RawEdge raw;
   port::KeyPress key;
-  const bool linked = port::connected();
-  router.follow(linked);
-  if (router.linked && !router.chosen) {
-    // Edges queued while the book was not in front (the remote stays linked on Home) do not
-    // belong to this page: an old press must not skip a chapter when the book opens.
-    drainRemote();
-    const Peer peer = port::linked();
-    router.table = tableFor(config->remotes, config->remoteCount, peer.addr, peer.name);
-    router.chosen = true;
-  }
+  chooseTable();
   const bool viaTable = routes(router.table);
   while (port::popRaw(raw)) {
     if (!viaTable) continue;
@@ -285,6 +313,126 @@ bool serveReader() {
     // long the button is held, so the release frame carries nothing to act on.
     if (!key.pressed) continue;
     if (host->deliver(a)) acted = true;
+  }
+  return acted;
+}
+
+bool sendButton(const ScreenButton button, const bool down) {
+  if (button == ScreenButton::None || host->button == nullptr) return false;
+  host->button(button, down);
+  return true;
+}
+bool clickButton(const ScreenButton button) { return sendButton(button, true) && sendButton(button, false); }
+
+bool openPress(const uint32_t code, const ScreenButton button) {
+  for (auto& slot : screenInput.open) {
+    if (slot.button != ScreenButton::None) continue;
+    slot = {code, button};
+    return sendButton(button, true);
+  }
+  return false;
+}
+void closePress(const uint32_t code) {
+  for (auto& slot : screenInput.open) {
+    if (slot.button == ScreenButton::None || slot.code != code) continue;
+    sendButton(slot.button, false);
+    slot = {};
+  }
+}
+
+bool follow(ScreenButton& held, const ScreenButton now, const bool silent) {
+  if (held == now) return false;
+  if (!silent) sendButton(held, false);
+  held = now;
+  return !silent && sendButton(now, true);
+}
+bool follow(bool& held, const bool now, const ScreenButton button, const bool silent) {
+  if (held == now) return false;
+  held = now;
+  if (silent) return false;
+  sendButton(button, now);
+  return now;
+}
+
+// Keys of a keyboard into the text field in front.
+bool typeKey(const port::KeyPress& key) {
+  if (!key.pressed || host->text == nullptr || (key.mods & ~kModShift) != 0) return false;
+  if (key.ch != 0) {
+    if (isLetterOrDigit(key.ch)) {
+      strncpy(typist, port::linked().addr, sizeof(typist) - 1);
+      typist[sizeof(typist) - 1] = '\0';
+    }
+    host->text(TextKey::Character, key.ch);
+    return true;
+  }
+  const bool keyboard = typist[0] != '\0' && strncmp(typist, port::linked().addr, sizeof(typist)) == 0;
+  const TextKey edit = textKeyFor(key.keycode);
+  if (edit == TextKey::None || (!keyboard && !editsText(key.keycode))) return false;
+  host->text(edit, 0);
+  return true;
+}
+
+// A screen or an app in front with the radio up: the remote's presses as buttons that go down and
+// come up, so holding one works as on the device, and a keyboard's keys as text in a text field.
+bool serveScreen(const bool textField) {
+  if (!port::connected()) armReconnectOnce();
+  port::poll();
+  if (chooseTable()) screenInput = ScreenInput{};
+  if (!router.linked) {
+    drainRemote();
+    return false;
+  }
+  bool acted = false;
+  PadState pad;
+  const bool isPad = port::gamepad(pad);
+  const RemoteTable* table = routes(router.table) ? router.table : nullptr;
+
+  port::KeyPress key;
+  while (port::popKey(key)) {
+    // A gamepad's report read as keys is noise, and a mapped key keeps its button.
+    if (textField && !isPad && !bindsUsage(table, key.keycode)) acted = typeKey(key) || acted;
+  }
+  const bool keyboard = typist[0] != '\0' && strncmp(typist, port::linked().addr, sizeof(typist)) == 0;
+
+  // A pad's directions come from its hat and stick; its table only says what confirms and goes back.
+  const auto allowed = [isPad](const ScreenButton b) {
+    return !isPad || b == ScreenButton::Confirm || b == ScreenButton::Back ? b : ScreenButton::None;
+  };
+  port::RawEdge raw;
+  while (port::popRaw(raw)) {
+    if (!raw.pressed) {
+      if (table != nullptr) {
+        const Action tapped = onRawEdge(*table, raw.code(), false, raw.atMs, Action::None, router.wait);
+        acted = clickButton(allowed(buttonOf(tapped))) || acted;
+      }
+      closePress(raw.code());
+      continue;
+    }
+    ScreenButton button = ScreenButton::None;
+    if (table != nullptr && lookup(*table, raw.code(), true) != Action::None) {
+      // Mapped twice, tap and hold: known only at the release or after kHoldMs, then one click.
+      onRawEdge(*table, raw.code(), true, raw.atMs, pageActionFor(*config, raw.keycode, raw.mods), router.wait);
+      continue;
+    }
+    const Action mapped = table != nullptr ? lookup(*table, raw.code(), false) : Action::None;
+    if (mapped != Action::None) {
+      button = buttonOf(mapped);
+    } else if (!textField || raw.keycode == kUsageEscape || (!keyboard && !editsText(raw.keycode))) {
+      button = buttonForUsage(*config, raw.keycode, raw.mods);
+    }
+    button = allowed(button);
+    if (button != ScreenButton::None) acted = openPress(raw.code(), button) || acted;
+  }
+  if (table != nullptr) acted = clickButton(allowed(buttonOf(pollHold(router.wait, port::nowMs())))) || acted;
+
+  if (isPad) {
+    const bool first = !screenInput.padSeen;
+    screenInput.padSeen = true;
+    acted = follow(screenInput.direction, padDirection(pad, screenInput.direction), first) || acted;
+    // Mapping either one hands both over to the table, or one button could do two things.
+    const bool own = !binds(table, Action::Confirm) && !binds(table, Action::Back);
+    acted = follow(screenInput.confirm, own && (pad.buttons & kPadConfirm) != 0, ScreenButton::Confirm, first) || acted;
+    acted = follow(screenInput.back, own && (pad.buttons & kPadBack) != 0, ScreenButton::Back, first) || acted;
   }
   return acted;
 }
@@ -372,7 +520,7 @@ void resetForTests() {
   heldForBuild.store(false);
   connectRequested = false;
   startRefusal.store(Why::Ok);
-  startFromHome.store(false);
+  startWhere.store(Where::Elsewhere);
   heapTracker.fragmentedInRow = 0;
   heapTracker.wanted.store(false);
   visit = Visit{};
@@ -382,6 +530,9 @@ void resetForTests() {
   idleAdvertisements = 0;
   router = Router();
   lastScene = Scene{};
+  screenInput = ScreenInput{};
+  screenLive = false;
+  typist[0] = '\0';
   pairing = Pairing{};
   linkNoteNow.store(LinkNote::None);
   noteRadioUp = false;
@@ -397,6 +548,8 @@ void begin(const Host& h, Config& c) {
 }
 
 void requestConnect() { connectRequested = true; }
+
+bool servesScreens() { return port::compiledIn() && activeProfile().homeStartLargest != 0; }
 
 bool tick(const Scene& s) {
   bool acted = false;
@@ -417,8 +570,10 @@ bool tick(const Scene& s) {
 
   const bool reader = s.where == Where::Reader;
   // S3 profile: Home may start the radio too, once its first frame is up and a remote is chosen.
-  const bool home = s.where == Where::Home && activeProfile().homeStartLargest != 0;
-  if (!(reader || home) || !config->enabled || s.visit != visit.id) {
+  // So may every other screen that takes a remote's buttons.
+  const bool screen = (s.where == Where::Home || s.where == Where::Screen) && activeProfile().homeStartLargest != 0;
+  if (screen && s.visit != visit.id && s.wantsRemote) radioIdleStopped.store(false, std::memory_order_relaxed);
+  if (!(reader || screen) || !config->enabled || s.visit != visit.id) {
     // A build hold belongs to one book visit; the next visit may start the radio again.
     if (s.visit != visit.id) heldForBuild.store(false, std::memory_order_relaxed);
     visit.attempted = false;
@@ -458,13 +613,20 @@ bool tick(const Scene& s) {
     }
   }
   RadioInputs in = inputsFor(Phase::Running, s);
+  // Stopped under this visit by stopNow() (Wi-Fi came and went): the visit may ask again.
+  if (screen && visit.attempted && !busy() && !readerStartDeferred.load(std::memory_order_relaxed) &&
+      !radioIdleStopped.load(std::memory_order_relaxed)) {
+    visit.attempted = false;
+    visit.reconnectArmed = false;
+  }
   const Why must = radioVerdict(in);
-  if (must == Why::Off || must == Why::StorageBusy) {
+  if (must == Why::Off || must == Why::StorageBusy || must == Why::WifiOn) {
     idleSinceMs = 0;
     idleClockRunning = false;
     detail::suspend(0);
   } else {
-    if (reader && visit.attempted && readerStartDeferred.load(std::memory_order_relaxed) && !port::running() &&
+    if ((reader || (screen && s.where == Where::Screen)) && visit.attempted &&
+        readerStartDeferred.load(std::memory_order_relaxed) && !port::running() &&
         !attemptInFlight.load(std::memory_order_acquire) && !radioIdleStopped.load(std::memory_order_relaxed) &&
         visit.retries < kRetryLimit) {
       if (visit.retryAtMs == 0) {
@@ -482,11 +644,13 @@ bool tick(const Scene& s) {
     // The saved opt-in starts only once the book has painted a page: Home needs its own
     // cover and font memory first. The book frees what it can right before (yieldForRadio).
     in.phase = Phase::Idle;
-    if (!visit.attempted && !port::stopping() && radioVerdict(in) == Why::Ok &&
+    // A start in flight from the screen before is this screen's too.
+    const bool startGoesOn = screen && attemptInFlight.load(std::memory_order_acquire);
+    if (!visit.attempted && !startGoesOn && !port::stopping() && radioVerdict(in) == Why::Ok &&
         (port::running() || host->yieldForRadio())) {
       visit.attempted = true;
       if (!port::running()) {
-        startFromHome.store(home, std::memory_order_relaxed);
+        startWhere.store(screen ? s.where : Where::Elsewhere, std::memory_order_relaxed);
         const bool started = detail::startAsync();
         if (!started) readerStartDeferred.store(true, std::memory_order_relaxed);
         if (started) {
@@ -521,14 +685,15 @@ bool tick(const Scene& s) {
       idleClockRunning = false;
     }
     if (reader && !attemptInFlight.load(std::memory_order_acquire) && port::running()) acted = serveReader();
-    // At Home nothing takes a remote's presses; drop them rather than carry them into the next book.
     // The remote links here too, so the book finds it up.
-    if (home && !attemptInFlight.load(std::memory_order_acquire) && port::running()) {
-      armReconnectOnce();
-      port::poll();
-      drainRemote();
+    if (screen && !attemptInFlight.load(std::memory_order_acquire) && port::running()) {
+      acted = serveScreen(s.where == Where::Screen && s.textField);
     }
   }
+  // A link lost with a button down brings no release: the host forgets it instead.
+  const bool live = screen && port::running() && port::connected();
+  if (screenLive && !live && host->button != nullptr) host->button(ScreenButton::None, false);
+  screenLive = live;
 
   const bool up = reader && port::running() && !attemptInFlight.load(std::memory_order_acquire);
   if (!up) {
@@ -552,12 +717,15 @@ bool tick(const Scene& s) {
   return acted;
 }
 
-bool beforeScreenChange(const uint32_t endTimeoutMs, const bool nextIsReader) {
+bool beforeScreenChange(const uint32_t endTimeoutMs, const bool nextIsReader, const bool nextIsScreen) {
   // Up since Home (S3 profile) and the next screen is a book: the stack stays, so the book does not have to
   // find 46 KB of internal RAM in the heap its own pages left.
-  if (nextIsReader && activeProfile().homeStartLargest != 0 && config->enabled && port::running() &&
-      !port::stopping() && !attemptInFlight.load(std::memory_order_acquire)) {
-    return true;
+  if ((nextIsReader || nextIsScreen) && activeProfile().homeStartLargest != 0 && config->enabled &&
+      !port::stopping()) {
+    const bool starting = attemptInFlight.load(std::memory_order_acquire);
+    if (port::running() && !starting) return true;
+    // A book paints under heap rules of its own, so it does not take over a start; a screen does.
+    if (starting && nextIsScreen) return true;
   }
   return detail::suspend(endTimeoutMs);
 }

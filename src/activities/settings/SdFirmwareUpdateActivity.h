@@ -36,6 +36,8 @@ class SdFirmwareUpdateActivity : public Activity {
   void render(RenderLock&&) override;
   bool preventAutoSleep() override { return state == State::UPDATING || state == State::VALIDATING; }
   bool skipLoopDelay() override { return state == State::UPDATING; }
+  // The radio does not run while the flash is written.
+  RemoteUse remoteUse() const override { return RemoteUse::None; }
 
  private:
   State state = State::PICKING;

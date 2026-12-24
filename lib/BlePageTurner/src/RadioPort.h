@@ -5,6 +5,7 @@
 
 #include "BlePageTurner.h"
 #include "RadioPolicy.h"
+#include "ScreenKeys.h"
 
 // The radio as the runtime sees it. One implementation is linked into each build:
 // SdkRadio.cpp over the SDK's BleKeyboardHost and a FreeRTOS start task, NoRadio.cpp for
@@ -32,6 +33,7 @@ struct KeyPress {
   uint8_t keycode = 0;
   uint8_t mods = 0;
   bool pressed = true;
+  char ch = 0;  // the printable character it types, or 0
 };
 
 bool compiledIn();
@@ -51,6 +53,8 @@ bool scanning();
 void poll();
 bool popRaw(RawEdge& out);
 bool popKey(KeyPress& out);
+// The linked remote as a gamepad, as it is held now. False when it is not one.
+bool gamepad(PadState& out);
 bool armBondedReconnect(uint8_t policy, const char* priorityAddr);
 Peer linked();
 // durationMs 0 stops a scan.

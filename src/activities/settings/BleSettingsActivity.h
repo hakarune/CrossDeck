@@ -19,6 +19,8 @@ class BleSettingsActivity final : public UiListActivity {
 
   void onEnter() override;
   void loop() override;
+  // It pairs remotes and reads their raw presses itself.
+  RemoteUse remoteUse() const override { return RemoteUse::None; }
 
  private:
   int listCount() const override { return static_cast<int>(rows.size()); }

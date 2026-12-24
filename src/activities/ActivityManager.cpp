@@ -233,9 +233,13 @@ void ActivityManager::loop() {
   while (pendingAction != PendingAction::None) {
     // The page turner's radio gives its heap back before the next screen allocates. Its teardown
     // can span loop passes and runs outside the render lock.
-    if (pendingAction != PendingAction::ReplaceForSleep &&
-        !bleturner::beforeScreenChange(0, pendingActivity && pendingActivity->isReaderActivity())) {
-      return;
+    // Where screens take a remote too, the radio stays up from one to the next.
+    if (pendingAction != PendingAction::ReplaceForSleep) {
+      const RemoteUse next = nextRemoteUse();
+      if (!bleturner::beforeScreenChange(0, next == RemoteUse::Book,
+                                         next != RemoteUse::Book && next != RemoteUse::None)) {
+        return;
+      }
     }
     if (pendingAction == PendingAction::Pop) {
       RenderLock lock;
@@ -577,9 +581,44 @@ bool ActivityManager::remoteClick(const RemoteButton button) {
   return mappedInput.injectRemoteClick(button);
 }
 
-bool ActivityManager::isForegroundHomeShown() const {
-  return pendingAction == PendingAction::None && currentActivity && currentActivity->name == "Home" &&
+RemoteUse ActivityManager::remoteUse() const {
+  return pendingAction == PendingAction::None && currentActivity
+             ? remoteUseOver(*currentActivity, stackActivities.size())
+             : RemoteUse::None;
+}
+
+RemoteUse ActivityManager::remoteUseOver(const Activity& front, const size_t below) const {
+  for (size_t i = 0; i < below; ++i) {
+    if (stackActivities[i]->remoteUse() == RemoteUse::None) return RemoteUse::None;
+  }
+  return front.remoteUse();
+}
+
+void ActivityManager::remoteText(const RemoteTextKey key, const char character) {
+  if (remoteUse() != RemoteUse::Text) return;
+  // A keyboard types faster than the panel draws: the text must not change under a frame being built.
+  RenderLock lock;
+  currentActivity->onRemoteText(key, character);
+}
+
+RemoteUse ActivityManager::nextRemoteUse() const {
+  if (pendingAction == PendingAction::Pop) {
+    if (stackActivities.empty()) return RemoteUse::Screen;
+    return remoteUseOver(*stackActivities.back(), stackActivities.size() - 1);
+  }
+  if (!pendingActivity) return RemoteUse::None;
+  if (pendingAction != PendingAction::Push) return pendingActivity->remoteUse();  // the stack goes too
+  if (currentActivity && currentActivity->remoteUse() == RemoteUse::None) return RemoteUse::None;
+  return remoteUseOver(*pendingActivity, stackActivities.size());
+}
+
+bool ActivityManager::isForegroundShown() const {
+  return pendingAction == PendingAction::None && currentActivity &&
          paintedVisit.load(std::memory_order_acquire) == screenVisit;
+}
+
+bool ActivityManager::isForegroundHomeShown() const {
+  return isForegroundShown() && currentActivity->name == "Home";
 }
 
 bool ActivityManager::remoteShortcut(const bool readerMenu) {
