@@ -1,6 +1,6 @@
 # CrossDeck status
 
-Last updated: 2026-12-23. The owner reads this first.
+Last updated: 2026-12-24. The owner reads this first.
 
 ## Done
 
@@ -155,7 +155,7 @@ Last updated: 2026-12-23. The owner reads this first.
   image page bases. Both boards build and the host tests pass after the
   fixes. The rest are listed under "Known issues" below.
 
-- **Own version and updates.** CrossDeck has its own version (`0.6.0`,
+- **Own version and updates.** CrossDeck has its own version (`0.6.1`,
   `[crossdeck]` in `platformio.ini`), shown on the boot screen, Settings and
   About. Check for updates reads CrossDeck's GitHub releases and installs
   `crossdeck-<version>-<board>.bin`; release builds attach those names.
@@ -244,6 +244,10 @@ Last updated: 2026-12-23. The owner reads this first.
   you added by hand is not replaced by one from the font list, and uploading in
   the browser falls back to plain HTTP. The store now waits for the screen to
   finish drawing before it frees font memory, as CrossPoint's catalogs do.
+
+- **CrossDeck's own name and logo (0.6.1).** The boot screen and the default sleep
+  screen show CrossDeck and a shopping bag that is a bookshelf, in place of
+  CrossPoint's. Tried in the emulator as an X4 Pro.
 
 ## Not done yet
 
@@ -345,7 +349,7 @@ Last updated: 2026-12-23. The owner reads this first.
   them named `sleep.bmp`, sleep three times: that one shows each time. In Cards,
   Show it while asleep: the card shows instead. Return wallpapers: `sleep.bmp`
   from `.sleep` is back. Rename it: the pictures take turns.
-- Updates: About and the boot screen show "CrossDeck 0.6.0". Settings ->
+- Updates: About and the boot screen show "CrossDeck 0.6.1". Settings ->
   Check for updates with Wi-Fi says there is no newer version (or offers a
   newer CrossDeck release), never a CrossPoint one.
 - Store preset catalog: on a card with no `/.crossdeck/store/catalogs.json`,
