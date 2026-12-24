@@ -33,6 +33,12 @@ class HttpDownloader {
   // downloadToFile() and fail into their error UI instead.
   static constexpr uint32_t MIN_TLS_FREE_HEAP = 40000;
   static constexpr uint32_t MIN_TLS_MAX_ALLOC = 20000;
+  // Boards with PSRAM: malloc puts the session's large buffers there, so only
+  // the network stack's own small buffers have to come from internal RAM.
+  static constexpr uint32_t MIN_TLS_INTERNAL_WITH_PSRAM = 16000;
+
+  /** The floors above, for this board. Logs the numbers. */
+  static bool hasMemoryForTls();
 
   using Header = std::pair<std::string, std::string>;
 

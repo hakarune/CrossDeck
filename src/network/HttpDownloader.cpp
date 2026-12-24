@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Logging.h>
 #include <ResumableFetch.h>
+#include <esp_heap_caps.h>
 
 #include <algorithm>
 #include <functional>
@@ -93,6 +94,22 @@ HttpDownloader::DownloadError runGetSecure(const std::string& url, const std::st
 }
 
 }  // namespace
+
+bool HttpDownloader::hasMemoryForTls() {
+  const uint32_t freeInternal = ESP.getFreeHeap();
+#if defined(BOARD_HAS_PSRAM)
+  const uint32_t minFree = psramFound() ? MIN_TLS_INTERNAL_WITH_PSRAM : MIN_TLS_FREE_HEAP;
+#else
+  const uint32_t minFree = MIN_TLS_FREE_HEAP;
+#endif
+  // Whatever malloc can hand out: PSRAM counts where there is some.
+  const uint32_t largest = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+  const bool enough = freeInternal >= minFree && largest >= MIN_TLS_MAX_ALLOC;
+  LOG_INF("HTTP", "Memory for TLS: %s (%u internal free, %u largest internal, %u largest block)",
+          enough ? "ok" : "too low", static_cast<unsigned>(freeInternal), static_cast<unsigned>(ESP.getMaxAllocHeap()),
+          static_cast<unsigned>(largest));
+  return enough;
+}
 
 int HttpDownloader::lastStatus() { return g_lastStatus; }
 

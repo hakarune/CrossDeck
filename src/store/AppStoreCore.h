@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -24,7 +25,7 @@ constexpr const char* DEFAULT_CATALOG_URL =
 // major << 16 | minor. The catalog min_runtime strings compare against this.
 constexpr uint32_t RUNTIME_VERSION = (1u << 16) | 1u;
 
-// Upper bound for a catalog JSON file read into memory.
+// Upper bound for a catalog JSON file. It is read one app at a time.
 constexpr size_t MAX_CATALOG_BYTES = 128 * 1024;
 // Package limits: a catalog package is a zip of one app folder. The caps stop
 // a malformed archive from filling the card during extraction.
@@ -39,6 +40,7 @@ struct CatalogApp {
   std::string description;
   std::string version;
   std::string url;
+  std::string mirror;  // the same package elsewhere, tried when url fails
   std::string sha256;
   uint32_t size = 0;
   std::vector<std::string> tags;
@@ -69,8 +71,17 @@ struct InstalledApp {
   std::string minRuntime;
 };
 
-// Parses a catalog JSON file. On failure returns false and writes a short
-// reason into error. Required fields and value shapes follow app-store.md.
+// Where a catalog's text comes from: fills the buffer, returns 0 at the end.
+using CatalogSource = std::function<size_t(char* buffer, size_t length)>;
+
+// Reads a catalog and hands over its apps one by one, so that a board without
+// PSRAM never holds a long catalog. info gets everything but the apps. onApp
+// returns false to stop early, which is not an error. On failure returns false
+// and writes a short reason into error; apps seen until then may have been
+// handed over. Required fields and value shapes follow app-store.md.
+bool readCatalog(const CatalogSource& source, Catalog& info, const std::function<bool(CatalogApp&&)>& onApp,
+                 std::string& error);
+// The same for a catalog already in memory, apps included.
 bool parseCatalog(const char* json, size_t len, Catalog& out, std::string& error);
 bool parseCatalog(const std::string& json, Catalog& out, std::string& error);
 
@@ -91,8 +102,23 @@ bool equalsSha256(const std::string& expected, const std::string& actual);
 
 bool hasTag(const CatalogApp& app, const char* tag);
 
+// The store's categories. Tags beyond these (puzzle, board, wifi...) only
+// describe an app. An app with none of the tags below counts as Apps, so every
+// app is in some category.
+enum class Category : uint8_t { All, Games, Tools, Apps, Kids, Reading };
+constexpr int CATEGORY_COUNT = 6;
+bool inCategory(const std::vector<std::string>& tags, Category category);
+
+// Home's shelves of installed apps: "game", "kids", and "app" for everything
+// else, tools and reading helpers included, so each app opens from somewhere.
+bool onShelf(const std::vector<std::string>& tags, const std::string& shelf);
+
+// Titles in reading order: A to Z whatever the case.
+bool titleBefore(const std::string& a, const std::string& b);
+
 // Board capability check for catalog entries and manifest summaries.
-// `requires` supports touch, buttons and psram; an unknown word is reported as
+// `requires` supports touch, buttons and psram. An app that needs buttons also
+// runs on a touch board (spec 9.1). An unknown word is reported as
 // unsupported. minRuntime is major.minor (a ".0" patch is accepted); a minimum
 // with a non-zero patch can never be met because deck_version has no patch.
 bool isCompatible(const CatalogApp& app, bool hasTouch, bool hasButtons, bool hasPsram, uint32_t runtimeVersion,

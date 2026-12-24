@@ -19,20 +19,12 @@ homemenu::Shelves homemenu::loadShelves(const bool hasTouch) {
 #else
   const bool psram = false;
 #endif
-  // Catalogs write both "game" and "games".
-  const auto hasTag = [](const std::vector<std::string>& tags, const std::string& wanted) {
-    for (const std::string& raw : tags) {
-      const std::string tag = appstore::toLowerAscii(raw);
-      if (tag == wanted || tag == wanted + "s") return true;
-    }
-    return false;
-  };
   for (const appstore::InstalledApp& app : installed) {
     std::string reason;
     if (!appstore::isCompatible(app, hasTouch, buttons, psram, appstore::RUNTIME_VERSION, reason)) continue;
-    if (hasTag(app.tags, "game")) shelves.games = true;
-    if (hasTag(app.tags, "app")) shelves.apps = true;
-    if (hasTag(app.tags, "kids")) shelves.kids.push_back(ShelfApp{app.title, app.dir});
+    if (appstore::onShelf(app.tags, "game")) shelves.games = true;
+    if (appstore::onShelf(app.tags, "app")) shelves.apps = true;
+    if (appstore::onShelf(app.tags, "kids")) shelves.kids.push_back(ShelfApp{app.title, app.dir});
   }
   return shelves;
 }

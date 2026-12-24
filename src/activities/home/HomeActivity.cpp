@@ -493,6 +493,18 @@ void HomeActivity::loop() {
   }
 
   const auto swipe = mappedInput.wasSwipe();
+  if (!coverGridUi && (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down)) {
+    // A menu too long for the screen: a swipe turns its page.
+    const int rows = menuCount - menuBase();
+    const BaseTheme::MenuLayout layout = menuLayout();
+    if (layout.count < rows) {
+      const bool next = swipe == MappedInputManager::SwipeDir::Up;
+      const int row = next ? layout.first + layout.count : layout.first - 1;
+      selectorIndex = menuBase() + (row >= rows ? 0 : row < 0 ? rows - 1 : row);
+      requestUpdate();
+      return;
+    }
+  }
   if (swipe == MappedInputManager::SwipeDir::Up) {
     selectorIndex = ButtonNavigator::nextIndex(selectorIndex, menuCount);
     requestUpdate();
@@ -513,14 +525,13 @@ void HomeActivity::loop() {
   }
 
   if (kidsHomeMode) {
-    const int menuRowHeight = GUI.getMenuRowHeight(renderer);
+    const BaseTheme::MenuLayout layout = menuLayout();
     int menuRow = -1;
-    const auto menuTouch = mappedInput.rowTouch(menuRow, metrics.homeTopPadding,
-                                                menuRowHeight + metrics.menuSpacing, menuCount, 0, INT32_MAX,
-                                                menuRowHeight);
+    const auto menuTouch = mappedInput.rowTouch(menuRow, menuRect().y, layout.rowStep, layout.count, 0, INT32_MAX,
+                                                layout.rowHeight);
     if (menuTouch != MappedInputManager::RowTouch::None) {
       if (menuTouch != MappedInputManager::RowTouch::Down) {
-        selectorIndex = menuRow;
+        selectorIndex = layout.first + menuRow;
         haptic_feedback::touchAction();
         activateSelection();
       }
@@ -596,18 +607,14 @@ void HomeActivity::loop() {
     return;
   }
 
-  const int menuTop = metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset;
-  const int renderedMenuCount =
-      menuCount - (metrics.homeContinueReadingInMenu ? 0 : static_cast<int>(recentBooks.size()));
   int menuRow = -1;
-  // Row height from the theme, not the metrics table: RoundedRaff draws
-  // font-derived rows and the touch grid must match the visuals exactly.
-  const int menuRowHeight = GUI.getMenuRowHeight(renderer);
-  const auto menuTouch = mappedInput.rowTouch(menuRow, menuTop, menuRowHeight + metrics.menuSpacing, renderedMenuCount,
-                                              0, INT32_MAX, menuRowHeight);
+  // The theme's own layout, not the metrics table: the touch grid must match
+  // the rows as drawn.
+  const BaseTheme::MenuLayout layout = menuLayout();
+  const auto menuTouch = mappedInput.rowTouch(menuRow, menuRect().y, layout.rowStep, layout.count, 0, INT32_MAX,
+                                              layout.rowHeight);
   if (menuTouch != MappedInputManager::RowTouch::None) {
-    const int touchedIndex =
-        metrics.homeContinueReadingInMenu ? menuRow : menuRow + static_cast<int>(recentBooks.size());
+    const int touchedIndex = menuBase() + layout.first + menuRow;
     if (menuTouch != MappedInputManager::RowTouch::Down) {  // no touch-down highlight, as above
       selectorIndex = touchedIndex;
       haptic_feedback::touchAction();
@@ -621,17 +628,32 @@ void HomeActivity::loop() {
   }
 }
 
+int HomeActivity::menuBase() const {
+  if (kidsHomeMode || UITheme::getInstance().getMetrics().homeContinueReadingInMenu) return 0;
+  return static_cast<int>(recentBooks.size());
+}
+
+Rect HomeActivity::menuRect() const {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const Rect content = UITheme::getInstance().getContentArea(renderer);
+  int top = metrics.homeTopPadding;
+  if (!kidsHomeMode) top += metrics.homeCoverTileHeight + metrics.homeMenuTopOffset;
+  return Rect{content.x, top, content.width, renderer.getScreenHeight() - metrics.buttonHintsHeight - top};
+}
+
+BaseTheme::MenuLayout HomeActivity::menuLayout() const {
+  return GUI.menuLayout(renderer, menuRect().height, getMenuItemCount() - menuBase(), selectorIndex - menuBase());
+}
+
 void HomeActivity::render(RenderLock&&) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
   // Content columns clear the bezel insets on rounded panels. The header
   // self-insets in drawHeader, so only the cover/menu need it here.
   const Rect content = UITheme::getInstance().getContentArea(renderer);
 
   renderer.clearScreen();
   if (kidsHomeMode) {
-    const Rect content = UITheme::getInstance().getContentArea(renderer);
     GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.homeTopPadding - metrics.topPadding},
                    tr(STR_STORE_SHELF_KIDS), nullptr, false);
     std::vector<const char*> menuItems;
@@ -645,10 +667,7 @@ void HomeActivity::render(RenderLock&&) {
     menuItems.push_back(tr(STR_SETTINGS_TITLE));
     menuIcons.push_back(Settings);
     GUI.drawButtonMenu(
-        renderer,
-        Rect{content.x, metrics.homeTopPadding, content.width,
-             pageHeight - (metrics.headerHeight + metrics.homeTopPadding + metrics.verticalSpacing +
-                           metrics.buttonHintsHeight)},
+        renderer, menuRect(),
         static_cast<int>(menuItems.size()), selectorIndex,
         [&menuItems](int index) { return std::string(menuItems[index]); },
         [&menuIcons](int index) { return menuIcons[index]; });
@@ -787,12 +806,9 @@ void HomeActivity::render(RenderLock&&) {
   }
 
   GUI.drawButtonMenu(
-      renderer,
-      Rect{content.x, metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset, content.width,
-           pageHeight - (metrics.headerHeight + metrics.homeTopPadding + metrics.verticalSpacing +
-                         metrics.homeMenuTopOffset + metrics.buttonHintsHeight)},
+      renderer, menuRect(),
       static_cast<int>(menuItems.size()),
-      metrics.homeContinueReadingInMenu ? selectorIndex : selectorIndex - recentBooks.size(),
+      selectorIndex - menuBase(),
       [&menuItems](int index) { return std::string(menuItems[index]); },
       [&menuIcons](int index) { return menuIcons[index]; });
 

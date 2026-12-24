@@ -7,9 +7,8 @@
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "components/CoverGridHomeUi.h"
+#include "components/themes/BaseTheme.h"
 #include "util/ButtonNavigator.h"
-
-struct Rect;
 
 class HomeActivity final : public Activity {
   std::unique_ptr<CoverGridHomeUi> coverGridUi;
@@ -54,6 +53,10 @@ class HomeActivity final : public Activity {
   // Kids Home: only apps tagged kids fill the whole Home screen.
   bool kidsHomeMode = false;
   std::vector<homemenu::ShelfApp> kidsApps;
+  // The menu below the cover: selectorIndex of its first row, its place, rows.
+  int menuBase() const;
+  Rect menuRect() const;
+  BaseTheme::MenuLayout menuLayout() const;
 
   // Convert HomeMenuItem to menu index (used in onEnter). Unknown items fall
   // back to the Tools row, or the first row.

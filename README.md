@@ -4,7 +4,7 @@ E-reader firmware for the Xteink X4 Pro and X4: [CrossPoint Reader](docs/crosspo
 plus apps you add from the SD card, a store fed by catalogs you choose, and a
 faster screen.
 
-**Version 0.4.1**, based on CrossPoint's `develop` branch as of 2026-12-20. Made
+**Version 0.4.2**, based on CrossPoint's `develop` branch as of 2026-12-20. Made
 for the X4, X3 and X4 Pro; CrossPoint's other boards build and are released too,
 without CrossDeck's additions having been tried on them. What is done and what
 still needs trying on a device is in [docs/crossdeck/status.md](docs/crossdeck/status.md).

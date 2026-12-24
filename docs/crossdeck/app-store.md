@@ -53,6 +53,7 @@ Pages, any web server, or a file on the card.
 | `apps[].url` | yes | the package (below) |
 | `apps[].sha256` | yes | the package's SHA-256, in hex. A download that does not match is deleted and reported |
 | `apps[].size` | yes | the package's size in bytes, checked before and after download |
+| `apps[].mirror` | no | the same package at a second address, tried when `url` fails. The size and SHA-256 apply to both |
 | `apps[].tags`, `requires`, `min_runtime` | no | as in the manifest; apps the board cannot run are shown greyed with the reason |
 | the rest | no | the detail page |
 
@@ -79,15 +80,15 @@ with it.
 
 - **Catalogs**: the list of catalog links. Add one by typing it on the
   keyboard, or from the web page (below). Each can be removed.
-- **Browse**: every app from every catalog, filtered by tag (Games, Apps,
-  Kids...) and by what this board can run. The same id in two catalogs shows
-  once, from the catalog added first.
+- **Browse Apps**: every app from every catalog in the list, A to Z, in tabs
+  (All, Games, Tools, Apps, Kids, Reading) and numbered pages. The same id in
+  two catalogs shows once, from the catalog added first.
 - **Updates**: installed apps with a newer version in a catalog. Update one,
   or all.
 - **Installed**: everything in `/plugins/`, with Remove.
 
 Catalog links live in `/.crossdeck/store/catalogs.json`. Downloaded catalogs
-are cached there too, so Browse works without Wi-Fi until the next check.
+are cached there too, so Browse Apps can show them without Wi-Fi.
 
 ## From the computer
 
@@ -133,11 +134,23 @@ well, listing only entries that contain an `app.bin`.
   CrossPoint's normal disconnect and silent restart.
 - **Catalogs screen.** Activating a link shows Open Catalog and Remove
   Catalog. Open Catalog downloads and caches the catalog and opens its apps.
-- **Browse.** The first row cycles the tag filter (All, then Games, Apps, Kids,
-  Reading, Tools, and any other tags in the catalogs). Incompatible entries are
-  greyed with the reason (touch, buttons, PSRAM, minimum runtime, or an
-  unknown requirement). Activating an app downloads, verifies and installs it;
+- **Browse Apps.** Opening it reads every catalog link again, joining Wi-Fi if a
+  link needs it, and lists all their apps together. Leave the Wi-Fi screen with
+  Back to see what was read last time; so does a catalog that cannot be reached.
+  Incompatible entries are greyed with the reason (touch, buttons, PSRAM,
+  minimum runtime, or an unknown requirement). A touch screen satisfies
+  `buttons` too. Activating an app downloads, verifies and installs it;
   an installed app with a newer version is updated.
+- **Tabs and pages.** A tab shows only when it has apps. Apps holds what is
+  tagged `app` and everything not tagged `game`, `tool` or `kids`. Every store
+  list and shelf that is longer than the screen has a bar at the bottom:
+  previous, up to five page numbers, next. By touch, tap it or swipe. With
+  buttons, Down past the last row reaches Next and Up from the first row
+  reaches the tabs, where Confirm goes to the next tab; holding Up or Down
+  turns pages.
+- **Shelves.** Home's Games and Kids shelves list the apps with that tag. Its
+  Apps shelf lists what Browse has under Apps and Tools, so every installed app
+  is on a shelf.
 - **Updates.** Opening Updates refreshes every catalog link (Wi-Fi for HTTP
   links, card reads for local ones), then lists apps whose catalog version is
   newer than the installed manifest version. Update All and single updates use
@@ -159,9 +172,14 @@ well, listing only entries that contain an `app.bin`.
   bytes are refused because `ZipFile` only scans the last 1024 bytes for the
   end record.
 - **Network checks.** Before an HTTP catalog or package operation the store
-  releases the rebuildable SD-font caches and checks the `HttpDownloader` TLS
-  heap floor (`MIN_TLS_FREE_HEAP`, `MIN_TLS_MAX_ALLOC`); below it the store
-  reports a memory error instead of starting TLS.
+  releases the rebuildable SD-font caches and asks
+  `HttpDownloader::hasMemoryForTls()`; when it says no, the store reports a
+  memory error instead of starting TLS. With PSRAM the large TLS buffers go
+  there, so the floor for internal memory is lower than on the X4.
+- **Long catalogs.** A catalog is downloaded to the card, checked there and only
+  then replaces the last copy. It is read one app at a time, and Browse keeps
+  only what its rows show, since the X4 has about 80 KB free with Wi-Fi on. If a
+  list still does not fit, it stops there and a memory error says so.
 - **Package size.** A download stops as soon as the server's announced length
   differs from the catalog's `size` or more bytes than `size` arrive, and the
   temporary file is deleted; the SHA-256 and exact size are checked after.

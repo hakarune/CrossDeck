@@ -3556,13 +3556,13 @@ void CrossPointWebServer::handleStoreApi() const {
   JsonDocument doc;
   JsonArray catalogs = doc["catalogs"].to<JsonArray>();
   for (const std::string& url : urls) {
-    appstore::Catalog catalog;
-    std::string ignore;
-    const bool cached = appstore::loadCachedCatalog(url, catalog, ignore);
+    std::string name;
+    size_t apps = 0;
+    appstore::cachedCatalogInfo(url, name, apps);
     JsonObject obj = catalogs.add<JsonObject>();
     obj["url"] = url;
-    obj["name"] = cached ? catalog.name : "";
-    obj["apps"] = cached ? catalog.apps.size() : 0;
+    obj["name"] = name;
+    obj["apps"] = apps;
   }
   std::vector<appstore::InstalledApp> installed;
   appstore::loadInstalledApps(installed);

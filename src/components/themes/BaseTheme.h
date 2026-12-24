@@ -261,6 +261,16 @@ class BaseTheme {
   // grid from this, so hit bands always match the visuals (RoundedRaff derives
   // its row height from the font, not the metrics table).
   virtual int getMenuRowHeight(const GfxRenderer& renderer) const;
+  // How drawButtonMenu lays its rows out in a given height: closer together
+  // when there are many, and in pages when even that is not enough. Touch
+  // handling uses the same numbers.
+  struct MenuLayout {
+    int rowHeight;
+    int rowStep;
+    int first;  // first row on the page
+    int count;  // rows on the page
+  };
+  virtual MenuLayout menuLayout(const GfxRenderer& renderer, int height, int rowCount, int selectedIndex) const;
   // Also draws the wall clock opposite the battery when the user enabled
   // SETTINGS.clockShowInHeader and an RTC is present. On touch boards a
   // tappable back button leads the band (see HeaderBackTapTarget); root

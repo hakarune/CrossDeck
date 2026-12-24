@@ -2,6 +2,7 @@
 
 #include <I18n.h>
 
+#include <atomic>
 #include <deque>
 #include <functional>
 #include <string>
@@ -13,8 +14,17 @@
 
 // App store screens (docs/crossdeck/app-store.md) plus the shelf and tools
 // screens added by roadmap phase 4.
+//
+// A list that does not fit on one screen is split into fixed pages with a bar
+// of page numbers under it, and a screen can put category tabs above it. With
+// buttons: Down past the last row lands on Next, holding Up or Down turns the
+// page, and Up from the first row reaches the tabs. By touch: tap a number, an
+// arrow or a tab, or swipe.
 class StoreListActivity : public UiListActivity {
  protected:
+  static constexpr freeink::ui::ActionId ACTION_TAB = ACTION_USER;
+  static constexpr freeink::ui::ActionId ACTION_PAGE = ACTION_USER + 1;
+
   StoreListActivity(const char* name, GfxRenderer& renderer, MappedInputManager& mappedInput);
 
   bool busy_ = false;
@@ -37,12 +47,56 @@ class StoreListActivity : public UiListActivity {
   // when the reader is offline. On return the activity is back on screen.
   void withWifi(std::function<void()> action);
   bool readyForTls();
+  // The action did not run: no network was chosen, or there is no memory for it.
   virtual void onWifiCancelled();
+  // Reads every catalog again and keeps its copy on the card; returns how many
+  // worked, and the first error. Shows the busy message, which the caller clears.
+  int refreshCatalogs(const std::vector<std::string>& urls, std::string& firstError);
   static bool wifiConnected();
 
   void onExit() override;
   bool handleCustomInput() override;
+  bool handleButtons() override;
+  void navigateButtons() override;
+  void onRowAction(const freeink::ui::ActionEvent& event) override;
   void render(RenderLock&& lock) override;
+  void onEnter() override;
+
+  // Category tabs; none by default.
+  virtual int tabCount() const { return 0; }
+  virtual int activeTab() const { return 0; }
+  virtual const char* tabLabel(int index) const { return ""; }
+  virtual void selectTab(int index) {}
+  // Back to page 1 with the first row selected (the tabs keep the focus).
+  void resetPages();
+
+ private:
+  // Where the buttons are: a row, the tabs, or a cell of the page bar.
+  enum class Focus : uint8_t { Row, Tabs, Pages };
+  static constexpr int PAGE_PREVIOUS = -1;
+  static constexpr int PAGE_NEXT = -2;
+  static constexpr int PAGE_NUMBERS = 5;
+
+  // Written by the input loop, read by the render task, except pageCount_,
+  // pageFirst_ and pageRows_, which the render task measures.
+  std::atomic<Focus> focus_{Focus::Row};
+  std::atomic<int> pageCell_{PAGE_NEXT};
+  std::atomic<int> page_{0};
+  std::atomic<int> pageCount_{1};
+  std::atomic<int> pageFirst_{0};
+  std::atomic<int> pageRows_{0};
+
+  bool paged() const { return pageCount_.load() > 1; }
+  int firstNumber() const;
+  void goToPage(int page, bool keepFocus);
+  void openPageCell(int cell);
+  void stepTab(int direction);
+  void drawCell(UiScreen& screen, freeink::ui::Rect rect, const char* label, freeink::ui::BitmapRef icon,
+                freeink::ui::ActionId action, int value, bool current, bool focused);
+  void drawTabs(UiScreen& screen);
+  void drawPages(UiScreen& screen, freeink::ui::Rect band);
+  static void tabTrampoline(const freeink::ui::ActionEvent& event, void* user);
+  static void pageTrampoline(const freeink::ui::ActionEvent& event, void* user);
 };
 
 class StoreActivity final : public StoreListActivity {
@@ -83,23 +137,37 @@ class StoreBrowseActivity final : public StoreListActivity {
   StoreBrowseActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string onlyCatalogUrl,
                       std::string title);
   void onEnter() override;
+  void loop() override;
 
  private:
+  // Empty: every catalog in the list, read again when the screen opens. A
+  // catalog opened from the list has just been read.
   std::string onlyCatalogUrl_;
+  bool pendingCheck_ = false;
   std::string headerText_;
   std::vector<std::string> urls_;
-  std::vector<appstore::Catalog> catalogs_;
-  std::vector<appstore::InstalledApp> installed_;
-  std::vector<appstore::StoreApp> apps_;
-  std::vector<std::string> filterTags_;
-  size_t filterIndex_ = 0;
+  std::vector<appstore::BrowseApp> apps_;
+  // False when memory ran short and some apps are missing.
+  bool complete_ = true;
+  // Categories that have apps, All first; and the one on show.
+  std::vector<appstore::Category> categories_;
+  int category_ = 0;
+  // The rows' places in apps_.
+  std::vector<uint16_t> shown_;
   void reload();
-  void cycleFilter();
-  void installApp(appstore::CatalogApp app, const std::string& title, bool update);
+  void showCategory();
+  void installApp(appstore::CatalogApp app, bool update);
+  void startCheck();
+  void refreshAll();
+  void onWifiCancelled() override;
   int listCount() const override { return static_cast<int>(rows_.size()); }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   void onBackButton() override { finish(); }
+  int tabCount() const override { return static_cast<int>(categories_.size()); }
+  int activeTab() const override { return category_; }
+  const char* tabLabel(int index) const override;
+  void selectTab(int index) override;
   const char* headerTitle() const override { return headerText_.c_str(); }
 };
 
@@ -111,14 +179,13 @@ class StoreUpdatesActivity final : public StoreListActivity {
 
  private:
   std::vector<std::string> urls_;
-  std::vector<appstore::Catalog> catalogs_;
-  std::vector<appstore::InstalledApp> installed_;
-  std::vector<appstore::StoreApp> updates_;
+  std::vector<appstore::UpdateApp> updates_;
   bool pendingCheck_ = false;
   std::string lastError_;
   bool anyChecked_ = false;
   void startCheck();
   void refreshAll();
+  void collect();
   void reload();
   void installUpdates(std::vector<appstore::CatalogApp> apps);
   int listCount() const override { return static_cast<int>(rows_.size()); }

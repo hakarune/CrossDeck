@@ -538,7 +538,7 @@ An app is a folder in one of CrossPoint's plugin roots (`/plugins/`,
 | `description` | yes | one sentence |
 | `id` | for the store | reverse-DNS, never changes |
 | `version` | for the store | `major.minor.patch` |
-| `requires` | no | any of `touch`, `buttons`, `psram`. A board without one does not offer the app. An unknown word means "not runnable here" |
+| `requires` | no | any of `touch`, `buttons`, `psram`. A board without one does not offer the app; a touch screen counts as `buttons` too, since it can do everything the keys do. An unknown word means "not runnable here" |
 | `tags` | no | **CrossDeck:** which shelves list it: `game`, `app`, `kids`, `reading`, `tool`, and any others a shelf asks for; `launcher` marks a home launcher app (4.3) |
 | `website`, `authors`, `contributors`, `icon` | no | for the store's detail page |
 | `deck` | no | **CrossDeck:** `min_runtime`, the lowest `deck_version` it needs |

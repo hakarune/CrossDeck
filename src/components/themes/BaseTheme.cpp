@@ -776,21 +776,37 @@ void BaseTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std:
 
 int BaseTheme::getMenuRowHeight(const GfxRenderer&) const { return UITheme::getInstance().getMetrics().menuRowHeight; }
 
+BaseTheme::MenuLayout BaseTheme::menuLayout(const GfxRenderer& renderer, const int height, const int rowCount,
+                                            const int selectedIndex) const {
+  constexpr int MIN_ROW_STEP = 40;
+  const int spacing = UITheme::getInstance().getMetrics().menuSpacing;
+  MenuLayout layout{getMenuRowHeight(renderer), 0, 0, rowCount};
+  layout.rowStep = layout.rowHeight + spacing;
+  if (rowCount <= 0 || rowCount * layout.rowStep - spacing <= height) return layout;
+  constexpr int TIGHT_SPACING = 4;
+  layout.rowStep = std::min(layout.rowStep, std::max(MIN_ROW_STEP, (height + TIGHT_SPACING) / rowCount));
+  layout.rowHeight = layout.rowStep - TIGHT_SPACING;
+  const int perPage = std::max(1, (height + TIGHT_SPACING) / layout.rowStep);
+  layout.first = std::max(0, selectedIndex) / perPage * perPage;
+  layout.count = std::min(perPage, rowCount - layout.first);
+  return layout;
+}
+
 void BaseTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
                                const std::function<std::string(int index)>& buttonLabel,
                                const std::function<UIIcon(int index)>& rowIcon) const {
-  for (int i = 0; i < buttonCount; ++i) {
-    const int tileY = BaseMetrics::values.verticalSpacing + rect.y +
-                      static_cast<int>(i) * (BaseMetrics::values.menuRowHeight + BaseMetrics::values.menuSpacing);
+  const MenuLayout layout = menuLayout(renderer, rect.height, buttonCount, selectedIndex);
+  for (int i = layout.first; i < layout.first + layout.count; ++i) {
+    const int tileY = rect.y + (i - layout.first) * layout.rowStep;
 
     const bool selected = selectedIndex == i;
 
     if (selected) {
       renderer.fillRect(rect.x + BaseMetrics::values.contentSidePadding, tileY,
-                        rect.width - BaseMetrics::values.contentSidePadding * 2, BaseMetrics::values.menuRowHeight);
+                        rect.width - BaseMetrics::values.contentSidePadding * 2, layout.rowHeight);
     } else {
       renderer.drawRect(rect.x + BaseMetrics::values.contentSidePadding, tileY,
-                        rect.width - BaseMetrics::values.contentSidePadding * 2, BaseMetrics::values.menuRowHeight);
+                        rect.width - BaseMetrics::values.contentSidePadding * 2, layout.rowHeight);
     }
 
     std::string labelStr = buttonLabel(i);
@@ -799,7 +815,7 @@ void BaseTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount
     const int textX = rect.x + (rect.width - textWidth) / 2;
     const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
     const int textY =
-        tileY + (BaseMetrics::values.menuRowHeight - lineHeight) / 2;  // vertically centered assuming y is top of text
+        tileY + (layout.rowHeight - lineHeight) / 2;  // vertically centered assuming y is top of text
     // Invert text when the tile is selected, to contrast with the filled background
     renderer.drawText(UI_10_FONT_ID, textX, textY, label, selectedIndex != i);
   }

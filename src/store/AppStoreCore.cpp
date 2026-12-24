@@ -18,6 +18,7 @@ constexpr size_t MAX_URL = 512;
 constexpr size_t MAX_TEXT = 2048;
 constexpr size_t MAX_TAGS = 32;
 constexpr size_t MAX_APPS = 512;
+constexpr size_t MAX_APP_JSON = 16 * 1024;
 
 std::string trimCopy(const char* s) {
   if (!s) return {};
@@ -127,7 +128,8 @@ bool checkRequirements(const std::vector<std::string>& requiresList, bool hasTou
         return false;
       }
     } else if (req == "buttons") {
-      if (!hasButtons) {
+      // Taps work wherever buttons do, so a touch board needs no keys for this.
+      if (!hasButtons && !hasTouch) {
         reason = "Needs buttons";
         return false;
       }
@@ -153,6 +155,132 @@ bool checkRequirements(const std::vector<std::string>& requiresList, bool hasTou
       reason = "Needs runtime " + minRuntime;
       return false;
     }
+  }
+  return true;
+}
+
+// Walks JSON text as it arrives and copies out one value at a time. It only
+// finds where a value ends; the JSON library then checks the value itself.
+class JsonWalker {
+ public:
+  explicit JsonWalker(const CatalogSource& source) : source_(source) {}
+
+  // The next character that is not white space, or -1 at the end. Not taken.
+  int peek() {
+    for (int c = current(); ; c = current()) {
+      if (c != ' ' && c != '\t' && c != '\r' && c != '\n') return c;
+      ++pos_;
+    }
+  }
+
+  bool take(const char wanted) {
+    if (peek() != wanted) return false;
+    ++pos_;
+    return true;
+  }
+
+  // Copies the next value into out, or skips it when out is null.
+  bool value(std::string* out, const size_t limit) {
+    if (out) out->clear();
+    size_t length = 0;
+    int depth = 0;
+    bool quoted = false;
+    bool escaped = false;
+    peek();
+    while (true) {
+      const int c = current();
+      const bool ends = c < 0 || c == ',' || c == '}' || c == ']' || c == ':' || c == ' ' || c == '\t' || c == '\r' ||
+                        c == '\n';
+      if (!quoted && depth == 0 && ends) return length > 0;
+      if (c < 0 || length >= limit) return false;
+      ++pos_;
+      ++length;
+      if (out) out->push_back(static_cast<char>(c));
+      if (quoted) {
+        if (escaped) {
+          escaped = false;
+        } else if (c == '\\') {
+          escaped = true;
+        } else if (c == '"') {
+          quoted = false;
+          if (depth == 0) return true;
+        }
+      } else if (c == '"') {
+        quoted = true;
+      } else if (c == '{' || c == '[') {
+        ++depth;
+      } else if (c == '}' || c == ']') {
+        if (--depth == 0) return true;
+      }
+    }
+  }
+
+ private:
+  int current() {
+    if (pos_ == length_) {
+      length_ = source_(buffer_, sizeof(buffer_));
+      pos_ = 0;
+      if (length_ == 0) return -1;
+    }
+    return static_cast<unsigned char>(buffer_[pos_]);
+  }
+
+  const CatalogSource& source_;
+  char buffer_[256];
+  size_t pos_ = 0;
+  size_t length_ = 0;
+};
+
+bool readApp(JsonObjectConst item, CatalogApp& app, std::string& error) {
+  bool present = false;
+  if (!readString(item["id"], MAX_ID, app.id, &present) || !present || !isValidAppId(app.id)) {
+    error = "invalid app id";
+    return false;
+  }
+  if (!readString(item["title"], MAX_TITLE, app.title, &present) || !present || app.title.empty()) {
+    error = "app title missing";
+    return false;
+  }
+  if (!readString(item["description"], MAX_DESCRIPTION, app.description, &present) || !present ||
+      app.description.empty()) {
+    error = "app description missing";
+    return false;
+  }
+  uint32_t ver[3];
+  if (!readString(item["version"], 32, app.version, &present) || !present || !parseVersion(app.version, ver)) {
+    error = "invalid app version";
+    return false;
+  }
+  if (!readString(item["url"], MAX_URL, app.url, &present) || !present || !isValidPackageUrl(app.url)) {
+    error = "invalid app url";
+    return false;
+  }
+  if (!readString(item["mirror"], MAX_URL, app.mirror) || (!app.mirror.empty() && !isValidPackageUrl(app.mirror))) {
+    error = "invalid app mirror";
+    return false;
+  }
+  if (!readString(item["sha256"], 64, app.sha256, &present) || !present || !isValidSha256(app.sha256)) {
+    error = "invalid app sha256";
+    return false;
+  }
+  if (!item["size"].is<uint32_t>() || item["size"].as<uint32_t>() == 0) {
+    error = "invalid app size";
+    return false;
+  }
+  app.size = item["size"].as<uint32_t>();
+  if (!readStringArray(item["tags"], MAX_TAGS, 32, app.tags)) {
+    error = "invalid app tags";
+    return false;
+  }
+  if (!readStringArray(item["requires"], MAX_TAGS, 32, app.requiresList)) {
+    error = "invalid app requires";
+    return false;
+  }
+  if (!readString(item["min_runtime"], 32, app.minRuntime) || !readString(item["icon"], MAX_URL, app.icon) ||
+      !readString(item["website"], MAX_URL, app.website) || !readString(item["changes"], MAX_TEXT, app.changes) ||
+      !readStringArray(item["authors"], MAX_TAGS, 128, app.authors)) {
+    error = "invalid optional app field";
+    return false;
   }
   return true;
 }
@@ -236,108 +364,124 @@ bool hasTag(const CatalogApp& app, const char* tag) {
   return false;
 }
 
-bool parseCatalog(const char* json, const size_t len, Catalog& out, std::string& error) {
-  out = Catalog{};
+bool readCatalog(const CatalogSource& source, Catalog& info, const std::function<bool(CatalogApp&&)>& onApp,
+                 std::string& error) {
+  info = Catalog{};
   error.clear();
-  if (!json || len == 0) {
-    error = "empty catalog";
+  const auto fail = [&error](const char* reason) {
+    error = reason;
     return false;
+  };
+  constexpr const char* BAD_JSON = "catalog is not valid JSON";
+  JsonWalker json(source);
+  if (json.peek() < 0) return fail("empty catalog");
+  if (!json.take('{')) return fail("catalog root must be an object");
+  std::string text;
+  size_t apps = 0;
+  bool hasApps = false;
+  bool more = !json.take('}');
+  while (more) {
+    std::string key;
+    if (json.peek() != '"' || !json.value(&key, 64) || !json.take(':')) return fail(BAD_JSON);
+    if (key == "\"apps\"") {
+      if (hasApps || !json.take('[')) return fail("catalog apps missing");
+      hasApps = true;
+      bool moreApps = !json.take(']');
+      while (moreApps) {
+        if (json.peek() != '{') return fail(json.peek() < 0 ? BAD_JSON : "app entry must be an object");
+        if (++apps > MAX_APPS) return fail("too many apps");
+        if (!json.value(&text, MAX_APP_JSON)) return fail(BAD_JSON);
+        CatalogApp app;
+        {
+          JsonDocument doc;
+          if (deserializeJson(doc, text)) return fail(BAD_JSON);
+          if (!readApp(doc.as<JsonObjectConst>(), app, error)) return false;
+        }
+        if (!onApp(std::move(app))) return true;
+        moreApps = json.take(',');
+        if (!moreApps && !json.take(']')) return fail(BAD_JSON);
+      }
+    } else if (key == "\"catalog\"" || key == "\"name\"" || key == "\"description\"" || key == "\"homepage\"") {
+      JsonDocument doc;
+      if (!json.value(&text, MAX_APP_JSON) || deserializeJson(doc, text)) return fail(BAD_JSON);
+      const JsonVariantConst value = doc.as<JsonVariantConst>();
+      if (key == "\"catalog\"") {
+        info.format = value | -1;
+        if (info.format != 1) return fail("unsupported catalog format");
+      } else if (key == "\"name\"") {
+        if (!readString(value, MAX_TITLE, info.name)) return fail("catalog name missing");
+      } else if (!(key == "\"homepage\"" ? readString(value, MAX_URL, info.homepage)
+                                         : readString(value, MAX_DESCRIPTION, info.description))) {
+        return fail("catalog fields invalid");
+      }
+    } else if (!json.value(nullptr, MAX_CATALOG_BYTES)) {
+      return fail(BAD_JSON);
+    }
+    more = json.take(',');
+    if (!more && !json.take('}')) return fail(BAD_JSON);
   }
-  JsonDocument doc;
-  const DeserializationError err = deserializeJson(doc, json, len);
-  if (err) {
-    error = "catalog is not valid JSON";
-    return false;
-  }
-  if (!doc.is<JsonObjectConst>()) {
-    error = "catalog root must be an object";
-    return false;
-  }
-  const int format = doc["catalog"] | -1;
-  if (format != 1) {
-    error = "unsupported catalog format";
-    return false;
-  }
-  out.format = format;
-  if (!readString(doc["name"], MAX_TITLE, out.name) || out.name.empty()) {
-    error = "catalog name missing";
-    return false;
-  }
-  if (!readString(doc["description"], MAX_DESCRIPTION, out.description) ||
-      !readString(doc["homepage"], MAX_URL, out.homepage)) {
-    error = "catalog fields invalid";
-    return false;
-  }
-  JsonArrayConst apps = doc["apps"].as<JsonArrayConst>();
-  if (doc["apps"].isNull() || apps.isNull() || !doc["apps"].is<JsonArrayConst>()) {
-    error = "catalog apps missing";
-    return false;
-  }
-  if (apps.size() > MAX_APPS) {
-    error = "too many apps";
-    return false;
-  }
-  out.apps.reserve(apps.size());
-  for (JsonVariantConst item : apps) {
-    if (!item.is<JsonObjectConst>()) {
-      error = "app entry must be an object";
-      return false;
-    }
-    CatalogApp app;
-    bool present = false;
-    if (!readString(item["id"], MAX_ID, app.id, &present) || !present || !isValidAppId(app.id)) {
-      error = "invalid app id";
-      return false;
-    }
-    if (!readString(item["title"], MAX_TITLE, app.title, &present) || !present || app.title.empty()) {
-      error = "app title missing";
-      return false;
-    }
-    if (!readString(item["description"], MAX_DESCRIPTION, app.description, &present) || !present ||
-        app.description.empty()) {
-      error = "app description missing";
-      return false;
-    }
-    uint32_t ver[3];
-    if (!readString(item["version"], 32, app.version, &present) || !present || !parseVersion(app.version, ver)) {
-      error = "invalid app version";
-      return false;
-    }
-    if (!readString(item["url"], MAX_URL, app.url, &present) || !present || !isValidPackageUrl(app.url)) {
-      error = "invalid app url";
-      return false;
-    }
-    if (!readString(item["sha256"], 64, app.sha256, &present) || !present || !isValidSha256(app.sha256)) {
-      error = "invalid app sha256";
-      return false;
-    }
-    if (!item["size"].is<uint32_t>() || item["size"].as<uint32_t>() == 0) {
-      error = "invalid app size";
-      return false;
-    }
-    app.size = item["size"].as<uint32_t>();
-    if (!readStringArray(item["tags"], MAX_TAGS, 32, app.tags)) {
-      error = "invalid app tags";
-      return false;
-    }
-    if (!readStringArray(item["requires"], MAX_TAGS, 32, app.requiresList)) {
-      error = "invalid app requires";
-      return false;
-    }
-    if (!readString(item["min_runtime"], 32, app.minRuntime) || !readString(item["icon"], MAX_URL, app.icon) ||
-        !readString(item["website"], MAX_URL, app.website) || !readString(item["changes"], MAX_TEXT, app.changes) ||
-        !readStringArray(item["authors"], MAX_TAGS, 128, app.authors)) {
-      error = "invalid optional app field";
-      return false;
-    }
-    out.apps.push_back(std::move(app));
-  }
+  if (info.format != 1) return fail("unsupported catalog format");
+  if (info.name.empty()) return fail("catalog name missing");
+  if (!hasApps) return fail("catalog apps missing");
+  return true;
+}
+
+bool parseCatalog(const char* json, const size_t len, Catalog& out, std::string& error) {
+  std::vector<CatalogApp> apps;
+  size_t at = 0;
+  const auto source = [&](char* buffer, const size_t length) {
+    const size_t count = json ? std::min(length, len - at) : 0;
+    if (count > 0) std::memcpy(buffer, json + at, count);
+    at += count;
+    return count;
+  };
+  const auto keep = [&apps](CatalogApp&& app) {
+    apps.push_back(std::move(app));
+    return true;
+  };
+  if (!readCatalog(source, out, keep, error)) return false;
+  out.apps = std::move(apps);
   return true;
 }
 
 bool parseCatalog(const std::string& json, Catalog& out, std::string& error) {
   return parseCatalog(json.data(), json.size(), out, error);
 }
+
+bool inCategory(const std::vector<std::string>& tags, const Category category) {
+  bool game = false, tool = false, app = false, kids = false, reading = false;
+  for (const std::string& raw : tags) {
+    const std::string tag = toLowerAscii(raw);
+    if (tag == "game" || tag == "games") game = true;
+    if (tag == "tool" || tag == "tools") tool = true;
+    if (tag == "app" || tag == "apps") app = true;
+    if (tag == "kids") kids = true;
+    if (tag == "reading") reading = true;
+  }
+  switch (category) {
+    case Category::All:
+      return true;
+    case Category::Games:
+      return game;
+    case Category::Tools:
+      return tool;
+    case Category::Apps:
+      return app || (!game && !tool && !kids);
+    case Category::Kids:
+      return kids;
+    case Category::Reading:
+      return reading;
+  }
+  return false;
+}
+
+bool onShelf(const std::vector<std::string>& tags, const std::string& shelf) {
+  if (shelf == "game") return inCategory(tags, Category::Games);
+  if (shelf == "kids") return inCategory(tags, Category::Kids);
+  return inCategory(tags, Category::Apps) || inCategory(tags, Category::Tools);
+}
+
+bool titleBefore(const std::string& a, const std::string& b) { return toLowerAscii(a) < toLowerAscii(b); }
 
 bool isCompatible(const CatalogApp& app, const bool hasTouch, const bool hasButtons, const bool hasPsram,
                   const uint32_t runtimeVersion, std::string& reason) {

@@ -51,6 +51,84 @@ TEST(AppStoreCatalog, ParsesAValidCatalog) {
   EXPECT_EQ(app.tags, (std::vector<std::string>{"game", "kids"}));
   EXPECT_EQ(app.minRuntime, "1.0");
   EXPECT_EQ(app.authors, (std::vector<std::string>{"Ace Elliott"}));
+  EXPECT_TRUE(app.mirror.empty());
+}
+
+TEST(AppStoreCatalog, MirrorIsOptionalButChecked) {
+  const std::string text = kValidCatalog;
+  const std::string at = "\"authors\":";
+  Catalog out;
+  std::string error;
+  const auto with = [&](const std::string& mirror) {
+    std::string copy = text;
+    return copy.replace(copy.find(at), 0, "\"mirror\": \"" + mirror + "\", ");
+  };
+  ASSERT_TRUE(parseCatalog(with("https://mirror.example/mancala-1.0.2.zip"), out, error)) << error;
+  EXPECT_EQ(out.apps[0].mirror, "https://mirror.example/mancala-1.0.2.zip");
+  EXPECT_FALSE(parseCatalog(with("ftp://mirror.example/mancala.zip"), out, error));
+}
+
+TEST(AppStoreCatalog, ReadsPiecewiseAndInAnyOrder) {
+  // Keys the store does not know, apps before the name, brackets and quotes
+  // inside strings.
+  std::string text = R"({"x":[{"a":"]}\""},1.5,null],"apps":[)";
+  for (int i = 0; i < 3; ++i) {
+    text += (i ? "\n, " : "") + std::string(R"({"id":"app)") + std::to_string(i) +
+            R"(","title":"T","description":"a \"}],{\\","version":"1.0.0","url":"/a.zip","size":1,"sha256":")" +
+            std::string(64, 'a') + "\"}";
+  }
+  text += R"( ] , "name" : "N", "y":true,"catalog":1 } )";
+  for (const size_t step : {size_t{1}, size_t{7}, size_t{4096}}) {
+    size_t at = 0;
+    const auto source = [&](char* buffer, const size_t length) {
+      const size_t count = std::min({step, length, text.size() - at});
+      text.copy(buffer, count, at);
+      at += count;
+      return count;
+    };
+    std::vector<std::string> ids;
+    Catalog info;
+    std::string error;
+    ASSERT_TRUE(readCatalog(
+        source, info,
+        [&](CatalogApp&& app) {
+          EXPECT_EQ(app.description, "a \"}],{\\");
+          ids.push_back(app.id);
+          return true;
+        },
+        error))
+        << error;
+    EXPECT_EQ(ids, (std::vector<std::string>{"app0", "app1", "app2"}));
+    EXPECT_EQ(info.name, "N");
+  }
+  // Every cut-off copy is refused, as after a broken download.
+  Catalog out;
+  std::string error;
+  const size_t whole = text.rfind('}') + 1;
+  for (size_t length = 0; length < whole; ++length) {
+    EXPECT_FALSE(parseCatalog(text.substr(0, length), out, error)) << length;
+  }
+}
+
+TEST(AppStoreCatalog, StopsWhenToldTo) {
+  const std::string text = kValidCatalog;
+  size_t at = 0;
+  int seen = 0;
+  Catalog info;
+  std::string error;
+  EXPECT_TRUE(readCatalog(
+      [&](char* buffer, const size_t length) {
+        const size_t count = text.copy(buffer, length, at);
+        at += count;
+        return count;
+      },
+      info,
+      [&](CatalogApp&&) {
+        ++seen;
+        return false;
+      },
+      error));
+  EXPECT_EQ(seen, 1);
 }
 
 TEST(AppStoreCatalog, RejectsMalformedCatalogs) {
@@ -130,7 +208,10 @@ TEST(AppStoreCatalog, Compatibility) {
   EXPECT_TRUE(isCompatible(app, true, false, false, RUNTIME_VERSION, reason));
   app.requiresList = {"buttons"};
   EXPECT_TRUE(isCompatible(app, true, true, false, RUNTIME_VERSION, reason));
-  EXPECT_FALSE(isCompatible(app, true, false, false, RUNTIME_VERSION, reason));
+  // The X4 Pro has no Confirm key: its taps are the buttons.
+  EXPECT_TRUE(isCompatible(app, true, false, false, RUNTIME_VERSION, reason));
+  EXPECT_TRUE(reason.empty());
+  EXPECT_FALSE(isCompatible(app, false, false, false, RUNTIME_VERSION, reason));
   app.requiresList = {"psram"};
   EXPECT_FALSE(isCompatible(app, true, true, false, RUNTIME_VERSION, reason));
   EXPECT_TRUE(isCompatible(app, true, true, true, RUNTIME_VERSION, reason));
@@ -144,11 +225,41 @@ TEST(AppStoreCatalog, Compatibility) {
   app.minRuntime = "1.0.1";
   EXPECT_FALSE(isCompatible(app, false, true, false, RUNTIME_VERSION, reason));
   app.minRuntime = "1.1";
+  EXPECT_TRUE(isCompatible(app, false, true, false, RUNTIME_VERSION, reason));
+  app.minRuntime = "1.99";
   EXPECT_FALSE(isCompatible(app, false, true, false, RUNTIME_VERSION, reason));
   app.minRuntime = "2.0";
   EXPECT_FALSE(isCompatible(app, false, true, false, RUNTIME_VERSION, reason));
   app.minRuntime = "x";
   EXPECT_FALSE(isCompatible(app, false, true, false, RUNTIME_VERSION, reason));
+}
+
+TEST(AppStoreCatalog, Categories) {
+  using Tags = std::vector<std::string>;
+  EXPECT_TRUE(inCategory(Tags{"Games", "kids"}, Category::Games));
+  EXPECT_TRUE(inCategory(Tags{"game", "kids"}, Category::Kids));
+  EXPECT_FALSE(inCategory(Tags{"game", "kids"}, Category::Apps));
+  EXPECT_TRUE(inCategory(Tags{"tool", "wifi"}, Category::Tools));
+  EXPECT_FALSE(inCategory(Tags{"tool", "wifi"}, Category::Apps));
+  EXPECT_TRUE(inCategory(Tags{"app", "tools"}, Category::Tools));
+  EXPECT_TRUE(inCategory(Tags{"app", "tools"}, Category::Apps));
+  // Neither a game nor a tool, or no tags at all: still listed.
+  EXPECT_TRUE(inCategory(Tags{"reading", "wifi"}, Category::Apps));
+  EXPECT_TRUE(inCategory(Tags{"reading", "wifi"}, Category::Reading));
+  EXPECT_TRUE(inCategory(Tags{}, Category::Apps));
+  EXPECT_TRUE(inCategory(Tags{}, Category::All));
+}
+
+TEST(AppStoreCatalog, EveryInstalledAppIsOnAShelf) {
+  for (const std::vector<std::string>& tags : std::vector<std::vector<std::string>>{
+           {"game"}, {"kids"}, {"app"}, {"tool", "drawing"}, {"reading"}, {"puzzle"}, {}}) {
+    EXPECT_TRUE(onShelf(tags, "game") || onShelf(tags, "app") || onShelf(tags, "kids"));
+  }
+  EXPECT_TRUE(onShelf({"tool", "drawing"}, "app"));
+  EXPECT_FALSE(onShelf({"game", "puzzle"}, "app"));
+  EXPECT_FALSE(onShelf({"kids"}, "app"));
+  EXPECT_TRUE(titleBefore("apple", "Banana"));
+  EXPECT_FALSE(titleBefore("banana", "Apple"));
 }
 
 TEST(AppStoreCatalog, ZipPathRules) {

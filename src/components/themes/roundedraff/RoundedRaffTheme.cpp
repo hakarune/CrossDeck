@@ -139,6 +139,16 @@ int RoundedRaffTheme::getMenuRowHeight(const GfxRenderer& renderer) const {
   return renderer.getLineHeight(kTitleFontId) + 20;  // 10px top + 10px bottom
 }
 
+BaseTheme::MenuLayout RoundedRaffTheme::menuLayout(const GfxRenderer& renderer, const int height, const int rowCount,
+                                                   const int selectedIndex) const {
+  // The pages drawButtonMenu makes.
+  const int rowHeight = getMenuRowHeight(renderer);
+  const int rowStep = rowHeight + kSelectableRowGap;
+  const int perPage = std::max(1, height / rowStep);
+  const int first = std::max(0, selectedIndex) / perPage * perPage;
+  return {rowHeight, rowStep, first, std::max(0, std::min(perPage, rowCount - first))};
+}
+
 void RoundedRaffTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
                                       const std::function<std::string(int index)>& buttonLabel,
                                       const std::function<UIIcon(int index)>& rowIcon) const {

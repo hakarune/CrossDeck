@@ -10,16 +10,31 @@
 // package downloads for the app store.
 namespace appstore {
 
-struct StoreApp {
-  CatalogApp app;
-  std::string catalogUrl;
-  std::string catalogName;
-  bool installed = false;
-  std::string installedVersion;
-  std::string installedDir;
-  bool compatible = true;
+// An app in the Browse list: what its row needs and no more, because a list can
+// be long. findCachedApp gives the rest.
+struct BrowseApp {
+  std::string id;
+  std::string title;
+  std::string description;
   std::string incompatibleReason;
+  uint8_t catalog = 0;     // its place in the list of links
+  uint8_t categories = 0;  // a bit for each Category
+  bool compatible = true;
+  bool installed = false;
   bool updateAvailable = false;
+
+  bool in(const Category category) const { return (categories & (1u << static_cast<uint8_t>(category))) != 0; }
+};
+
+struct UpdateApp {
+  CatalogApp app;
+  std::string installedVersion;
+};
+
+struct Board {
+  bool touch = false;
+  bool buttons = false;
+  bool psram = false;
 };
 
 bool isValidCatalogUrl(const std::string& url, std::string& error);
@@ -31,30 +46,25 @@ bool saveCatalogLinks(const std::vector<std::string>& urls, std::string& error);
 bool addCatalogLink(const std::string& url, std::string& error);
 bool removeCatalogLink(size_t index, std::string& error);
 
-// Reads a catalog from an http(s) URL (using the Wi-Fi connection) or from an
-// SD path starting with '/'. Nothing is sent except the catalog GET.
-bool fetchCatalogText(const std::string& url, std::string& out, std::string& error);
-// Fetches, parses and caches the catalog file; on success out is filled.
-bool refreshCatalog(const std::string& url, Catalog& out, std::string& error);
-// Reads the cached copy saved by refreshCatalog.
-bool loadCachedCatalog(const std::string& url, Catalog& out, std::string& error);
+// Copies a catalog from an http(s) URL (using the Wi-Fi connection) or from an
+// SD path starting with '/' to the cache, if all of it can be read. Nothing is
+// sent except the catalog GET. info gets everything but the apps.
+bool refreshCatalog(const std::string& url, Catalog& info, std::string& error);
+// Name and number of apps of the copy saved by refreshCatalog.
+bool cachedCatalogInfo(const std::string& url, std::string& name, size_t& apps);
+// One app's whole entry from that copy.
+bool findCachedApp(const std::string& url, const std::string& id, CatalogApp& out, std::string& error);
 
-// Every app from the given catalogs, deduplicated by id (the first catalog
-// wins), with installed/update/compatibility state filled in. onlyCatalogUrl
-// limits the list to one catalog when non-empty. tagFilter is empty for all or
-// a tag name (game, app, kids, reading, tool, ...).
-std::vector<StoreApp> collectBrowse(const std::vector<std::string>& urls, const std::vector<Catalog>& catalogs,
-                                    const std::vector<InstalledApp>& installed, const std::string& onlyCatalogUrl,
-                                    const std::string& tagFilter, bool hasTouch, bool hasButtons, bool hasPsram);
-std::vector<StoreApp> collectUpdates(const std::vector<std::string>& urls, const std::vector<Catalog>& catalogs,
-                                     const std::vector<InstalledApp>& installed, bool hasTouch, bool hasButtons,
-                                     bool hasPsram);
+// Every app from the cached catalogs, deduplicated by id (the first catalog
+// wins). onlyCatalogUrl limits the list to one catalog when non-empty. Returns
+// false when memory ran short; apps then holds the ones that fit.
+bool collectBrowse(const std::vector<std::string>& urls, const std::string& onlyCatalogUrl, const Board& board,
+                   std::vector<BrowseApp>& apps);
+// Installed apps with a newer version this board can run.
+std::vector<UpdateApp> collectUpdates(const std::vector<std::string>& urls, const Board& board);
 
 // Downloads the entry's package to the store temp folder (local paths are used
 // directly), checks size and SHA-256, installs it and deletes the temporary zip.
 bool installStoreApp(const CatalogApp& app, std::string& error, std::string* installedId = nullptr);
-
-bool appMatchesTagFilter(const CatalogApp& app, const std::string& tagFilter);
-std::vector<std::string> collectTags(const std::vector<Catalog>& catalogs);
 
 }  // namespace appstore

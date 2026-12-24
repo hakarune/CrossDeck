@@ -155,7 +155,7 @@ Last updated: 2026-12-23. The owner reads this first.
   image page bases. Both boards build and the host tests pass after the
   fixes. The rest are listed under "Known issues" below.
 
-- **Own version and updates.** CrossDeck has its own version (`0.4.1`,
+- **Own version and updates.** CrossDeck has its own version (`0.4.2`,
   `[crossdeck]` in `platformio.ini`), shown on the boot screen, Settings and
   About. Check for updates reads CrossDeck's GitHub releases and installs
   `crossdeck-<version>-<board>.bin`; release builds attach those names.
@@ -192,6 +192,29 @@ Last updated: 2026-12-23. The owner reads this first.
   before the pictures beside it, and one at the top of the card before both; see
   [wallpapers.md](wallpapers.md). The order was checked on a computer with the
   function itself and real files. Not on a device yet.
+- **Browse Apps reads the catalogs (0.4.2).** It used to show only the copies
+  on the card, so it was empty until a catalog had been opened once. Found on a
+  reader. It has tabs and numbered pages now.
+- **Store fixes for the X4 Pro (0.4.2).** Two checks stopped nearly every
+  install there: apps that ask for `buttons` were refused, although touch
+  replaces the keys, and the memory check before a download ignored PSRAM.
+  Installed apps tagged only `tool` or `reading` were on no Home shelf; they are
+  under Apps.
+- **Store crash on the X4 and X3 (0.4.2).** Reading a catalog of 67 apps in one
+  piece ran out of memory and restarted the reader (0.4.1 and today's catalog do
+  that in the emulator). It is read one app at a time now. Home's menu also ran
+  off the screen once Games, Apps and Kids were on it; its rows move closer
+  together, or go in pages.
+- **Installing in a browser emulator (0.4.2).** GitHub's release server does not
+  answer requests from other web pages, so a catalog can name a `mirror`, and
+  CrossDeck-apps' catalog names its own site. Tried in eink-qemu as an X4 Pro
+  and an X3, with local copies in place of the mirror: Browse, tabs, pages by
+  touch and buttons, installs, and the installed apps opened from Home. Not on a
+  device yet.
+- **Bluetooth remotes, keyboards and gamepads.** CrossPoint's page turner takes
+  any of them over Bluetooth LE, in books and the reader's menu only. The SDK
+  fork also reads a gamepad's sticks and buttons, but nothing uses that yet:
+  apps get no Bluetooth input, and a keyboard does not type into text fields.
 
 ## Not done yet
 
@@ -256,11 +279,15 @@ Last updated: 2026-12-23. The owner reads this first.
   from the card), and leaving gives the memory back: open a book afterwards.
   Pull the card while one is open: it ends with an error, not a restart. On
   the X4 Pro, draw a fast line in Drawing.
+- Browse Apps: on a card without `/.crossdeck/store/`, Store -> Browse Apps joins
+  Wi-Fi and lists the apps. Again, but Back at the Wi-Fi screen: the same list,
+  from the card. With a second catalog link that is wrong: an error, then the
+  apps of the first.
 - Wallpapers: with Sleep Screen on Custom and many pictures in `.sleep`, one of
   them named `sleep.bmp`, sleep three times: that one shows each time. In Cards,
   Show it while asleep: the card shows instead. Return wallpapers: `sleep.bmp`
   from `.sleep` is back. Rename it: the pictures take turns.
-- Updates: About and the boot screen show "CrossDeck 0.4.1". Settings ->
+- Updates: About and the boot screen show "CrossDeck 0.4.2". Settings ->
   Check for updates with Wi-Fi says there is no newer version (or offers a
   newer CrossDeck release), never a CrossPoint one.
 - Store preset catalog: on a card with no `/.crossdeck/store/catalogs.json`,
@@ -369,11 +396,11 @@ Last updated: 2026-12-23. The owner reads this first.
   applies turbo; page turns and menus feel faster with more ghosting; turning
   it off restores stock timing and a clean refresh; the X4 build has no Turbo
   row and still builds.
-- Store: since no GitHub releases exist yet, test with a catalog JSON on the
+- Store: test with the built-in catalog, or with a catalog JSON on the
   card (links and package URLs may be card paths such as `/catalog.json`) or
   a local web server. Add a catalog link (on the device under Home -> Store ->
   Catalogs -> Add Catalog, or on the web Store tab), open it, check Browse
-  shows its apps, filter by Games/Kids, and install one. Check an update when
+  shows its apps, try the tabs and the page bar, and install one. Check an update when
   a newer catalog version is present, update all, and remove an app (confirm
   its folder is gone). Without Wi-Fi, cached catalogs still Browse. Check a
   catalog entry requiring `touch` is greyed on the X4 with the reason; an

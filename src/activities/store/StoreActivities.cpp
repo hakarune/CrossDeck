@@ -24,6 +24,8 @@
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
+#include "components/icons/opdsIcons.h"
 #include "fontIds.h"
 #include "network/HttpDownloader.h"
 #include "store/AppStorePackage.h"
@@ -32,52 +34,14 @@ namespace fui = freeink::ui;
 
 namespace {
 
-struct BoardCaps {
-  bool touch = false;
-  bool buttons = false;
-  bool psram = false;
-};
-
-BoardCaps boardCaps(const MappedInputManager& input) {
-  BoardCaps caps;
+appstore::Board boardCaps(const MappedInputManager& input) {
+  appstore::Board caps;
   caps.touch = input.hasTouch();
   caps.buttons = BoardConfig::ACTIVE.input.confirm != BoardConfig::PIN_UNASSIGNED || BoardConfig::hasHorizontalKeys();
 #if defined(BOARD_HAS_PSRAM)
   caps.psram = true;
 #endif
   return caps;
-}
-
-bool tagMatches(const std::string& have, const std::string& wanted) {
-  const std::string a = appstore::toLowerAscii(have);
-  const std::string b = appstore::toLowerAscii(wanted);
-  if (a == b) return true;
-  if (b == "game" && a == "games") return true;
-  if (b == "games" && a == "game") return true;
-  if (b == "app" && a == "apps") return true;
-  if (b == "apps" && a == "app") return true;
-  if (b == "tool" && a == "tools") return true;
-  if (b == "tools" && a == "tool") return true;
-  return false;
-}
-
-bool installedHasTag(const appstore::InstalledApp& app, const std::string& tag) {
-  for (const std::string& t : app.tags) {
-    if (tagMatches(t, tag)) return true;
-  }
-  return false;
-}
-
-std::string tagLabel(const std::string& tag) {
-  if (tag.empty()) return tr(STR_STORE_TAG_ALL);
-  if (tag == "game" || tag == "games") return tr(STR_STORE_TAG_GAMES);
-  if (tag == "app" || tag == "apps") return tr(STR_STORE_TAG_APPS);
-  if (tag == "kids") return tr(STR_STORE_TAG_KIDS);
-  if (tag == "reading") return tr(STR_STORE_TAG_READING);
-  if (tag == "tool" || tag == "tools") return tr(STR_STORE_TAG_TOOLS);
-  std::string out = tag;
-  if (!out.empty()) out[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(out[0])));
-  return out;
 }
 
 bool isLocalUrl(const std::string& url) { return !url.empty() && url[0] == '/'; }
@@ -138,10 +102,7 @@ bool StoreListActivity::readyForTls() {
   // Rebuildable SD-font caches can hold tens of KB the TLS session needs on
   // the X4; release them before checking the pre-flight floor.
   if (auto* fcm = renderer.getFontCacheManager()) fcm->releaseSdFontCaches();
-  if (ESP.getFreeHeap() < HttpDownloader::MIN_TLS_FREE_HEAP ||
-      ESP.getMaxAllocHeap() < HttpDownloader::MIN_TLS_MAX_ALLOC) {
-    LOG_ERR("STORE", "Low heap for network (%u free, %u max block)", static_cast<unsigned>(ESP.getFreeHeap()),
-            static_cast<unsigned>(ESP.getMaxAllocHeap()));
+  if (!HttpDownloader::hasMemoryForTls()) {
     showError(tr(STR_MEMORY_ERROR), "");
     return false;
   }
@@ -150,27 +111,47 @@ bool StoreListActivity::readyForTls() {
 
 void StoreListActivity::withWifi(std::function<void()> action) {
   if (wifiConnected()) {
-    if (readyForTls()) action();
+    if (readyForTls()) {
+      action();
+    } else {
+      onWifiCancelled();
+    }
     return;
   }
   WiFi.mode(WIFI_STA);
   auto wifi = makeUniqueNoThrow<WifiSelectionActivity>(renderer, mappedInput);
   if (!wifi) {
     showError(tr(STR_MEMORY_ERROR), "");
+    onWifiCancelled();
     return;
   }
   wifiUsed_ = true;
   startActivityForResult(std::move(wifi), [this, action = std::move(action)](const ActivityResult& result) {
-    if (result.isCancelled) {
+    if (result.isCancelled || !readyForTls()) {
       onWifiCancelled();
       return;
     }
-    if (!readyForTls()) return;
     action();
   });
 }
 
 void StoreListActivity::onWifiCancelled() { requestUpdate(); }
+
+int StoreListActivity::refreshCatalogs(const std::vector<std::string>& urls, std::string& firstError) {
+  setBusy(tr(STR_STORE_CATALOG_CHECKING));
+  firstError.clear();
+  int succeeded = 0;
+  for (const std::string& url : urls) {
+    appstore::Catalog catalog;
+    std::string error;
+    if (appstore::refreshCatalog(url, catalog, error)) {
+      ++succeeded;
+    } else if (firstError.empty()) {
+      firstError = error;
+    }
+  }
+  return succeeded;
+}
 
 void StoreListActivity::onExit() {
   Activity::onExit();
@@ -181,7 +162,6 @@ void StoreListActivity::onExit() {
   }
 }
 
-bool StoreListActivity::handleCustomInput() { return popup_.handleInput(mappedInput, [this] { requestUpdate(); }); }
 
 void StoreListActivity::render(RenderLock&& lock) {
   if (busy_) {
@@ -203,6 +183,245 @@ void StoreListActivity::render(RenderLock&& lock) {
   UiListActivity::render(std::move(lock));
 }
 
+void StoreListActivity::onEnter() {
+  UiListActivity::onEnter();
+  app.on(ACTION_TAB, &StoreListActivity::tabTrampoline, this);
+  app.on(ACTION_PAGE, &StoreListActivity::pageTrampoline, this);
+  focus_.store(Focus::Row);
+  page_.store(0);
+}
+
+void StoreListActivity::tabTrampoline(const fui::ActionEvent& event, void* user) {
+  auto* self = static_cast<StoreListActivity*>(user);
+  if (event.value < 0 || event.value >= self->tabCount()) return;
+  self->app.clearTapFlash();
+  self->focus_.store(Focus::Row);
+  self->selectTab(event.value);
+}
+
+void StoreListActivity::pageTrampoline(const fui::ActionEvent& event, void* user) {
+  auto* self = static_cast<StoreListActivity*>(user);
+  self->app.clearTapFlash();
+  self->focus_.store(Focus::Row);
+  self->openPageCell(event.value);
+}
+
+void StoreListActivity::onRowAction(const fui::ActionEvent& event) {
+  focus_.store(Focus::Row);
+  UiListActivity::onRowAction(event);
+}
+
+void StoreListActivity::resetPages() {
+  page_.store(0);
+  nav.selected = 0;
+}
+
+void StoreListActivity::goToPage(const int page, const bool keepFocus) {
+  const int count = pageCount_.load();
+  page_.store((page % count + count) % count);
+  // The next build selects the new page's first row.
+  nav.selected = -1;
+  if (!keepFocus) focus_.store(Focus::Row);
+  requestUpdate();
+}
+
+void StoreListActivity::openPageCell(const int cell) {
+  if (!paged()) return;
+  const bool keepFocus = focus_.load() == Focus::Pages;
+  if (cell == PAGE_PREVIOUS) {
+    goToPage(page_.load() - 1, keepFocus);
+  } else if (cell == PAGE_NEXT) {
+    goToPage(page_.load() + 1, keepFocus);
+  } else if (cell >= 0 && cell < pageCount_.load()) {
+    goToPage(cell, false);
+  }
+}
+
+void StoreListActivity::stepTab(const int direction) {
+  const int count = tabCount();
+  if (count > 0) selectTab((activeTab() + direction + count) % count);
+}
+
+int StoreListActivity::firstNumber() const {
+  return std::max(0, std::min(page_.load() - PAGE_NUMBERS / 2, pageCount_.load() - PAGE_NUMBERS));
+}
+
+bool StoreListActivity::handleCustomInput() {
+  if (popup_.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
+  if (!paged() || !mappedInput.hasTouch() || mappedInput.wasReleased(MappedInputManager::Button::Back)) return false;
+  const auto swipe = mappedInput.wasSwipe();
+  int step = 0;
+  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Left) step = 1;
+  if (swipe == MappedInputManager::SwipeDir::Down || swipe == MappedInputManager::SwipeDir::Right) step = -1;
+  if (step == 0) return false;
+  UiAppHost::routeTouch(mappedInput, false);
+  goToPage(page_.load() + step, false);
+  return true;
+}
+
+bool StoreListActivity::handleButtons() {
+  const Focus focus = focus_.load();
+  if (focus != Focus::Row && !mappedInput.wasReleased(MappedInputManager::Button::Back) &&
+      mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    if (focus == Focus::Tabs) {
+      stepTab(1);
+    } else {
+      openPageCell(pageCell_.load());
+    }
+    return true;
+  }
+  return UiListActivity::handleButtons();
+}
+
+void StoreListActivity::navigateButtons() {
+  if (!paged() && tabCount() == 0) {
+    UiListActivity::navigateButtons();
+    return;
+  }
+  // One ring: the tabs, this page's rows, then the page bar. Down from the
+  // last row goes straight to Next; the numbers are reached with Up from there.
+  const auto toRow = [this](const int row) {
+    focus_.store(Focus::Row);
+    nav.selected = row;
+  };
+  const auto toCell = [this](const int cell) {
+    focus_.store(Focus::Pages);
+    pageCell_.store(cell);
+  };
+  buttonNavigator.onNextPress([&] {
+    const int first = pageFirst_.load();
+    const int last = first + pageRows_.load() - 1;
+    const int lastNumber = std::min(pageCount_.load(), firstNumber() + PAGE_NUMBERS) - 1;
+    const Focus focus = focus_.load();
+    if (focus == Focus::Tabs) {
+      toRow(first);
+    } else if (focus == Focus::Row) {
+      if (nav.selected < last) {
+        toRow(nav.selected + 1);
+      } else if (paged()) {
+        toCell(PAGE_NEXT);
+      } else {
+        focus_.store(Focus::Tabs);
+      }
+    } else if (pageCell_.load() == PAGE_NEXT) {
+      if (tabCount() > 0) {
+        focus_.store(Focus::Tabs);
+      } else {
+        toRow(first);
+      }
+    } else if (pageCell_.load() == PAGE_PREVIOUS) {
+      toCell(firstNumber());
+    } else {
+      toCell(pageCell_.load() < lastNumber ? pageCell_.load() + 1 : PAGE_NEXT);
+    }
+    requestUpdate();
+  });
+  buttonNavigator.onPreviousPress([&] {
+    const int first = pageFirst_.load();
+    const int last = first + pageRows_.load() - 1;
+    const int lastNumber = std::min(pageCount_.load(), firstNumber() + PAGE_NUMBERS) - 1;
+    const Focus focus = focus_.load();
+    if (focus == Focus::Pages) {
+      if (pageCell_.load() == PAGE_PREVIOUS) {
+        toRow(last);
+      } else if (pageCell_.load() == PAGE_NEXT) {
+        toCell(lastNumber);
+      } else {
+        toCell(pageCell_.load() > firstNumber() ? pageCell_.load() - 1 : PAGE_PREVIOUS);
+      }
+    } else if (focus == Focus::Row && nav.selected > first) {
+      toRow(nav.selected - 1);
+    } else if (focus == Focus::Row && tabCount() > 0) {
+      focus_.store(Focus::Tabs);
+    } else if (paged()) {
+      toCell(PAGE_NEXT);
+    } else {
+      toRow(last);
+    }
+    requestUpdate();
+  });
+  buttonNavigator.onNextContinuous([this] {
+    if (paged()) goToPage(page_.load() + 1, false);
+  });
+  buttonNavigator.onPreviousContinuous([this] {
+    if (paged()) goToPage(page_.load() - 1, false);
+  });
+}
+
+void StoreListActivity::drawCell(UiScreen& screen, const fui::Rect rect, const char* label, const fui::BitmapRef icon,
+                                 const fui::ActionId action, const int value, const bool current, const bool focused) {
+  fui::BoxStyle style;
+  style.radius = screen.theme().listRowRadius;
+  if (focused) {
+    style.background = fui::Paint::solid(fui::Color::Black);
+    style.foreground = fui::Paint::solid(fui::Color::White);
+  } else if (current) {
+    style.background = fui::Paint::dither(fui::Color::LightGray);
+  }
+  fui::ButtonProps props;
+  props.label = label;
+  props.icon = icon;
+  props.action = action;
+  props.value = static_cast<int16_t>(value);
+  props.inputMask = fui::InputTouch;
+  props.text = screen.theme().smallText;
+  props.text.align = fui::TextAlign::Center;
+  props.styles.explicitlySet = true;
+  props.styles.normal = props.styles.selected = props.styles.focused = props.styles.active = props.styles.disabled =
+      style;
+  fui::button(screen.frame(), rect, props);
+}
+
+void StoreListActivity::drawTabs(UiScreen& screen) {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int count = tabCount();
+  const fui::Rect band = screen.takeTop(static_cast<int16_t>(std::max(metrics.tabBarHeight, 48)));
+  // Each tab gets its label's width and an equal share of what is left.
+  std::vector<int> widths(static_cast<size_t>(count));
+  int total = 0;
+  for (int i = 0; i < count; ++i) {
+    widths[i] = screen.target().measureText(screen.theme().smallText.font, tabLabel(i), screen.theme().smallText).width;
+    total += widths[i];
+  }
+  const int side = metrics.contentSidePadding / 2;
+  const int room = band.width - 2 * side;
+  int x = band.x + side;
+  for (int i = 0; i < count; ++i) {
+    const int width = total <= room ? widths[i] + (room - total) / count : room / count;
+    drawCell(screen,
+             fui::Rect{static_cast<int16_t>(x + 1), static_cast<int16_t>(band.y + 3), static_cast<int16_t>(width - 2),
+                       static_cast<int16_t>(band.height - 8)},
+             tabLabel(i), {}, ACTION_TAB, i, i == activeTab(), i == activeTab() && focus_.load() == Focus::Tabs);
+    x += width;
+  }
+  screen.target().fill(fui::Rect{band.x, static_cast<int16_t>(band.bottom() - 1), band.width, 1},
+                       fui::Paint::solid(fui::Color::Black));
+}
+
+void StoreListActivity::drawPages(UiScreen& screen, const fui::Rect band) {
+  screen.target().fill(fui::Rect{band.x, band.y, band.width, 1}, fui::Paint::solid(fui::Color::Black));
+  const int first = firstNumber();
+  const int numbers = std::min(pageCount_.load(), PAGE_NUMBERS);
+  const int focused = focus_.load() == Focus::Pages ? pageCell_.load() : INT16_MIN;
+  const int width = band.width / (numbers + 2);
+  int x = band.x + (band.width - width * (numbers + 2)) / 2;
+  const auto next = [&] {
+    const fui::Rect rect{static_cast<int16_t>(x + 2), static_cast<int16_t>(band.y + 5),
+                         static_cast<int16_t>(width - 4), static_cast<int16_t>(band.height - 8)};
+    x += width;
+    return rect;
+  };
+  drawCell(screen, next(), nullptr, fui::bitmapFromIcon(icon_page_prev_32), ACTION_PAGE, PAGE_PREVIOUS, false,
+           focused == PAGE_PREVIOUS);
+  for (int page = first; page < first + numbers; ++page) {
+    char number[8];
+    snprintf(number, sizeof(number), "%d", page + 1);
+    drawCell(screen, next(), number, {}, ACTION_PAGE, page, page == page_.load(), focused == page);
+  }
+  drawCell(screen, next(), nullptr, fui::bitmapFromIcon(icon_page_next_32), ACTION_PAGE, PAGE_NEXT, false,
+           focused == PAGE_NEXT);
+}
+
 void StoreListActivity::buildListScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
@@ -211,13 +430,61 @@ void StoreListActivity::buildListScreen(UiScreen& screen) {
                   static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
                   static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height) + metrics.buttonHintsHeight),
                   static_cast<int16_t>(safe.x)});
+  if (tabCount() > 0) drawTabs(screen);
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+
   fui::ListProps props;
-  props.items = rows_.data();
-  props.count = static_cast<uint16_t>(rows_.size());
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;
-  syncListViewport(screen, props);
+  props.scrollIndicator = false;
+  props = screen.resolveListProps(props);
+
+  // Rows wrap, so a page holds as many as really fit. Nothing is ever cut off
+  // or skipped between one page and the next.
+  const int count = static_cast<int>(rows_.size());
+  std::vector<int> heights(rows_.size());
+  for (int i = 0; i < count; ++i) {
+    props.items = &rows_[i];
+    props.count = 1;
+    heights[i] = fui::listContentHeight(screen.target(), screen.frame().assets(), screen.contentRect(), props);
+  }
+  const int gap = std::max<int>(0, props.rowGap);
+  const auto pageStarts = [&](const int room) {
+    std::vector<int> starts{0};
+    int used = 0;
+    for (int i = 0; i < count; ++i) {
+      const int need = heights[i] + (i > starts.back() ? gap : 0);
+      if (i > starts.back() && used + need > room) {
+        starts.push_back(i);
+        used = heights[i];
+      } else {
+        used += need;
+      }
+    }
+    return starts;
+  };
+  std::vector<int> starts = pageStarts(screen.contentRect().height);
+  fui::Rect band{};
+  if (starts.size() > 1) {
+    band = screen.takeBottom(static_cast<int16_t>(std::max(metrics.tabBarHeight, 52)));
+    starts = pageStarts(screen.contentRect().height);
+  }
+  const int pages = static_cast<int>(starts.size());
+  const int page = std::max(0, std::min(page_.load(), pages - 1));
+  const int first = starts[page];
+  const int end = page + 1 < pages ? starts[page + 1] : count;
+  page_.store(page);
+  pageCount_.store(pages);
+  pageFirst_.store(first);
+  pageRows_.store(end - first);
+  if (pages == 1 && focus_.load() == Focus::Pages) focus_.store(Focus::Row);
+  if (nav.selected < first || nav.selected >= end) nav.selected = first;
+
+  if (pages > 1) drawPages(screen, band);
+  if (count == 0) return;
+  props.items = &rows_[first];
+  props.count = static_cast<uint16_t>(end - first);
+  props.selectedIndex = focus_.load() == Focus::Row ? static_cast<int16_t>(nav.selected - first) : -1;
   screen.list(props);
 }
 
@@ -289,10 +556,10 @@ void StoreCatalogsActivity::reload() {
     addRow(tr(STR_STORE_NO_CATALOGS), "", "", false, -1);
   }
   for (size_t i = 0; i < urls_.size(); ++i) {
-    appstore::Catalog cached;
-    std::string ignore;
-    const bool named = appstore::loadCachedCatalog(urls_[i], cached, ignore) && !cached.name.empty();
-    addRow(named ? cached.name.c_str() : urls_[i].c_str(), named ? urls_[i] : "", "", true, static_cast<int>(i));
+    std::string name;
+    size_t apps = 0;
+    const bool named = appstore::cachedCatalogInfo(urls_[i], name, apps);
+    addRow(named ? name.c_str() : urls_[i].c_str(), named ? urls_[i] : "", "", true, static_cast<int>(i));
   }
   addRow(tr(STR_STORE_ADD_CATALOG), "", "", true, static_cast<int>(urls_.size()));
 }
@@ -309,10 +576,9 @@ void StoreCatalogsActivity::activateIndex(const int index) {
     return;
   }
   const std::string url = urls_[action];
-  std::string title = url;
-  appstore::Catalog cached;
-  std::string ignore;
-  if (appstore::loadCachedCatalog(url, cached, ignore) && !cached.name.empty()) title = cached.name;
+  std::string title;
+  size_t apps = 0;
+  if (!appstore::cachedCatalogInfo(url, title, apps)) title = url;
   const char* options[] = {tr(STR_STORE_OPEN_CATALOG), tr(STR_STORE_REMOVE_CATALOG)};
   popup_.show(tr(STR_STORE_CATALOGS), title.c_str(), options, 2, 0, [this, url](int choice) {
     if (choice == 0) {
@@ -400,123 +666,194 @@ StoreBrowseActivity::StoreBrowseActivity(GfxRenderer& renderer, MappedInputManag
 
 void StoreBrowseActivity::onEnter() {
   StoreListActivity::onEnter();
+  if (onlyCatalogUrl_.empty()) {
+    pendingCheck_ = true;
+    return;
+  }
   reload();
+  requestUpdate();
+}
+
+void StoreBrowseActivity::loop() {
+  if (pendingCheck_) {
+    pendingCheck_ = false;
+    startCheck();
+    return;
+  }
+  UiListActivity::loop();
+}
+
+void StoreBrowseActivity::startCheck() {
+  std::string error;
+  appstore::loadCatalogLinks(urls_, error);
+  if (urls_.empty()) {
+    reload();
+    requestUpdate();
+  } else if (std::all_of(urls_.begin(), urls_.end(), isLocalUrl)) {
+    refreshAll();
+  } else {
+    withWifi([this] { refreshAll(); });
+  }
+}
+
+void StoreBrowseActivity::refreshAll() {
+  std::string error;
+  const int succeeded = refreshCatalogs(urls_, error);
+  busy_ = false;
+  // A catalog that could not be read shows what it held last time.
+  reload();
+  if (succeeded < static_cast<int>(urls_.size())) {
+    showError(tr(STR_STORE_CATALOG_FETCH_FAILED), error);
+    return;
+  }
+  if (!complete_) {
+    showError(tr(STR_MEMORY_ERROR), "");
+    return;
+  }
+  requestUpdate();
+}
+
+void StoreBrowseActivity::onWifiCancelled() {
+  // Offline: the copies on the card.
+  busy_ = false;
+  if (rows_.empty()) reload();
   requestUpdate();
 }
 
 void StoreBrowseActivity::reload() {
   urls_.clear();
-  catalogs_.clear();
-  installed_.clear();
   std::string error;
   appstore::loadCatalogLinks(urls_, error);
-  catalogs_.reserve(urls_.size());
-  for (const std::string& url : urls_) {
-    appstore::Catalog catalog;
-    std::string ignore;
-    if (appstore::loadCachedCatalog(url, catalog, ignore)) {
-      catalogs_.push_back(std::move(catalog));
-    } else {
-      catalogs_.push_back(appstore::Catalog{});
+  // The rows point into the list.
+  clearRows();
+  complete_ = appstore::collectBrowse(urls_, onlyCatalogUrl_, boardCaps(mappedInput), apps_);
+  std::sort(apps_.begin(), apps_.end(),
+            [](const auto& a, const auto& b) { return appstore::titleBefore(a.title, b.title); });
+
+  const appstore::Category current =
+      category_ < static_cast<int>(categories_.size()) ? categories_[category_] : appstore::Category::All;
+  categories_.clear();
+  category_ = 0;
+  if (!apps_.empty()) {
+    for (int i = 0; i < appstore::CATEGORY_COUNT; ++i) {
+      const auto category = static_cast<appstore::Category>(i);
+      if (std::none_of(apps_.begin(), apps_.end(),
+                       [category](const auto& item) { return item.in(category); })) {
+        continue;
+      }
+      if (category == current) category_ = static_cast<int>(categories_.size());
+      categories_.push_back(category);
     }
   }
-  appstore::loadInstalledApps(installed_);
+  showCategory();
+}
 
-  // Filters: All, then the common shelves in order, then any other tags.
-  if (filterTags_.empty()) filterTags_.emplace_back();
-  std::vector<appstore::Catalog> tagCatalogs;
-  for (size_t ci = 0; ci < catalogs_.size() && ci < urls_.size(); ++ci) {
-    if (onlyCatalogUrl_.empty() || urls_[ci] == onlyCatalogUrl_) tagCatalogs.push_back(catalogs_[ci]);
-  }
-  const std::vector<std::string> allTags = appstore::collectTags(tagCatalogs);
-  auto addTag = [this, &allTags](const char* tag) {
-    if (std::find(allTags.begin(), allTags.end(), tag) == allTags.end()) return;
-    if (std::find(filterTags_.begin(), filterTags_.end(), tag) == filterTags_.end()) filterTags_.emplace_back(tag);
-  };
-  addTag("game");
-  addTag("app");
-  addTag("kids");
-  addTag("reading");
-  addTag("tool");
-  for (const std::string& tag : allTags) {
-    if (std::find(filterTags_.begin(), filterTags_.end(), tag) == filterTags_.end()) filterTags_.emplace_back(tag);
-  }
-  if (filterIndex_ >= filterTags_.size()) filterIndex_ = 0;
-
-  const BoardCaps caps = boardCaps(mappedInput);
-  apps_ = appstore::collectBrowse(urls_, catalogs_, installed_, onlyCatalogUrl_, filterTags_[filterIndex_], caps.touch,
-                                  caps.buttons, caps.psram);
+void StoreBrowseActivity::showCategory() {
+  shown_.clear();
   clearRows();
-  const std::string filter = std::string(tr(STR_STORE_FILTER)) + ": " + tagLabel(filterTags_[filterIndex_]);
-  addRow(filter.c_str(), "", "", true, 0);
   if (apps_.empty()) {
-    addRow(tr(STR_STORE_NO_APPS), "", "", false, -1);
+    addRow(urls_.empty() ? tr(STR_STORE_NO_CATALOGS) : tr(STR_STORE_NO_APPS), "", "", false, -1);
     return;
   }
   for (size_t i = 0; i < apps_.size(); ++i) {
-    const appstore::StoreApp& item = apps_[i];
-    std::string value;
+    const appstore::BrowseApp& item = apps_[i];
+    if (!item.in(categories_[category_])) continue;
+    fui::ListItem row;
+    row.label = item.title.c_str();
+    row.subtitle = item.description.c_str();
     if (!item.compatible) {
-      value = item.incompatibleReason;
+      row.value = item.incompatibleReason.c_str();
     } else if (item.updateAvailable) {
-      value = tr(STR_UPDATE_AVAILABLE);
+      row.value = tr(STR_UPDATE_AVAILABLE);
     } else if (item.installed) {
-      value = tr(STR_INSTALLED);
-    } else {
-      value = item.app.version;
+      row.value = tr(STR_INSTALLED);
     }
-    addRow(item.app.title.c_str(), item.app.description, value, item.compatible, static_cast<int>(i) + 1);
+    row.enabled = item.compatible;
+    row.actionValue = static_cast<int16_t>(shown_.size());
+    rows_.push_back(row);
+    shown_.push_back(static_cast<uint16_t>(i));
   }
+}
+
+const char* StoreBrowseActivity::tabLabel(const int index) const {
+  switch (categories_[index]) {
+    case appstore::Category::All:
+      return tr(STR_STORE_TAG_ALL);
+    case appstore::Category::Games:
+      return tr(STR_STORE_TAG_GAMES);
+    case appstore::Category::Tools:
+      return tr(STR_STORE_TAG_TOOLS);
+    case appstore::Category::Apps:
+      return tr(STR_STORE_TAG_APPS);
+    case appstore::Category::Kids:
+      return tr(STR_STORE_TAG_KIDS);
+    case appstore::Category::Reading:
+      return tr(STR_STORE_TAG_READING);
+  }
+  return "";
+}
+
+void StoreBrowseActivity::selectTab(const int index) {
+  {
+    // The render task reads the rows.
+    RenderLock lock(*this);
+    category_ = index;
+    showCategory();
+    resetPages();
+  }
+  requestUpdate();
 }
 
 void StoreBrowseActivity::buildScreen(UiScreen& screen) { buildListScreen(screen); }
 
-void StoreBrowseActivity::cycleFilter() {
-  if (filterTags_.empty()) return;
-  filterIndex_ = (filterIndex_ + 1) % filterTags_.size();
-  reload();
-  nav.selected = 0;
-  requestUpdate();
-}
-
 void StoreBrowseActivity::activateIndex(const int index) {
-  if (index < 0 || index >= static_cast<int>(rows_.size())) return;
-  const int action = rows_[index].actionValue;
-  if (action < 0) return;
+  if (index < 0 || index >= static_cast<int>(shown_.size())) return;
   app.clearTapFlash();
-  if (action == 0) {
-    cycleFilter();
-    return;
-  }
-  const size_t appIndex = static_cast<size_t>(action - 1);
-  if (appIndex >= apps_.size()) return;
-  const appstore::StoreApp item = apps_[appIndex];
+  const appstore::BrowseApp& item = apps_[shown_[index]];
   if (!item.compatible) return;
   if (item.installed && !item.updateAvailable) {
     const char* options[] = {tr(STR_OK_BUTTON)};
-    popup_.showMessage(item.app.title.c_str(), tr(STR_STORE_ALREADY_INSTALLED), options, 1, 0, [](int) {});
+    popup_.showMessage(item.title.c_str(), tr(STR_STORE_ALREADY_INSTALLED), options, 1, 0, [](int) {});
     requestUpdate();
     return;
   }
-  installApp(item.app, item.app.title, item.installed && item.updateAvailable);
+  const bool update = item.updateAvailable;
+  appstore::CatalogApp whole;
+  std::string error;
+  if (!appstore::findCachedApp(urls_[item.catalog], item.id, whole, error)) {
+    showError(tr(STR_STORE_INSTALL_FAILED), error);
+    return;
+  }
+  installApp(std::move(whole), update);
 }
 
-void StoreBrowseActivity::installApp(appstore::CatalogApp app, const std::string& title, const bool update) {
-  auto perform = [this, app, title, update] {
+void StoreBrowseActivity::installApp(appstore::CatalogApp app, const bool update) {
+  auto perform = [this, app, update] {
     setBusy(tr(STR_STORE_INSTALLING));
     std::string error;
     const bool ok = appstore::installStoreApp(app, error);
     busy_ = false;
+    reload();
     if (!ok) {
       showError(tr(STR_STORE_INSTALL_FAILED), error);
       return;
     }
-    reload();
     char body[192];
     const char* format = I18N.get(update ? StrId::STR_STORE_UPDATED_APP : StrId::STR_STORE_INSTALLED_APP);
-    snprintf(body, sizeof(body), format, title.c_str());
+    snprintf(body, sizeof(body), format, app.title.c_str());
     showNotice(tr(STR_STORE), body);
   };
+  // The list of a big catalog takes tens of KB that the download needs on a
+  // board without PSRAM. The busy screen does not show it, and reload() reads
+  // it again from the card on every way out.
+  setBusy(tr(STR_STORE_INSTALLING));
+  {
+    RenderLock lock(*this);
+    clearRows();
+    std::vector<fui::ListItem>().swap(rows_);
+    std::vector<uint16_t>().swap(shown_);
+    std::vector<appstore::BrowseApp>().swap(apps_);
+  }
   if (isLocalUrl(app.url)) {
     perform();
   } else {
@@ -566,58 +903,26 @@ void StoreUpdatesActivity::startCheck() {
 }
 
 void StoreUpdatesActivity::onWifiCancelled() {
-  std::string error;
-  catalogs_.clear();
-  for (const std::string& url : urls_) {
-    appstore::Catalog catalog;
-    std::string ignore;
-    if (appstore::loadCachedCatalog(url, catalog, ignore)) {
-      catalogs_.push_back(std::move(catalog));
-    } else {
-      catalogs_.push_back(appstore::Catalog{});
-    }
-  }
-  appstore::loadInstalledApps(installed_);
-  const BoardCaps caps = boardCaps(mappedInput);
-  updates_ = appstore::collectUpdates(urls_, catalogs_, installed_, caps.touch, caps.buttons, caps.psram);
-  reload();
+  busy_ = false;
+  collect();
   requestUpdate();
 }
 
 void StoreUpdatesActivity::refreshAll() {
-  setBusy(tr(STR_STORE_CATALOG_CHECKING));
   anyChecked_ = true;
-  lastError_.clear();
-  int succeeded = 0;
-  for (const std::string& url : urls_) {
-    appstore::Catalog catalog;
-    std::string error;
-    if (appstore::refreshCatalog(url, catalog, error)) {
-      ++succeeded;
-    } else if (lastError_.empty()) {
-      lastError_ = error;
-    }
-  }
-  catalogs_.clear();
-  for (const std::string& url : urls_) {
-    appstore::Catalog catalog;
-    std::string ignore;
-    if (appstore::loadCachedCatalog(url, catalog, ignore)) {
-      catalogs_.push_back(std::move(catalog));
-    } else {
-      catalogs_.push_back(appstore::Catalog{});
-    }
-  }
-  appstore::loadInstalledApps(installed_);
-  const BoardCaps caps = boardCaps(mappedInput);
-  updates_ = appstore::collectUpdates(urls_, catalogs_, installed_, caps.touch, caps.buttons, caps.psram);
+  const int succeeded = refreshCatalogs(urls_, lastError_);
   busy_ = false;
-  reload();
+  collect();
   if (succeeded == 0 && !lastError_.empty()) {
     showError(tr(STR_STORE_CATALOG_FETCH_FAILED), lastError_);
     return;
   }
   clearBusy();
+}
+
+void StoreUpdatesActivity::collect() {
+  updates_ = appstore::collectUpdates(urls_, boardCaps(mappedInput));
+  reload();
 }
 
 void StoreUpdatesActivity::reload() {
@@ -628,7 +933,7 @@ void StoreUpdatesActivity::reload() {
   }
   addRow(tr(STR_UPDATE_ALL), "", "", true, 0);
   for (size_t i = 0; i < updates_.size(); ++i) {
-    const appstore::StoreApp& item = updates_[i];
+    const appstore::UpdateApp& item = updates_[i];
     const std::string subtitle = item.installedVersion + " -> " + item.app.version;
     addRow(item.app.title.c_str(), subtitle, tr(STR_UPDATE_AVAILABLE), true, static_cast<int>(i) + 1);
   }
@@ -643,7 +948,7 @@ void StoreUpdatesActivity::activateIndex(const int index) {
   app.clearTapFlash();
   std::vector<appstore::CatalogApp> selected;
   if (action == 0) {
-    for (const appstore::StoreApp& item : updates_) selected.push_back(item.app);
+    for (const appstore::UpdateApp& item : updates_) selected.push_back(item.app);
   } else {
     const size_t i = static_cast<size_t>(action - 1);
     if (i >= updates_.size()) return;
@@ -662,10 +967,7 @@ void StoreUpdatesActivity::installUpdates(std::vector<appstore::CatalogApp> apps
       if (!appstore::installStoreApp(app, error) && firstError.empty()) firstError = error;
     }
     busy_ = false;
-    appstore::loadInstalledApps(installed_);
-    const BoardCaps caps = boardCaps(mappedInput);
-    updates_ = appstore::collectUpdates(urls_, catalogs_, installed_, caps.touch, caps.buttons, caps.psram);
-    reload();
+    collect();
     if (!firstError.empty()) {
       showError(tr(STR_STORE_UPDATE_ALL_FAILED), firstError);
     } else {
@@ -759,14 +1061,16 @@ void ShelfActivity::onEnter() {
 void ShelfActivity::reload() {
   std::vector<appstore::InstalledApp> all;
   appstore::loadInstalledApps(all);
-  const BoardCaps caps = boardCaps(mappedInput);
+  const appstore::Board caps = boardCaps(mappedInput);
   apps_.clear();
   for (const appstore::InstalledApp& app : all) {
-    if (!installedHasTag(app, tag_)) continue;
+    if (!appstore::onShelf(app.tags, tag_)) continue;
     std::string reason;
     if (!appstore::isCompatible(app, caps.touch, caps.buttons, caps.psram, appstore::RUNTIME_VERSION, reason)) continue;
     apps_.push_back(app);
   }
+  std::sort(apps_.begin(), apps_.end(),
+            [](const auto& a, const auto& b) { return appstore::titleBefore(a.title, b.title); });
   clearRows();
   if (apps_.empty()) {
     addRow(tr(STR_STORE_NO_SHELF_APPS), "", "", false, -1);
