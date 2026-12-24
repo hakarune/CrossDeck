@@ -161,6 +161,17 @@ void CrossPointWebServerActivity::onNetworkModeSelected(const NetworkMode mode) 
   }
   LOG_DBG("WEBACT", "Network mode selected: %s", modeName);
 
+  // Like the OPDS browser below, with Wi-Fi off: the radio has one owner.
+  if (mode == NetworkMode::BLUETOOTH) {
+    if (WiFi.getMode() != WIFI_MODE_NULL) {
+      WiFi.disconnect(false);
+      WiFi.mode(WIFI_OFF);
+    }
+    silentRestartToBluetooth();  // does not return on non-touch boards
+    activityManager.goToBluetoothReceive();
+    return;
+  }
+
   // The OPDS browser joins Wi-Fi itself. Wi-Fi is still on if the user backed
   // out of Join Network; turn it off so onExit does not restart to Home.
   if (mode == NetworkMode::OPDS_BROWSER) {

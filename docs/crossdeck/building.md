@@ -65,3 +65,7 @@ ctest --test-dir build/test
 3. Make a GitHub release whose tag is that version. The **Compile Release**
    workflow builds every board and attaches the files; readers find it under
    Settings, Check for updates.
+
+A test version is numbered like `0.5.0-rc1` and released as a pre-release from its
+own branch. Readers are not offered it; it is installed by hand, and is then offered
+the finished 0.5.0.

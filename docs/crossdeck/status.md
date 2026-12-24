@@ -155,7 +155,7 @@ Last updated: 2026-12-23. The owner reads this first.
   image page bases. Both boards build and the host tests pass after the
   fixes. The rest are listed under "Known issues" below.
 
-- **Own version and updates.** CrossDeck has its own version (`0.4.2`,
+- **Own version and updates.** CrossDeck has its own version (`0.5.0`,
   `[crossdeck]` in `platformio.ini`), shown on the boot screen, Settings and
   About. Check for updates reads CrossDeck's GitHub releases and installs
   `crossdeck-<version>-<board>.bin`; release builds attach those names.
@@ -211,6 +211,14 @@ Last updated: 2026-12-23. The owner reads this first.
   and an X3, with local copies in place of the mirror: Browse, tabs, pages by
   touch and buttons, installs, and the installed apps opened from Home. Not on a
   device yet.
+- **Books over Bluetooth (0.5.0).** File Transfer has a Bluetooth row that takes
+  books from Chrome or Edge on Android or a computer, without Wi-Fi; see
+  [bluetooth-transfer.md](bluetooth-transfer.md). The transfer rules and the
+  sending page are tested on a computer; the radio has not been tried on a
+  reader.
+- **Two CrossPoint changes of 2026-12-20 (0.5.0).** Footnote links open the right
+  page, and on the X4 Pro the next page is drawn while the current one is still
+  being shown. The page drawn ahead follows CrossDeck's refresh modes.
 - **Bluetooth remotes, keyboards and gamepads.** CrossPoint's page turner takes
   any of them over Bluetooth LE, in books and the reader's menu only. The SDK
   fork also reads a gamepad's sticks and buttons, but nothing uses that yet:
@@ -287,7 +295,7 @@ Last updated: 2026-12-23. The owner reads this first.
   them named `sleep.bmp`, sleep three times: that one shows each time. In Cards,
   Show it while asleep: the card shows instead. Return wallpapers: `sleep.bmp`
   from `.sleep` is back. Rename it: the pictures take turns.
-- Updates: About and the boot screen show "CrossDeck 0.4.2". Settings ->
+- Updates: About and the boot screen show "CrossDeck 0.5.0". Settings ->
   Check for updates with Wi-Fi says there is no newer version (or offers a
   newer CrossDeck release), never a CrossPoint one.
 - Store preset catalog: on a card with no `/.crossdeck/store/catalogs.json`,

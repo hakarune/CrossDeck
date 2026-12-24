@@ -59,11 +59,11 @@ jobs:
         run: |
           version="${RELEASE_TAG#v}"
           configured_version="$(sed -n '/^\[crossdeck\]/,/^\[/s/^version = //p' platformio.ini | head -n1)"
-          if [ "${{ github.event.release.prerelease }}" = "true" ]; then
-            test "$version" = "${configured_version}rc"
-          else
-            test "$version" = "$configured_version"
-          fi
+          test "$version" = "$configured_version"
+          # A test version ends in -rc1 and so on, and is a pre-release; no other release is. A reader with a
+          # test version is then offered the finished one.
+          case "$version" in *-*) candidate=true ;; *) candidate=false ;; esac
+          test "$candidate" = "${{ github.event.release.prerelease }}"
 
       - uses: actions/setup-python@v6
         with:

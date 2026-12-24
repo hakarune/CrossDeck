@@ -4,7 +4,7 @@ E-reader firmware for the Xteink X4 Pro and X4: [CrossPoint Reader](docs/crosspo
 plus apps you add from the SD card, a store fed by catalogs you choose, and a
 faster screen.
 
-**Version 0.4.2**, based on CrossPoint's `develop` branch as of 2026-12-20. Made
+**Version 0.5.0**, based on CrossPoint's `develop` branch as of 2026-12-20. Made
 for the X4, X3 and X4 Pro; CrossPoint's other boards build and are released too,
 without CrossDeck's additions having been tried on them. What is done and what
 still needs trying on a device is in [docs/crossdeck/status.md](docs/crossdeck/status.md).
@@ -49,6 +49,7 @@ added is listed file by file in [docs/crossdeck/upstream.md](docs/crossdeck/upst
 | [docs/runtime/writing-apps.md](docs/runtime/writing-apps.md) | how to write an app |
 | [docs/crossdeck/app-store.md](docs/crossdeck/app-store.md) | catalogs, packages and the store screens |
 | [docs/crossdeck/home-screens.md](docs/crossdeck/home-screens.md) | the Home screens, reading stats and medals |
+| [docs/crossdeck/bluetooth-transfer.md](docs/crossdeck/bluetooth-transfer.md) | books over Bluetooth, without Wi-Fi |
 | [docs/crossdeck/wallpapers.md](docs/crossdeck/wallpapers.md) | wallpapers, and which one the sleep screen shows |
 | [Guide to the apps](https://hakarune.github.io/CrossDeck-apps/guide.html) | how every app works, and its folders on the card |
 | [docs/crossdeck/building.md](docs/crossdeck/building.md) | building, testing and releasing |

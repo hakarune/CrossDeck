@@ -39,9 +39,11 @@ own.
 
 | File | What CrossDeck changes |
 | --- | --- |
-| `src/activities/ActivityManager.cpp`, `src/activities/ActivityManager.h` | picks the chosen Home; opens the store, shelves, tools and apps; app hooks when a book ends |
+| `src/activities/ActivityManager.cpp`, `src/activities/ActivityManager.h` | picks the chosen Home; opens the store, shelves, tools, apps and the Bluetooth transfer; app hooks when a book ends |
 | `src/activities/home/HomeActivity.cpp`, `src/activities/home/HomeActivity.h` | Store, Games, Apps, Kids and Tools entries; a menu that always fits; shared parts opened to the two new Homes |
 | `src/components/themes/BaseTheme.cpp`, `src/components/themes/BaseTheme.h`, `src/components/themes/lyra/LyraTheme.cpp`, `src/components/themes/roundedraff/RoundedRaffTheme.cpp`, `src/components/themes/roundedraff/RoundedRaffTheme.h` | `menuLayout`: Home's rows move closer together, then go in pages, when there are many |
+| `src/activities/network/NetworkModeSelectionActivity.cpp`, `src/activities/network/NetworkModeSelectionActivity.h`, `src/activities/network/CrossPointWebServerActivity.cpp` | File Transfer has a Bluetooth row |
+| `src/SilentRestart.h` | the restart on the way into the Bluetooth transfer (in `src/main.cpp`) |
 | `src/activities/plugins/PluginCatalogActivity.cpp`, `src/activities/plugins/PluginCatalogActivity.h` | a plugin folder with an `app.bin` opens as an app |
 | `src/activities/reader/EpubReaderActivity.cpp` | refresh modes; both gray planes painted in one pass on readers without PSRAM |
 | `src/activities/reader/ReaderActivity.cpp`, `src/activities/reader/ReaderActivity.h`, `src/activities/reader/ReaderUtils.h`, `src/activities/reader/XtcReaderActivity.cpp` | refresh modes; the end-of-book hook |
@@ -57,11 +59,11 @@ own.
 | `src/util/PluginEvents.cpp`, `src/util/PluginEvents.h` | events can start apps; the `reader.end` event |
 | `src/util/PluginLocations.cpp`, `src/util/PluginLocations.h` | notices apps in plugin folders and their tags |
 | `src/MappedInputManager.cpp` | input times for the timing log (only with `CROSSDECK_TIMING`) |
-| `src/main.cpp` | the refresh mode, its shortcut (hold Left and Right) and Turbo off at every start |
+| `src/main.cpp` | the refresh mode, its shortcut (hold Left and Right) and Turbo off at every start; the restart into the Bluetooth transfer |
 | `lib/GfxRenderer/GfxRenderer.cpp`, `lib/GfxRenderer/GfxRenderer.h` | refresh modes; the paired gray pass on every board |
 | `lib/hal/HalDisplay.cpp`, `lib/hal/HalDisplay.h` | Turbo; the timing log |
 | `lib/I18n/translations/english.yaml` | CrossDeck's texts |
-| `platformio.ini` | `[crossdeck] version` and the `CROSSDECK_*` flags. CrossPoint's own version stays, as plugin catalogs read it |
+| `platformio.ini` | `[crossdeck] version` and the `CROSSDECK_*` flags; NimBLE keeps its peripheral half, for the Bluetooth transfer. CrossPoint's own version stays, as plugin catalogs read it |
 | `test/CMakeLists.txt` | adds CrossDeck's tests |
 | `freeink-sdk`, `.gitmodules` | [CrossDeck's fork](https://github.com/hakarune/freeink-sdk) of the FreeInk SDK, branch `gb/main`: Free-Ink's `main`, newer than the one CrossPoint uses, merged with the fork's own work such as game controllers |
 | `scripts/build_release_license.py`, `LICENSE`, `licenses/README.md` | GPL-3.0-or-later for the whole, with CrossPoint's MIT notice kept |
@@ -86,6 +88,7 @@ No feature of CrossPoint's is removed.
 | --- | --- |
 | `runtime/`, `lib/DeckRuntime/`, `src/activities/deck/` | the app runtime: interpreter, SDK, desktop runner, its tests, and the screen that runs an app |
 | `src/store/`, `src/activities/store/`, `src/network/html/StorePage.html` | the app store and the Games, Apps, Kids and Tools screens |
+| `src/bluetooth/`, `src/activities/network/BluetoothReceiveActivity.cpp`, `src/activities/network/BluetoothReceiveActivity.h`, `test/book_receiver/` | books over Bluetooth, see [bluetooth-transfer.md](bluetooth-transfer.md) |
 | `src/shelf/`, `src/components/ShelfViews.cpp`, `src/components/ShelfViews.h` | the Bookshelf's books, spines and collections |
 | `src/stats/`, `src/components/ReadingViews.cpp`, `src/components/ReadingViews.h`, `src/components/MedalArt.cpp`, `src/components/MedalArt.h` | reading stats and medals |
 | `src/activities/home/BookPageActivity.cpp`, `src/activities/home/BookPageActivity.h`, `src/activities/home/BookshelfHomeActivity.cpp`, `src/activities/home/BookshelfHomeActivity.h`, `src/activities/home/HomeCover.cpp`, `src/activities/home/HomeCover.h`, `src/activities/home/HomeMenu.cpp`, `src/activities/home/HomeMenu.h`, `src/activities/home/ReadingHomeActivity.cpp`, `src/activities/home/ReadingHomeActivity.h`, `src/activities/home/ReadingStatsActivity.cpp`, `src/activities/home/ReadingStatsActivity.h` | the Reading and Bookshelf Homes and their screens |
