@@ -4,7 +4,7 @@ CrossDeck is [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint
 with additions. This is the record of every difference: what is kept as it is,
 what is changed and why, what is removed, and what is new.
 
-Base commit: `5b97986a33f9d8166f03825d3efb26092a9d63e5` (CrossPoint `develop`, 2026-12-20)
+Base commit: `1ecda606830c08cca1d1e5c96efd197b3b62d114` (CrossPoint `develop`, 2026-12-20)
 
 `python scripts/check_upstream.py` compares this page with git and names any
 file that is missing here or no longer differs. Keep it at 0 problems: when a
@@ -64,6 +64,7 @@ own.
 | `lib/hal/HalDisplay.cpp`, `lib/hal/HalDisplay.h` | Turbo; the timing log |
 | `lib/I18n/translations/english.yaml` | CrossDeck's texts |
 | `platformio.ini` | `[crossdeck] version` and the `CROSSDECK_*` flags; NimBLE keeps its peripheral half, for the Bluetooth transfer. CrossPoint's own version stays, as plugin catalogs read it |
+| `test/test_page_prerender_invalidation.py` | knows the refresh modes |
 | `test/CMakeLists.txt` | adds CrossDeck's tests |
 | `freeink-sdk`, `.gitmodules` | [CrossDeck's fork](https://github.com/hakarune/freeink-sdk) of the FreeInk SDK, branch `gb/main`: Free-Ink's `main`, newer than the one CrossPoint uses, merged with the fork's own work such as game controllers |
 | `scripts/build_release_license.py`, `LICENSE`, `licenses/README.md` | GPL-3.0-or-later for the whole, with CrossPoint's MIT notice kept |
