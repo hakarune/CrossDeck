@@ -7,6 +7,7 @@
 #include <BoardConfig.h>
 #include <BatteryMonitor.h>
 #include <Bitmap.h>
+#include <CoverToBmpConverter.h>
 #include <EpdFontFamily.h>
 #include <Epub.h>
 #include <FsHelpers.h>
@@ -1566,7 +1567,7 @@ int32_t DeckServices::call_book_cover(uint32_t path_addr, uint32_t path_len, uin
       epub->setupCacheDir();
       bmpPath = epub->getThumbBmpPath(height);
       if (!Storage.exists(bmpPath.c_str()) &&
-          !Txt::convertCoverImageToBmp(companion, bmpPath, static_cast<int>(height))) {
+          !CoverToBmpConverter::coverFileToBmpFile(companion, bmpPath, static_cast<int>(height))) {
         return DSN_ERR_IO;
       }
     } else {

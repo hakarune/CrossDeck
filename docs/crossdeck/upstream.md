@@ -4,7 +4,7 @@ CrossDeck is [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint
 with additions. This is the record of every difference: what is kept as it is,
 what is changed and why, what is removed, and what is new.
 
-Base commit: `1ecda606830c08cca1d1e5c96efd197b3b62d114` (CrossPoint `develop`, 2026-12-20)
+Base commit: `1967e86bb4657f63480e3e515c780d2afc1e6c01` (CrossPoint `develop`, 2026-12-24)
 
 `python scripts/check_upstream.py` compares this page with git and names any
 file that is missing here or no longer differs. Keep it at 0 problems: when a

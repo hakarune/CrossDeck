@@ -155,7 +155,7 @@ Last updated: 2026-12-23. The owner reads this first.
   image page bases. Both boards build and the host tests pass after the
   fixes. The rest are listed under "Known issues" below.
 
-- **Own version and updates.** CrossDeck has its own version (`0.5.0`,
+- **Own version and updates.** CrossDeck has its own version (`0.6.0`,
   `[crossdeck]` in `platformio.ini`), shown on the boot screen, Settings and
   About. Check for updates reads CrossDeck's GitHub releases and installs
   `crossdeck-<version>-<board>.bin`; release builds attach those names.
@@ -219,7 +219,7 @@ Last updated: 2026-12-23. The owner reads this first.
 - **Two CrossPoint changes of 2026-12-20 (0.5.0).** Footnote links open the right
   page, and on the X4 Pro the next page is drawn while the current one is still
   being shown. The page drawn ahead follows CrossDeck's refresh modes.
-- **Bluetooth remotes, keyboards and gamepads outside a book (not released).**
+- **Bluetooth remotes, keyboards and gamepads outside a book (0.6.0).**
   On the X4 Pro and the other ESP32-S3 readers with PSRAM only. Both boards
   build and host tests cover the mapping; no real remote, keyboard or gamepad
   has been tried yet.
@@ -239,6 +239,11 @@ Last updated: 2026-12-23. The owner reads this first.
     Bluetooth stack took 50,644 to 51,188 bytes in the X3 logs, the smallest
     app image needs 65,536, and Home on that same build had 87,308 free, about
     29,000 too few. Remotes there still work in books, as before.
+- **CrossPoint changes of 2026-12-21 to 24 (0.6.0).** Paragraph Indention has a
+  "Book's style" choice, pictures in books stay visible in Night Mode, a font
+  you added by hand is not replaced by one from the font list, and uploading in
+  the browser falls back to plain HTTP. The store now waits for the screen to
+  finish drawing before it frees font memory, as CrossPoint's catalogs do.
 
 ## Not done yet
 
@@ -340,7 +345,7 @@ Last updated: 2026-12-23. The owner reads this first.
   them named `sleep.bmp`, sleep three times: that one shows each time. In Cards,
   Show it while asleep: the card shows instead. Return wallpapers: `sleep.bmp`
   from `.sleep` is back. Rename it: the pictures take turns.
-- Updates: About and the boot screen show "CrossDeck 0.5.0". Settings ->
+- Updates: About and the boot screen show "CrossDeck 0.6.0". Settings ->
   Check for updates with Wi-Fi says there is no newer version (or offers a
   newer CrossDeck release), never a CrossPoint one.
 - Store preset catalog: on a card with no `/.crossdeck/store/catalogs.json`,

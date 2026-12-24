@@ -1,6 +1,7 @@
 #include "HomeActivity.h"
 
 #include <Bitmap.h>
+#include <CoverToBmpConverter.h>
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
@@ -236,7 +237,7 @@ void HomeActivity::loadGridCover(RecentBook& book, int height, bool& showingLoad
     showLoadingOnce();
     if (isTextBook) {
       epub->setupCacheDir();
-      if (Txt::convertCoverImageToBmp(companionCover, thumbPath, height)) return;
+      if (CoverToBmpConverter::coverFileToBmpFile(companionCover, thumbPath, height)) return;
     } else if (epub->generateThumbBmpFromSource(height)) {
       return;
     }

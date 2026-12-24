@@ -101,7 +101,10 @@ void StoreListActivity::showError(const char* title, const std::string& error) {
 bool StoreListActivity::readyForTls() {
   // Rebuildable SD-font caches can hold tens of KB the TLS session needs on
   // the X4; release them before checking the pre-flight floor.
-  if (auto* fcm = renderer.getFontCacheManager()) fcm->releaseSdFontCaches();
+  if (auto* fcm = renderer.getFontCacheManager()) {
+    RenderLock lock;  // the last repaint may still be drawing with these caches
+    fcm->releaseSdFontCaches();
+  }
   if (!HttpDownloader::hasMemoryForTls()) {
     showError(tr(STR_MEMORY_ERROR), "");
     return false;

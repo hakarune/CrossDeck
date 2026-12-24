@@ -4,7 +4,7 @@ E-reader firmware for the Xteink X4 Pro and X4: [CrossPoint Reader](docs/crosspo
 plus apps you add from the SD card, a store fed by catalogs you choose, and a
 faster screen.
 
-**Version 0.5.0**, based on CrossPoint's `develop` branch as of 2026-12-20. Made
+**Version 0.6.0**, based on CrossPoint's `develop` branch as of 2026-12-24. Made
 for the X4, X3 and X4 Pro; CrossPoint's other boards build and are released too,
 without CrossDeck's additions having been tried on them. What is done and what
 still needs trying on a device is in [docs/crossdeck/status.md](docs/crossdeck/status.md).
@@ -34,6 +34,8 @@ added is listed file by file in [docs/crossdeck/upstream.md](docs/crossdeck/upst
   [docs/crossdeck/home-screens.md](docs/crossdeck/home-screens.md).
 - **Or a Bookshelf home.** Your library as spines on shelves, by author, series
   or folder, thicker for longer books, with favorites and your own collections.
+- **Bluetooth controls everywhere (X4 Pro).** A gamepad, keyboard or page remote
+  works on Home, in the store, in settings and in games, not only in books.
 - **Wallpapers in order.** Keep them all in `.sleep` on the card: one named
   `sleep.bmp` is shown every time, and without it they take turns. A loyalty card
   or badge from the Cards app comes before them for as long as you want. See
@@ -76,6 +78,16 @@ Firmware for each board is attached to each
 Settings -> Check for updates installs the newest CrossDeck release, never stock
 CrossPoint. CrossDeck numbers its own releases (`[crossdeck] version` in
 `platformio.ini`); the CrossPoint version it is based on is kept beside it.
+
+With CrossDeck or CrossPoint already on the reader, no computer is needed:
+
+- **Over Wi-Fi** (from CrossDeck): Settings, System, Check for Updates.
+- **From the SD card:** copy the `.bin` for your reader to the card, for example
+  with a phone and a card reader. Then Settings, System, SD Card Firmware Update,
+  and choose the file. Keep the reader on until it restarts.
+
+The first install over the stock firmware is done over USB; see
+[CrossPoint's instructions](docs/crosspoint-readme.md#install-firmware).
 
 ## Upstream
 
