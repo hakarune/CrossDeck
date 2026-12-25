@@ -55,7 +55,10 @@ static_assert(sizeof(Footer) == 20);
 class ShelfFile {
  public:
   bool open();
-  void close() { file.close(); }
+  // The device stops on closing a file that was never opened.
+  void close() {
+    if (file.isOpen()) file.close();
+  }
   uint32_t library() const { return footer.library; }
   int books() const { return footer.books; }
   int groups(const GroupBy by) const { return footer.groups[static_cast<int>(by)]; }

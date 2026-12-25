@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <string>
@@ -13,14 +14,25 @@ class HalFile {
   std::string* data = nullptr;
   size_t position = 0;
   size_t* bytesRead = nullptr;
+  bool given = false;  // came from HalStorage
 
-  size_t size() const { return data ? data->size() : 0; }
+  // The device stops on any use of a file that HalStorage never handed out.
+  void check() const {
+    if (!given) std::abort();
+  }
+  bool isOpen() const { return data != nullptr; }
+  size_t size() const {
+    check();
+    return data ? data->size() : 0;
+  }
   bool seek(size_t to) {
+    check();
     if (!data || to > data->size()) return false;
     position = to;
     return true;
   }
   int read(void* out, size_t count) {
+    check();
     if (!data) return -1;
     const size_t got = std::min(count, data->size() - position);
     std::memcpy(out, data->data() + position, got);
@@ -29,11 +41,13 @@ class HalFile {
     return static_cast<int>(got);
   }
   size_t write(const void* in, size_t count) {
+    check();
     if (!data) return 0;
     data->append(static_cast<const char*>(in), count);
     return count;
   }
   bool close() {
+    check();
     data = nullptr;
     return true;
   }
@@ -58,14 +72,15 @@ class HalStorage {
     return true;
   }
   bool openFileForRead(const char*, const char* path, HalFile& file) {
+    file = HalFile{nullptr, 0, &bytesRead, true};
     if (!exists(path)) return false;
-    file = HalFile{&files[path], 0, &bytesRead};
+    file = HalFile{&files[path], 0, &bytesRead, true};
     return true;
   }
   bool openFileForWrite(const char*, const char* path, HalFile& file) {
     ++writes;
     files[path].clear();
-    file = HalFile{&files[path], 0, &bytesRead};
+    file = HalFile{&files[path], 0, &bytesRead, true};
     return true;
   }
 };

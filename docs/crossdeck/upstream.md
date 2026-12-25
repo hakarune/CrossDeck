@@ -103,6 +103,7 @@ No feature of CrossPoint's is removed.
 | `src/images/CrossDeckLogo120.h`, `src/images/CrossDeckLogo120.png` | the logo on the boot and sleep screens |
 | `test/app_store/`, `test/bookshelf/`, `test/plugin_app_hooks/`, `test/reading_stats/`, `test/reading_views/`, `test/remote_pad/`, `lib/BlePageTurner/test/ScreenInputTest.cpp`, `lib/BlePageTurner/test/ScreenKeysTest.cpp` | tests |
 | `docs/crossdeck/`, `docs/runtime/`, `docs/crosspoint-readme.md` | documents |
+| `docs/images/logo/`, `docs/screenshots/` | the logo and the pictures of every screen |
 | `licenses/CrossPoint-MIT.txt` | CrossPoint's licence |
 | `scripts/check_upstream.py` | checks this page |
 

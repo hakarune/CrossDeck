@@ -124,6 +124,7 @@ TEST_F(BookshelfTest, FailureKeepsTheOldShelves) {
 }
 
 TEST_F(BookshelfTest, NoBooksAndCutFiles) {
+  ShelfFile{}.close();  // as the Bookshelf does before its first shelves
   ASSERT_TRUE(make());
   EXPECT_EQ(shelves(GroupBy::Author), "");
   ShelfFile empty;

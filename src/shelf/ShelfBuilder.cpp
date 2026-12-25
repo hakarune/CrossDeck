@@ -155,7 +155,7 @@ bool collect(library::LibraryIndexFile& index, const ReadDetails& readDetails, c
     }
     ok = put(out, record);
   }
-  before.close();
+  if (before.isOpen()) before.close();  // not there the first time
   out.close();
   if (!ok || index.ioFailed()) {
     LOG_ERR("SHELF", "Could not read the library for the shelves");
@@ -319,7 +319,7 @@ bool arrange(library::LibraryIndexFile& index) {
     }
   }
   ok = ok && put(out, footer);
-  out.close();
+  if (out.isOpen()) out.close();
   books.close();
   if (!ok) {
     LOG_ERR("SHELF", "Could not write the shelves");

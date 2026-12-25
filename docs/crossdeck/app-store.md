@@ -130,8 +130,10 @@ well, listing only entries that contain an `app.bin`.
 - **Links.** A catalog link or package URL may be `http://`, `https://`, or an
   absolute path on the card starting with `/` (read from the card without
   Wi-Fi). HTTP links use the reader's Wi-Fi connection; if it is offline, the
-  store opens the Wi-Fi chooser. Ending a screen that brought Wi-Fi up does
-  CrossPoint's normal disconnect and silent restart.
+  store opens the Wi-Fi chooser. On readers without
+  PSRAM, ending a screen that brought Wi-Fi up does CrossPoint's normal
+  disconnect and silent restart. With PSRAM the store's screens share the
+  connection, and leaving the store turns Wi-Fi off without a restart.
 - **Catalogs screen.** Activating a link shows Open Catalog and Remove
   Catalog. Open Catalog downloads and caches the catalog and opens its apps.
 - **Browse Apps.** Opening it reads every catalog link again, joining Wi-Fi if a
@@ -139,8 +141,9 @@ well, listing only entries that contain an `app.bin`.
   Back to see what was read last time; so does a catalog that cannot be reached.
   Incompatible entries are greyed with the reason (touch, buttons, PSRAM,
   minimum runtime, or an unknown requirement). A touch screen satisfies
-  `buttons` too. Activating an app downloads, verifies and installs it;
-  an installed app with a newer version is updated.
+  `buttons` too. Choosing an app opens a popup with its version,
+  size and description, and Cancel and Install. Only Install (or Update, for an
+  installed app with a newer version) downloads, verifies and installs it.
 - **Tabs and pages.** A tab shows only when it has apps. Apps holds what is
   tagged `app` and everything not tagged `game`, `tool` or `kids`. Every store
   list and shelf that is longer than the screen has a bar at the bottom:
@@ -153,8 +156,8 @@ well, listing only entries that contain an `app.bin`.
   is on a shelf.
 - **Updates.** Opening Updates refreshes every catalog link (Wi-Fi for HTTP
   links, card reads for local ones), then lists apps whose catalog version is
-  newer than the installed manifest version. Update All and single updates use
-  the same download and install path.
+  newer than the installed manifest version. Update All and single updates ask
+  first, then use the same download and install path.
 - **Installed.** Lists the non-quarantined app folders (folders containing
   `app.bin`) under the plugin roots with title, version and path; Remove asks
   first and deletes that folder (only direct children of a plugin root can be

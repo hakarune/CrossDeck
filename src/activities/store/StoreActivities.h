@@ -42,6 +42,10 @@ class StoreListActivity : public UiListActivity {
   void clearBusy();
   void showNotice(const char* title, const std::string& body);
   void showError(const char* title, const std::string& error);
+  // Asks before anything is downloaded; action runs only on Install or Update.
+  // facts is one short line (version, size) above the body.
+  void confirmInstall(const std::string& title, const std::string& facts, const std::string& body, bool update,
+                      std::function<void()> action);
   void buildListScreen(UiScreen& screen);
   // Runs action once Wi-Fi is connected; asks the user to pick a network first
   // when the reader is offline. On return the activity is back on screen.

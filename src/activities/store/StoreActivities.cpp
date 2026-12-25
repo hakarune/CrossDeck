@@ -46,6 +46,16 @@ appstore::Board boardCaps(const MappedInputManager& input) {
 
 bool isLocalUrl(const std::string& url) { return !url.empty() && url[0] == '/'; }
 
+std::string sizeText(const uint32_t bytes) {
+  char text[24];
+  if (bytes >= 1024 * 1024) {
+    snprintf(text, sizeof(text), "%.1f MB", static_cast<double>(bytes) / (1024.0 * 1024.0));
+  } else {
+    snprintf(text, sizeof(text), "%u KB", static_cast<unsigned>((bytes + 1023) / 1024));
+  }
+  return text;
+}
+
 }  // namespace
 
 StoreListActivity::StoreListActivity(const char* name, GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -96,6 +106,18 @@ void StoreListActivity::showNotice(const char* title, const std::string& body) {
 
 void StoreListActivity::showError(const char* title, const std::string& error) {
   showNotice(title, error.empty() ? std::string(tr(STR_STORE_INSTALL_FAILED)) : error);
+}
+
+void StoreListActivity::confirmInstall(const std::string& title, const std::string& facts, const std::string& body,
+                                       const bool update, std::function<void()> action) {
+  const char* options[] = {tr(STR_CANCEL), update ? tr(STR_UPDATE) : tr(STR_INSTALL)};
+  popup_.showMessage(
+      title.c_str(), body.c_str(), options, 2, 0,
+      [action = std::move(action)](const int choice) {
+        if (choice == 1) action();
+      },
+      facts.c_str());
+  requestUpdate();
 }
 
 bool StoreListActivity::readyForTls() {
@@ -158,11 +180,14 @@ int StoreListActivity::refreshCatalogs(const std::vector<std::string>& urls, std
 
 void StoreListActivity::onExit() {
   Activity::onExit();
+#if !defined(BOARD_HAS_PSRAM)
+  // Wi-Fi leaves the small heap in pieces, and only a restart mends that.
   if (wifiUsed_ && WiFi.getMode() != WIFI_MODE_NULL) {
     WiFi.disconnect(false);
     delay(30);
     silentRestart();
   }
+#endif
 }
 
 
@@ -506,7 +531,17 @@ void StoreActivity::onEnter() {
   requestUpdate();
 }
 
-void StoreActivity::onExit() { StoreListActivity::onExit(); }
+void StoreActivity::onExit() {
+  StoreListActivity::onExit();
+#if defined(BOARD_HAS_PSRAM)
+  // The store's screens share one connection, so it ends here, with the last of
+  // them. These boards have memory to spare and need no restart.
+  if (WiFi.getMode() != WIFI_MODE_NULL) {
+    WiFi.disconnect(false);
+    WiFi.mode(WIFI_OFF);
+  }
+#endif
+}
 
 void StoreActivity::buildScreen(UiScreen& screen) { buildListScreen(screen); }
 
@@ -827,7 +862,12 @@ void StoreBrowseActivity::activateIndex(const int index) {
     showError(tr(STR_STORE_INSTALL_FAILED), error);
     return;
   }
-  installApp(std::move(whole), update);
+  std::string facts = "v" + whole.version;
+  if (whole.size > 0) facts += ", " + sizeText(whole.size);
+  const std::string title = whole.title;
+  const std::string description = whole.description;
+  confirmInstall(title, facts, description, update,
+                 [this, whole = std::move(whole), update]() mutable { installApp(std::move(whole), update); });
 }
 
 void StoreBrowseActivity::installApp(appstore::CatalogApp app, const bool update) {
@@ -949,16 +989,32 @@ void StoreUpdatesActivity::activateIndex(const int index) {
   const int action = rows_[index].actionValue;
   if (action < 0) return;
   app.clearTapFlash();
-  std::vector<appstore::CatalogApp> selected;
+  if (action > static_cast<int>(updates_.size())) return;
+  std::string title = tr(STR_UPDATE_ALL);
+  std::string facts;
+  std::string body;
   if (action == 0) {
-    for (const appstore::UpdateApp& item : updates_) selected.push_back(item.app);
+    for (const appstore::UpdateApp& item : updates_) {
+      if (!body.empty()) body += ", ";
+      body += item.app.title;
+    }
   } else {
-    const size_t i = static_cast<size_t>(action - 1);
-    if (i >= updates_.size()) return;
-    selected.push_back(updates_[i].app);
+    const appstore::UpdateApp& item = updates_[action - 1];
+    title = item.app.title;
+    facts = item.installedVersion + " -> " + item.app.version;
+    if (item.app.size > 0) facts += ", " + sizeText(item.app.size);
+    body = item.app.changes;
   }
-  if (selected.empty()) return;
-  installUpdates(std::move(selected));
+  // The list cannot change while the popup is open.
+  confirmInstall(title, facts, body, true, [this, action] {
+    std::vector<appstore::CatalogApp> selected;
+    if (action == 0) {
+      for (const appstore::UpdateApp& item : updates_) selected.push_back(item.app);
+    } else {
+      selected.push_back(updates_[action - 1].app);
+    }
+    installUpdates(std::move(selected));
+  });
 }
 
 void StoreUpdatesActivity::installUpdates(std::vector<appstore::CatalogApp> apps) {

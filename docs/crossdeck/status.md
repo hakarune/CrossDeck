@@ -1,6 +1,6 @@
 # CrossDeck status
 
-Last updated: 2026-12-24. The owner reads this first.
+Last updated: 2026-12-25. The owner reads this first.
 
 ## Done
 
@@ -155,7 +155,7 @@ Last updated: 2026-12-24. The owner reads this first.
   image page bases. Both boards build and the host tests pass after the
   fixes. The rest are listed under "Known issues" below.
 
-- **Own version and updates.** CrossDeck has its own version (`0.6.1`,
+- **Own version and updates.** CrossDeck has its own version (`1.0.0`,
   `[crossdeck]` in `platformio.ini`), shown on the boot screen, Settings and
   About. Check for updates reads CrossDeck's GitHub releases and installs
   `crossdeck-<version>-<board>.bin`; release builds attach those names.
@@ -248,6 +248,15 @@ Last updated: 2026-12-24. The owner reads this first.
 - **CrossDeck's own name and logo (0.6.1).** The boot screen and the default sleep
   screen show CrossDeck and a shopping bag that is a bookshelf, in place of
   CrossPoint's. Tried in the emulator as an X4 Pro.
+- **The Bookshelf opens the first time (1.0.0).** Choosing the Bookshelf home on
+  a card without saved shelves crashed the reader, and again after each restart:
+  it closed a file that was not there yet. Found while taking the screenshots.
+  The host tests missed it because their stand-in for the card allowed it; they
+  now stop where the reader does.
+- **The store asks first, and leaves faster (1.0.0).** One tap used to
+  install. Browse and Updates now show a popup with Cancel and Install (or
+  Update). On the X4 Pro and other readers with PSRAM, leaving the store after
+  using Wi-Fi no longer restarts the reader; the X4 and X3 still do.
 
 ## Not done yet
 
@@ -349,7 +358,7 @@ Last updated: 2026-12-24. The owner reads this first.
   them named `sleep.bmp`, sleep three times: that one shows each time. In Cards,
   Show it while asleep: the card shows instead. Return wallpapers: `sleep.bmp`
   from `.sleep` is back. Rename it: the pictures take turns.
-- Updates: About and the boot screen show "CrossDeck 0.6.1". Settings ->
+- Updates: About and the boot screen show "CrossDeck 1.0.0". Settings ->
   Check for updates with Wi-Fi says there is no newer version (or offers a
   newer CrossDeck release), never a CrossPoint one.
 - Store preset catalog: on a card with no `/.crossdeck/store/catalogs.json`,
