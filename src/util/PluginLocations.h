@@ -26,6 +26,12 @@ inline bool shouldReuseInstalledBundleDir(const std::string& destDir, const std:
   return !subdir.empty() && subdir.find('/') == std::string::npos && isPluginRoot(destDir);
 }
 
+// A folder with only an app is no plugin: it belongs to the store and to the
+// Games, Apps and Kids shelves. One that also brings a plugin's own files is both.
+constexpr bool isAppOnly(const bool hasApp, const bool hasPluginJs, const bool hasDevice) {
+  return hasApp && !hasPluginJs && !hasDevice;
+}
+
 enum class DeviceKind { None, Catalog, Background };
 enum class PickerAction { None, Catalog, Readme, App };
 
@@ -90,6 +96,7 @@ struct Entry {
 };
 
 // Returns installed plugins only while the global Plugin System is enabled.
+// Folders with only an app are left out; scanPluginsOnDisk has them.
 // The physical scan still uses root priority and direct child folders only.
 std::vector<Entry> scanPlugins();
 

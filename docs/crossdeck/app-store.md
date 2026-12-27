@@ -196,7 +196,7 @@ well, listing only entries that contain an `app.bin`.
   removed). Browser and device plugin folders without `app.bin` are not listed
   by the store. The store is a CrossDeck feature and works whether the browser
   Plugin System switch is on or off; that switch still governs the Plugins
-  picker.
+  screen, which does not list the store's apps.
 - **Web Store tab.** `/store` (also linked in the site header) adds and
   removes catalog links, lists the installed apps and their folders, removes
   an installed app, and uploads a package zip for installing without a

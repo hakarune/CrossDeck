@@ -10,6 +10,13 @@ TEST(PluginManifestClassification, InstallingMarkerQuarantinesOtherwiseValidPlug
   EXPECT_FALSE(PluginLocations::isDiscoverableEntry(false, false, false, false));
 }
 
+TEST(PluginManifestClassification, AppsFromTheStoreAreNotPlugins) {
+  EXPECT_TRUE(PluginLocations::isAppOnly(true, false, false));
+  EXPECT_FALSE(PluginLocations::isAppOnly(true, true, false));   // an app with a page for the browser
+  EXPECT_FALSE(PluginLocations::isAppOnly(true, false, true));   // an app that listens to events
+  EXPECT_FALSE(PluginLocations::isAppOnly(false, false, false));
+}
+
 TEST(PluginManifestClassification, DirectPluginBundlesMayReuseInstalledRoot) {
   EXPECT_TRUE(PluginLocations::shouldReuseInstalledBundleDir("/.crosspoint/plugins", "foo"));
   EXPECT_TRUE(PluginLocations::shouldReuseInstalledBundleDir("/plugins", "foo"));

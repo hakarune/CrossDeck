@@ -22,8 +22,8 @@ Last updated: 2026-12-26. The owner reads this first.
   plugin folder's `app.bin` full-screen (portrait, safe area and viewport
   offsets, clip, button hints, back button area, 20,000-instruction slices,
   Back held 1 s exits, fault logs one line, load refusals show a message and
-  return), hooked into the plugin picker (a folder with `app.bin` opens the
-  app). `DeckServices` implements the phase 2 calls: `time`, `device_id`,
+  return). The Games, Apps and Kids shelves open it; the Plugins screen lists
+  only an app that is also a plugin (with a `plugin.js` or `device.json`). `DeckServices` implements the phase 2 calls: `time`, `device_id`,
   `random_bytes`, `clock`, `locale`, all storage calls except `keystore` and
   `image_convert`, board calls, `1024` to `1027`. Path policy lives in
   `runtime/firmware/deck_paths.cpp` with host tests covering every row of
@@ -155,7 +155,7 @@ Last updated: 2026-12-26. The owner reads this first.
   image page bases. Both boards build and the host tests pass after the
   fixes. The rest are listed under "Known issues" below.
 
-- **Own version and updates.** CrossDeck has its own version (`1.1.0`,
+- **Own version and updates.** CrossDeck has its own version (`1.1.1`,
   `[crossdeck]` in `platformio.ini`), shown on the boot screen, Settings and
   About. Check for updates reads CrossDeck's GitHub releases and installs
   `crossdeck-<version>-<board>.bin`; release builds attach those names.
@@ -375,7 +375,7 @@ Last updated: 2026-12-26. The owner reads this first.
   them named `sleep.bmp`, sleep three times: that one shows each time. In Cards,
   Show it while asleep: the card shows instead. Return wallpapers: `sleep.bmp`
   from `.sleep` is back. Rename it: the pictures take turns.
-- Updates: About and the boot screen show "CrossDeck 1.1.0". Settings ->
+- Updates: About and the boot screen show "CrossDeck 1.1.1". Settings ->
   Check for updates with Wi-Fi says there is no newer version (or offers a
   newer CrossDeck release), never a CrossPoint one.
 - Store preset catalog: on a card with no `/.crossdeck/store/catalogs.json`,
@@ -408,12 +408,12 @@ Last updated: 2026-12-26. The owner reads this first.
   button press, a touch tap and the Home key, with `work + refresh = total`.
 - Film stock vs CrossDeck for the phase 0 scenes described in
   [speed.md](speed.md) and fill in its table.
-- Runtime phase 2: enable Settings -> Connectivity -> Plugins; copy
+- Runtime phase 2: copy
   `runtime/apps/build/*/app.bin` and each `manifest.json` into
   `/plugins/<id>/` on the card (for example `/plugins/hello/app.bin`).
-  Open Home -> Plugins and run:
+  Open Home -> Apps and run:
   - `selftest`: shows "selftest ok" and logs exit 0 (no fault).
-  - `hello`: shows "Hello"; any key, tap or Back returns to the plugin list.
+  - `hello`: shows "Hello"; any key, tap or Back returns to the shelf.
   - `dice`: Confirm, tap, Up/Down, Left/Right send events; Back exits; check
     number changes and redraw.
   - `lights`: 5x5 grid; Up/Down/Left/Right move cursor, Confirm toggles a
@@ -422,7 +422,7 @@ Last updated: 2026-12-26. The owner reads this first.
   - Hold Back for 1 second in any app: it must exit immediately even if the
     app never reads events.
   - Copy a deliberately broken `app.bin` (truncate one or change its first
-    byte): a short message names the reason and returns to the plugin list.
+    byte): a short message names the reason and returns to the shelf.
   - Storage: an app that writes `save.bin` in its own folder, reads it back,
     lists `/plugins` (allowed) and tries to read `/plugins/<other>/x` or
     `/.crosspoint/wifi.json` (must be denied).
@@ -494,7 +494,7 @@ Last updated: 2026-12-26. The owner reads this first.
   catalog entry requiring `touch` is greyed on the X4 with the reason; an
   entry with a wrong SHA-256 is rejected and its temp file removed; a zip with
   `../` in a member path is rejected. On the web Store tab, upload a package
-  zip and verify it appears in Installed and in the plugin picker. Check the
+  zip and verify it appears in Installed and on its shelf, and not under Plugins. Check the
   Updates screen refreshes catalogs when opened.
 - Shelves and Home: install apps tagged `game`, `app` and `kids` (manifest
   `tags`) and check the Games, Apps and Kids rows on Home open shelves listing

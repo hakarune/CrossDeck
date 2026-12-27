@@ -49,7 +49,7 @@ std::vector<Entry> scanPlugins() {
                                [](const Entry& entry) {
                                  if (isPluginQuarantined(entry.dir)) return true;
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
-                                 if (entry.hasApp) return false;
+                                 if (isAppOnly(entry.hasApp, entry.hasPluginJs, entry.hasDevice)) return true;
 #endif
                                  return !isDiscoverableEntry(false, entry.hasPluginJs, entry.hasDevice,
                                                              entry.hasManifest);
@@ -67,14 +67,12 @@ bool anyPluginInstalledOnDisk() {
       char name[128];
       if (entry.getName(name, sizeof(name)) == 0 || name[0] == '.') continue;
       const std::string dir = std::string(ROOTS[r]) + "/" + name;
-      if (Storage.exists((dir + "/plugin.js").c_str()) || Storage.exists((dir + "/device.json").c_str()) ||
-          Storage.exists((dir + "/manifest.json").c_str())
+      if (Storage.exists((dir + "/plugin.js").c_str()) || Storage.exists((dir + "/device.json").c_str())) return true;
+      if (!Storage.exists((dir + "/manifest.json").c_str())) continue;
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
-          || Storage.exists((dir + "/app.bin").c_str())
+      if (Storage.exists((dir + "/app.bin").c_str())) continue;
 #endif
-      ) {
-        return true;
-      }
+      return true;
     }
   }
   return false;

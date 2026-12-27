@@ -21,7 +21,7 @@ Everything not named below is CrossPoint's own file, byte for byte:
 - **Network:** Wi-Fi, web file transfer, OPDS, Calibre, KOReader sync, fonts
   from the web.
 - **Plugins:** CrossPoint's own SD card plugins. CrossDeck's apps are a kind of
-  plugin folder and sit beside them.
+  plugin folder on the card; the Plugins screen leaves them out.
 - **Hardware:** every board CrossPoint supports still builds and is released.
   CrossDeck's own work is made for the X4, X3 and X4 Pro.
 - **Settings and data on the card:** same places and formats, so a card moves
@@ -60,7 +60,7 @@ own.
 | `src/components/UiAppHost.h` | one more kind of action; the number of touch spots has a name |
 | `src/sync/ReadingSessionLog.cpp`, `src/sync/ReadingSessionLog.h` | tells the reading stats when a session was logged |
 | `src/util/PluginEvents.cpp`, `src/util/PluginEvents.h` | events can start apps; the `reader.end` event |
-| `src/util/PluginLocations.cpp`, `src/util/PluginLocations.h` | notices apps in plugin folders and their tags |
+| `src/util/PluginLocations.cpp`, `src/util/PluginLocations.h` | notices apps in plugin folders, and keeps them off the Plugins screen |
 | `src/MappedInputManager.cpp`, `src/MappedInputManager.h` | input times for the timing log (only with `CROSSDECK_TIMING`); a Bluetooth remote's buttons outside a book |
 | `src/main.cpp` | the refresh mode, its shortcut (hold Left and Right) and Turbo off at every start; the restart into the Bluetooth transfer; hands a Bluetooth remote's buttons and keys to the screen in front |
 | `lib/GfxRenderer/GfxRenderer.cpp`, `lib/GfxRenderer/GfxRenderer.h` | refresh modes; the paired gray pass on every board |
@@ -72,6 +72,7 @@ own.
 | `src/activities/Activity.h`, `src/activities/reader/EpubReaderMenuActivity.h`, `src/activities/settings/BleSettingsActivity.h`, `src/activities/settings/SdFirmwareUpdateActivity.h`, `src/activities/network/UsbDriveActivity.h`, `src/activities/boot_sleep/SleepActivity.h` | each screen says what a Bluetooth remote does on it |
 | `src/activities/util/KeyboardEntryActivity.cpp`, `src/activities/util/KeyboardEntryActivity.h` | a Bluetooth keyboard types; the selected key shows on touch screens once a remote is used |
 | `test/CMakeLists.txt` | adds CrossDeck's tests |
+| `test/plugin_manifest_classification/PluginManifestClassificationTest.cpp` | apps are not plugins |
 | `lib/BlePageTurner/test/CMakeLists.txt`, `lib/BlePageTurner/test/Fakes.cpp`, `lib/BlePageTurner/test/Fakes.h`, `lib/BlePageTurner/test/SourceContractTest.cpp`, `test/test_remote_button_input.py` | tests for remotes outside a book |
 | `freeink-sdk`, `.gitmodules` | [CrossDeck's fork](https://github.com/hakarune/freeink-sdk) of the FreeInk SDK, branch `gb/main`: Free-Ink's `main`, newer than the one CrossPoint uses, merged with the fork's own work such as game controllers |
 | `scripts/build_release_license.py`, `LICENSE`, `licenses/README.md` | GPL-3.0-or-later for the whole, with CrossPoint's MIT notice kept |
