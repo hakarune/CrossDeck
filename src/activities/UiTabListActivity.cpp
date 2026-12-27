@@ -196,11 +196,14 @@ void UiTabListActivity::buildTabBar(UiScreen& screen) {
   const auto divider = static_cast<int16_t>(std::max(1, metrics.headerUnderlineSize));
   const auto side = static_cast<int16_t>(metrics.contentSidePadding);
   const fui::Rect slotsRect{static_cast<int16_t>(contentTabRect.x + side), tabRect.y,
-                            static_cast<int16_t>(contentTabRect.width - 2 * side),
+                            static_cast<int16_t>(contentTabRect.width - 2 * side - tabBarReserve),
                             static_cast<int16_t>(tabRect.height - divider)};
   tabProps.divider = false;
   fui::tabBar(screen.frame(), slotsRect, tabProps);
   screen.target().fill(fui::Rect{tabRect.x, static_cast<int16_t>(tabRect.bottom() - divider), tabRect.width, divider},
                        fui::Paint::solid(fui::Color::Black));
+  if (tabBarReserve > 0) {
+    drawTabBarEnd(screen, fui::Rect{slotsRect.right(), slotsRect.y, tabBarReserve, slotsRect.height});
+  }
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 }

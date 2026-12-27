@@ -57,12 +57,17 @@ struct Catalog {
   std::string name;
   std::string description;
   std::string homepage;
+  // The icons of all its apps in one file (AppIconFormat.h); no address, no icons.
+  std::string iconsUrl;
+  std::string iconsSha256;
+  uint32_t iconsSize = 0;
   std::vector<CatalogApp> apps;
 };
 
 struct InstalledApp {
   std::string id;       // manifest id, or the folder name when absent
   std::string title;
+  std::string description;
   std::string version;
   std::string folder;   // folder name under the plugin root
   std::string dir;      // full path, e.g. /plugins/<id>

@@ -39,6 +39,8 @@ struct Board {
 
 bool isValidCatalogUrl(const std::string& url, std::string& error);
 std::string catalogCachePath(const std::string& url);
+// Its icons, beside that copy (AppIcons.h).
+std::string catalogIconsPath(const std::string& url);
 
 bool loadCatalogLinks(std::vector<std::string>& urls, std::string& error);
 bool saveCatalogLinks(const std::vector<std::string>& urls, std::string& error);
@@ -47,8 +49,8 @@ bool addCatalogLink(const std::string& url, std::string& error);
 bool removeCatalogLink(size_t index, std::string& error);
 
 // Copies a catalog from an http(s) URL (using the Wi-Fi connection) or from an
-// SD path starting with '/' to the cache, if all of it can be read. Nothing is
-// sent except the catalog GET. info gets everything but the apps.
+// SD path starting with '/' to the cache, if all of it can be read, and then its
+// icons when they changed. Nothing is sent except the GETs of those two files. info gets everything but the apps.
 bool refreshCatalog(const std::string& url, Catalog& info, std::string& error);
 // Name and number of apps of the copy saved by refreshCatalog.
 bool cachedCatalogInfo(const std::string& url, std::string& name, size_t& apps);

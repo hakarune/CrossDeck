@@ -7,6 +7,8 @@
 #include <cstring>
 #include <string_view>
 
+#include "AppIconFormat.h"
+
 namespace appstore {
 
 namespace {
@@ -285,6 +287,18 @@ bool readApp(JsonObjectConst item, CatalogApp& app, std::string& error) {
   return true;
 }
 
+void readIcons(JsonObjectConst item, Catalog& info) {
+  std::string url;
+  std::string sha256;
+  if (!readString(item["url"], MAX_URL, url) || !isValidPackageUrl(url)) return;
+  if (!readString(item["sha256"], 64, sha256) || !isValidSha256(sha256)) return;
+  const uint32_t size = item["size"] | 0u;
+  if (size == 0 || size > MAX_ICON_PACK_BYTES) return;
+  info.iconsUrl = std::move(url);
+  info.iconsSha256 = std::move(sha256);
+  info.iconsSize = size;
+}
+
 }  // namespace
 
 std::string toLowerAscii(std::string s) {
@@ -414,6 +428,11 @@ bool readCatalog(const CatalogSource& source, Catalog& info, const std::function
                                          : readString(value, MAX_DESCRIPTION, info.description))) {
         return fail("catalog fields invalid");
       }
+    } else if (key == "\"icons\"") {
+      JsonDocument doc;
+      if (!json.value(&text, MAX_APP_JSON) || deserializeJson(doc, text)) return fail(BAD_JSON);
+      // Pictures only: a catalog with a bad entry here still lists its apps.
+      readIcons(doc.as<JsonObjectConst>(), info);
     } else if (!json.value(nullptr, MAX_CATALOG_BYTES)) {
       return fail(BAD_JSON);
     }
@@ -578,6 +597,7 @@ bool parseManifestSummary(const std::string& manifestJson, const std::string& fo
   JsonDocument filter;
   filter["id"] = true;
   filter["title"] = true;
+  filter["description"] = true;
   filter["version"] = true;
   filter["tags"] = true;
   filter["requires"] = true;
@@ -588,6 +608,7 @@ bool parseManifestSummary(const std::string& manifestJson, const std::string& fo
   if (isValidAppId(id)) out.id = id;
   const char* title = doc["title"] | "";
   out.title = *title ? title : folder;
+  out.description = doc["description"] | "";
   uint32_t ver[3];
   const std::string version = doc["version"] | "";
   if (parseVersion(version, ver)) out.version = version;

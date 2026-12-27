@@ -5,11 +5,13 @@
 #include <atomic>
 #include <deque>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "activities/UiListActivity.h"
 #include "components/OptionPopup.h"
+#include "store/AppIcons.h"
 #include "store/AppStoreRepository.h"
 
 // App store screens (docs/crossdeck/app-store.md) plus the shelf and tools
@@ -20,10 +22,14 @@
 // buttons: Down past the last row lands on Next, holding Up or Down turns the
 // page, and Up from the first row reaches the tabs. By touch: tap a number, an
 // arrow or a tab, or swipe.
+//
+// Rows that stand for apps show their icons: small ones beside the text, or on
+// a screen with views, when the reader picked icons, large ones in a grid.
 class StoreListActivity : public UiListActivity {
  protected:
   static constexpr freeink::ui::ActionId ACTION_TAB = ACTION_USER;
   static constexpr freeink::ui::ActionId ACTION_PAGE = ACTION_USER + 1;
+  static constexpr freeink::ui::ActionId ACTION_VIEW = ACTION_USER + 2;
 
   StoreListActivity(const char* name, GfxRenderer& renderer, MappedInputManager& mappedInput);
 
@@ -71,15 +77,41 @@ class StoreListActivity : public UiListActivity {
   virtual int activeTab() const { return 0; }
   virtual const char* tabLabel(int index) const { return ""; }
   virtual void selectTab(int index) {}
+  // The app a row stands for, and the folder it is installed in ("" when not
+  // known); none by default.
+  virtual const std::string* rowApp(int row, std::string& folder) const { return nullptr; }
+  // Adds a button beside the tabs that changes between icons and rows.
+  virtual bool hasViewButton() const { return false; }
+  // Whether this screen can be a grid of icons.
+  virtual bool hasViews() const { return hasViewButton(); }
+  static bool iconView();
+  void setIconView(bool icons);
+  // The catalogs on the card changed, and their icons may have.
+  void iconsChanged() { iconsReady_.store(false); }
+  // Gives back the memory of the icons on show.
+  void dropIcons();
   // Back to page 1 with the first row selected (the tabs keep the focus).
   void resetPages();
 
  private:
-  // Where the buttons are: a row, the tabs, or a cell of the page bar.
-  enum class Focus : uint8_t { Row, Tabs, Pages };
+  // Where the buttons are: a row, the tabs, the button for the view, or a cell
+  // of the page bar.
+  enum class Focus : uint8_t { Row, Tabs, View, Pages };
   static constexpr int PAGE_PREVIOUS = -1;
   static constexpr int PAGE_NEXT = -2;
   static constexpr int PAGE_NUMBERS = 5;
+  static constexpr int GRID_COLUMNS = 3;
+  static constexpr int NO_ICONS = -1;
+
+  // Only the render task uses these, or whoever holds its lock. The icons are
+  // those of the rows from iconsFirst_ on, each iconBytes_ long, so moving the
+  // selection does not read them again.
+  appstore::AppIcons icons_;
+  std::unique_ptr<uint8_t[]> pageIcons_;
+  std::vector<bool> hasIcon_;
+  size_t iconBytes_ = 0;
+  int iconsFirst_ = NO_ICONS;
+  std::atomic<bool> iconsReady_{false};
 
   // Written by the input loop, read by the render task, except pageCount_,
   // pageFirst_ and pageRows_, which the render task measures.
@@ -97,10 +129,17 @@ class StoreListActivity : public UiListActivity {
   void stepTab(int direction);
   void drawCell(UiScreen& screen, freeink::ui::Rect rect, const char* label, freeink::ui::BitmapRef icon,
                 freeink::ui::ActionId action, int value, bool current, bool focused);
+  bool gridShown() const;
+  void loadIcons(int first, int count, bool small);
+  freeink::ui::BitmapRef iconAt(int index, int side) const;
   void drawTabs(UiScreen& screen);
+  void drawIcon(UiScreen& screen, freeink::ui::Rect rect, int row, int index);
+  void drawGrid(UiScreen& screen, int first, int count, int rows);
+  void showPage(int page, int pages, int first, int end);
   void drawPages(UiScreen& screen, freeink::ui::Rect band);
   static void tabTrampoline(const freeink::ui::ActionEvent& event, void* user);
   static void pageTrampoline(const freeink::ui::ActionEvent& event, void* user);
+  static void viewTrampoline(const freeink::ui::ActionEvent& event, void* user);
 };
 
 class StoreActivity final : public StoreListActivity {
@@ -172,6 +211,8 @@ class StoreBrowseActivity final : public StoreListActivity {
   int activeTab() const override { return category_; }
   const char* tabLabel(int index) const override;
   void selectTab(int index) override;
+  const std::string* rowApp(int row, std::string& folder) const override;
+  bool hasViewButton() const override { return !apps_.empty(); }
   const char* headerTitle() const override { return headerText_.c_str(); }
 };
 
@@ -192,6 +233,7 @@ class StoreUpdatesActivity final : public StoreListActivity {
   void collect();
   void reload();
   void installUpdates(std::vector<appstore::CatalogApp> apps);
+  const std::string* rowApp(int row, std::string& folder) const override;
   int listCount() const override { return static_cast<int>(rows_.size()); }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
@@ -208,6 +250,7 @@ class StoreInstalledActivity final : public StoreListActivity {
  private:
   std::vector<appstore::InstalledApp> installed_;
   void reload();
+  const std::string* rowApp(int row, std::string& folder) const override;
   int listCount() const override { return static_cast<int>(rows_.size()); }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
@@ -230,6 +273,13 @@ class ShelfActivity final : public StoreListActivity {
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   void onBackButton() override;
+  // The two views, in the place of tabs.
+  int tabCount() const override { return apps_.empty() ? 0 : 2; }
+  int activeTab() const override { return iconView() ? 0 : 1; }
+  const char* tabLabel(int index) const override;
+  void selectTab(int index) override { setIconView(index == 0); }
+  bool hasViews() const override { return true; }
+  const std::string* rowApp(int row, std::string& folder) const override;
   const char* headerTitle() const override { return title_.c_str(); }
 };
 

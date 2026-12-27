@@ -181,6 +181,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     SHORT_PWRBTN_COUNT
   };
 
+  enum APP_VIEW { APP_VIEW_ICONS = 0, APP_VIEW_LIST = 1 };
+  enum LIBRARY_VIEW { LIBRARY_VIEW_LIST = 0, LIBRARY_VIEW_COVERS = 1 };
+
   // Long-press Confirm action while reading an EPUB. Persisted values are stable;
   // SettingsList maps them to the device-specific option list shown to the user.
   enum LONG_PRESS_MENU_FUNCTION {
@@ -368,6 +371,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t homeScreen = HOME_SIMPLE;
   // Bookshelf shelves (SHELF_ORDER)
   uint8_t shelfOrder = SHELF_BY_AUTHOR;
+  // Games, Apps, Kids and the store as pictures or rows (APP_VIEW)
+  uint8_t appView = APP_VIEW_ICONS;
+  // Library as rows or book covers (LIBRARY_VIEW)
+  uint8_t libraryView = LIBRARY_VIEW_LIST;
   // Sunlight fading compensation
   uint8_t fadingFix = 0;
   // The fading fix compensates the X4/X3 grayscale waveforms; other boards never get it.

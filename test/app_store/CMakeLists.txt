@@ -5,6 +5,7 @@ FetchContent_MakeAvailable(arduinojson)
 
 add_executable(AppStoreTest
   AppStoreTest.cpp
+  ${REPO_ROOT}/src/store/AppIconFormat.cpp
   ${REPO_ROOT}/src/store/AppStoreCore.cpp
 )
 target_include_directories(AppStoreTest PRIVATE

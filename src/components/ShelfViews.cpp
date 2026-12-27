@@ -357,19 +357,31 @@ void drawSpine(const GfxRenderer& renderer, const Book& book) {
   }
 }
 
+// The larger font, unless a word of the title is too wide for it.
+static int facingFont(const GfxRenderer& renderer, const std::string& title, const int width) {
+  for (size_t start = 0; start < title.size();) {
+    const size_t end = std::min(title.find(' ', start), title.size());
+    const std::string word = title.substr(start, end - start);
+    if (renderer.getTextWidth(UI_10_FONT_ID, word.c_str(), EpdFontFamily::BOLD) > width) return SMALL_FONT_ID;
+    start = end + 1;
+  }
+  return UI_10_FONT_ID;
+}
+
 void drawFacing(const GfxRenderer& renderer, const Book& book, const bool hasCover) {
   const Box& box = book.box;
   if (!hasCover) {
     // A plain cover with the book's own words on it.
     renderer.fillRect(box.x, box.y, box.w, box.h, false);
     renderer.drawRect(box.x + 5, box.y + 5, box.w - 10, box.h - 10);
-    const int line = lineHeight(renderer, UI_10_FONT_ID);
+    const int font = facingFont(renderer, book.title, box.w - 20);
+    const int line = lineHeight(renderer, font);
     const int small = lineHeight(renderer, SMALL_FONT_ID);
     const int lines = std::max(1, (box.h - 48 - small) / line);
     int y = box.y + (book.finished ? 26 : 14);
     for (const auto& part :
-         renderer.wrappedText(UI_10_FONT_ID, book.title.c_str(), box.w - 20, std::min(lines, 6), EpdFontFamily::BOLD)) {
-      centered(renderer, UI_10_FONT_ID, Box{box.x + 10, y, box.w - 20, line}, part.c_str(), EpdFontFamily::BOLD);
+         renderer.wrappedText(font, book.title.c_str(), box.w - 20, std::min(lines, 6), EpdFontFamily::BOLD)) {
+      centered(renderer, font, Box{box.x + 10, y, box.w - 20, line}, part.c_str(), EpdFontFamily::BOLD);
       y += line;
     }
     centered(renderer, SMALL_FONT_ID, Box{box.x + 10, box.bottom() - 12 - small, box.w - 20, small},

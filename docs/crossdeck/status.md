@@ -1,6 +1,6 @@
 # CrossDeck status
 
-Last updated: 2026-12-25. The owner reads this first.
+Last updated: 2026-12-26. The owner reads this first.
 
 ## Done
 
@@ -155,7 +155,7 @@ Last updated: 2026-12-25. The owner reads this first.
   image page bases. Both boards build and the host tests pass after the
   fixes. The rest are listed under "Known issues" below.
 
-- **Own version and updates.** CrossDeck has its own version (`1.0.0`,
+- **Own version and updates.** CrossDeck has its own version (`1.1.0`,
   `[crossdeck]` in `platformio.ini`), shown on the boot screen, Settings and
   About. Check for updates reads CrossDeck's GitHub releases and installs
   `crossdeck-<version>-<board>.bin`; release builds attach those names.
@@ -258,10 +258,21 @@ Last updated: 2026-12-25. The owner reads this first.
   Update). On the X4 Pro and other readers with PSRAM, leaving the store after
   using Wi-Fi no longer restarts the reader; the X4 and X3 still do.
 
+- **On a real X4 Pro (1.0.0).** The owner runs CrossDeck on their X4 Pro: it
+  works, and apps and games install and play, with no issues found.
+- **Icons for apps, covers for books (1.1.0).** The store and the Games, Apps and
+  Kids shelves show icons or a list, changed at the top of the screen. Every app
+  package has an icon, and the catalog brings one file with all of them. The
+  Library has a page of covers beside its list, three in a row, with a plain cover
+  for a book until its own is drawn. Covers are now drawn beside the input and not
+  in its way, on the Bookshelf too: a swipe during one could be taken for a tap.
+  Tried in the emulator as an X4 Pro, and as an X4, where buttons walk through the
+  grids; not on an X4 itself yet.
+
 ## Not done yet
 
-- The device tests below. No test on a reader is recorded for any release
-  yet. Readers on 0.1.0 see the apps that need runtime 1.1 in the store but
+- The device tests below. CrossDeck works on a real X4 Pro, but the list has not
+  been gone through one by one, and nothing is recorded for the X4 or X3. Readers on 0.1.0 see the apps that need runtime 1.1 in the store but
   cannot install them until they update.
 
 ## Known issues
@@ -337,6 +348,12 @@ Last updated: 2026-12-25. The owner reads this first.
   collection, fill it, delete it. Copy a book to the card by File Transfer: it
   is on the shelf at the next Home. Open a large EPUB afterwards to see that
   the memory came back. On the X4 Pro, the same by touch and in night mode.
+- Icons and covers, on the X4 first: on the Games shelf, Up from the first icon
+  reaches the tabs, and Confirm there changes to the list and back. The Library
+  with Settings, Display, Library View on Covers: Up and Down walk through the
+  books, a held button turns pages, and the covers appear by themselves. On the
+  X4 Pro, swipe through a few pages quickly before the covers are there: no book
+  opens.
 - Reading home, on the X4 first: turn it on in Settings -> Display -> Home
   Screen. The cover appears and the numbers look right for the last book; Up,
   Down and Select reach all four places; every menu row opens and coming Home
@@ -358,7 +375,7 @@ Last updated: 2026-12-25. The owner reads this first.
   them named `sleep.bmp`, sleep three times: that one shows each time. In Cards,
   Show it while asleep: the card shows instead. Return wallpapers: `sleep.bmp`
   from `.sleep` is back. Rename it: the pictures take turns.
-- Updates: About and the boot screen show "CrossDeck 1.0.0". Settings ->
+- Updates: About and the boot screen show "CrossDeck 1.1.0". Settings ->
   Check for updates with Wi-Fi says there is no newer version (or offers a
   newer CrossDeck release), never a CrossPoint one.
 - Store preset catalog: on a card with no `/.crossdeck/store/catalogs.json`,

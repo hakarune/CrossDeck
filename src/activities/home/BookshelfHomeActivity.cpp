@@ -737,12 +737,16 @@ void BookshelfHomeActivity::loop() {
     activate(spot);
     return;
   }
-  // Covers that were never made are, one at a time, between two looks at the
-  // buttons; the page shows them once all are there.
-  if (firstRenderDone && makeNextCover()) requestUpdate();
+  // Asks the render task for the next missing cover; see render().
+  if (firstRenderDone && coversWanted.load() && !coverTurn.exchange(true)) Activity::requestUpdate();
 }
 
-// Makes one missing cover. True when it was the last one of the page.
+void BookshelfHomeActivity::requestUpdate(const bool immediate) {
+  drawWanted.store(true);
+  Activity::requestUpdate(immediate);
+}
+
+// Makes one missing cover. True when the page has them all now.
 bool BookshelfHomeActivity::makeNextCover() {
   Shown* next = nullptr;
   int left = currentCoverWanted ? 1 : 0;
@@ -751,8 +755,7 @@ bool BookshelfHomeActivity::makeNextCover() {
     ++left;
     if (!next) next = &entry;
   }
-  if (left == 0) return false;
-  RenderLock lock(*this);
+  if (left == 0) return true;
   if (currentCoverWanted) {
     currentCoverWanted = false;
     homecover::make(current.path, layout.cardCover.h);
@@ -813,12 +816,19 @@ void BookshelfHomeActivity::drawScreen() {
   GUI.drawButtonHints(renderer, hints.btn1, hints.btn2, hints.btn3, hints.btn4);
 }
 
+// Covers that were never made are, one at a time, here and not in the input
+// loop, which must not miss the start of a touch. The page shows them once all
+// are there, or when something else asks for it to be drawn.
 void BookshelfHomeActivity::render(RenderLock&&) {
+  const bool draw = drawWanted.exchange(false);
+  if (coverTurn.exchange(false) && !draw && firstRenderDone && !makeNextCover()) return;
   // One menu that follows another needs the page back beneath it.
   if (repaint.exchange(false)) drawScreen();
   if (firstRenderDone && popup.processRender(renderer, mappedInput)) return;
   drawScreen();
   renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH
                                                                  : HalDisplay::FAST_REFRESH);
+  coversWanted.store(currentCoverWanted ||
+                     std::any_of(shown.begin(), shown.end(), [](const Shown& entry) { return entry.coverWanted; }));
   firstRenderDone = true;
 }

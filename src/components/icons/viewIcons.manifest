@@ -1,0 +1,10 @@
+# Manifest for src/components/icons/viewIcons.h - regenerate with:
+#   python3 <freeink-sdk>/libs/assets/Icons/tools/gen_icons.py \
+#     --manifest src/components/icons/viewIcons.manifest \
+#     --svgdir <freeink-sdk>/libs/assets/Icons/lucide/icons \
+#     --sizes 32 --out src/components/icons/viewIcons.h
+#
+# The buttons that switch a list to pictures and back. Stock Lucide icons only.
+view-icons = layout-grid
+view-list = list
+view-covers = book-copy

@@ -54,7 +54,10 @@ own.
 | `src/network/OtaUpdater.cpp` | updates come from CrossDeck's releases, never CrossPoint's |
 | `src/network/CrossPointWebServer.cpp`, `src/network/CrossPointWebServer.h` | the store's web page: catalog links and installing a package from a computer |
 | `src/network/html/shared/Header.html.inc`, `src/network/html/shared/Footer.html.inc` | the store's link; CrossDeck's name |
-| `src/CrossPointSettings.h`, `src/SettingsList.cpp` | settings: refresh mode, Turbo, home screen, shelf order, Kids home |
+| `src/CrossPointSettings.h`, `src/SettingsList.cpp` | settings: refresh mode, Turbo, home screen, shelf order, icons or lists, the Library's view, Kids home |
+| `src/activities/library/LibraryListActivity.cpp`, `src/activities/library/LibraryListActivity.h` | the Library's page of covers and the button for it |
+| `src/activities/UiTabListActivity.cpp`, `src/activities/UiTabListActivity.h` | room for a button beside the tabs |
+| `src/components/UiAppHost.h` | one more kind of action; the number of touch spots has a name |
 | `src/sync/ReadingSessionLog.cpp`, `src/sync/ReadingSessionLog.h` | tells the reading stats when a session was logged |
 | `src/util/PluginEvents.cpp`, `src/util/PluginEvents.h` | events can start apps; the `reader.end` event |
 | `src/util/PluginLocations.cpp`, `src/util/PluginLocations.h` | notices apps in plugin folders and their tags |
@@ -92,7 +95,7 @@ No feature of CrossPoint's is removed.
 | Where | What |
 | --- | --- |
 | `runtime/`, `lib/DeckRuntime/`, `src/activities/deck/` | the app runtime: interpreter, SDK, desktop runner, its tests, and the screen that runs an app |
-| `src/store/`, `src/activities/store/`, `src/network/html/StorePage.html` | the app store and the Games, Apps, Kids and Tools screens |
+| `src/store/`, `src/activities/store/`, `src/network/html/StorePage.html`, `src/components/icons/viewIcons.h`, `src/components/icons/viewIcons.manifest` | the app store and the Games, Apps, Kids and Tools screens |
 | `src/bluetooth/`, `src/activities/network/BluetoothReceiveActivity.cpp`, `src/activities/network/BluetoothReceiveActivity.h`, `test/book_receiver/` | books over Bluetooth, see [bluetooth-transfer.md](bluetooth-transfer.md) |
 | `src/shelf/`, `src/components/ShelfViews.cpp`, `src/components/ShelfViews.h` | the Bookshelf's books, spines and collections |
 | `src/stats/`, `src/components/ReadingViews.cpp`, `src/components/ReadingViews.h`, `src/components/MedalArt.cpp`, `src/components/MedalArt.h` | reading stats and medals |

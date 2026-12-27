@@ -162,6 +162,10 @@ constexpr SettingDef SETTINGS_TABLE[] = {
     choice(StrId::STR_SHELF_ORDER, &S::shelfOrder,
            LABELS<StrId::STR_LIBRARY_TAB_AUTHOR, StrId::STR_SHELF_SERIES, StrId::STR_SHELF_FOLDER>, "shelfOrder",
            StrId::STR_CAT_DISPLAY),
+    choice(StrId::STR_APP_VIEW, &S::appView, LABELS<StrId::STR_VIEW_ICONS, StrId::STR_VIEW_LIST>, "appView",
+           StrId::STR_CAT_DISPLAY),
+    choice(StrId::STR_LIBRARY_VIEW, &S::libraryView, LABELS<StrId::STR_VIEW_LIST, StrId::STR_VIEW_COVERS>,
+           "libraryView", StrId::STR_CAT_DISPLAY),
     choice(StrId::STR_UI_THEME, &S::uiTheme, UI_THEME_IDS, "uiTheme", StrId::STR_CAT_DISPLAY),
     toggle(StrId::STR_SUNLIGHT_FADING_FIX, &S::fadingFix, "fadingFix", StrId::STR_CAT_DISPLAY, BUTTONS_ONLY),
 #if FREEINK_CAP_FRONTLIGHT

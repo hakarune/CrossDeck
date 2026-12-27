@@ -26,6 +26,7 @@
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/opdsIcons.h"
+#include "components/icons/viewIcons.h"
 #include "fontIds.h"
 #include "network/HttpDownloader.h"
 #include "store/AppStorePackage.h"
@@ -43,6 +44,10 @@ appstore::Board boardCaps(const MappedInputManager& input) {
 #endif
   return caps;
 }
+
+// In a cell of the grid: around everything, and between icon and title.
+constexpr int GRID_PADDING = 8;
+constexpr int GRID_GAP = 6;
 
 bool isLocalUrl(const std::string& url) { return !url.empty() && url[0] == '/'; }
 
@@ -67,6 +72,7 @@ const char* StoreListActivity::keep(const std::string& text) {
 }
 
 void StoreListActivity::clearRows() {
+  iconsFirst_ = NO_ICONS;
   rows_.clear();
   rowText_.clear();
 }
@@ -164,6 +170,7 @@ void StoreListActivity::onWifiCancelled() { requestUpdate(); }
 
 int StoreListActivity::refreshCatalogs(const std::vector<std::string>& urls, std::string& firstError) {
   setBusy(tr(STR_STORE_CATALOG_CHECKING));
+  iconsChanged();
   firstError.clear();
   int succeeded = 0;
   for (const std::string& url : urls) {
@@ -215,6 +222,7 @@ void StoreListActivity::onEnter() {
   UiListActivity::onEnter();
   app.on(ACTION_TAB, &StoreListActivity::tabTrampoline, this);
   app.on(ACTION_PAGE, &StoreListActivity::pageTrampoline, this);
+  app.on(ACTION_VIEW, &StoreListActivity::viewTrampoline, this);
   focus_.store(Focus::Row);
   page_.store(0);
 }
@@ -232,6 +240,34 @@ void StoreListActivity::pageTrampoline(const fui::ActionEvent& event, void* user
   self->app.clearTapFlash();
   self->focus_.store(Focus::Row);
   self->openPageCell(event.value);
+}
+
+void StoreListActivity::viewTrampoline(const fui::ActionEvent&, void* user) {
+  auto* self = static_cast<StoreListActivity*>(user);
+  self->app.clearTapFlash();
+  self->focus_.store(Focus::Row);
+  self->setIconView(!iconView());
+}
+
+bool StoreListActivity::iconView() { return SETTINGS.appView == CrossPointSettings::APP_VIEW_ICONS; }
+
+void StoreListActivity::setIconView(const bool icons) {
+  if (icons != iconView()) {
+    {
+      RenderLock lock(*this);
+      SETTINGS.appView = icons ? CrossPointSettings::APP_VIEW_ICONS : CrossPointSettings::APP_VIEW_LIST;
+      dropIcons();
+      resetPages();
+    }
+    SETTINGS.saveToFile();
+  }
+  requestUpdate();
+}
+
+void StoreListActivity::dropIcons() {
+  iconsFirst_ = NO_ICONS;
+  pageIcons_.reset();
+  iconBytes_ = 0;
 }
 
 void StoreListActivity::onRowAction(const fui::ActionEvent& event) {
@@ -293,6 +329,8 @@ bool StoreListActivity::handleButtons() {
       mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     if (focus == Focus::Tabs) {
       stepTab(1);
+    } else if (focus == Focus::View) {
+      setIconView(!iconView());
     } else {
       openPageCell(pageCell_.load());
     }
@@ -306,8 +344,9 @@ void StoreListActivity::navigateButtons() {
     UiListActivity::navigateButtons();
     return;
   }
-  // One ring: the tabs, this page's rows, then the page bar. Down from the
-  // last row goes straight to Next; the numbers are reached with Up from there.
+  // One ring: the button for the view, the tabs, this page's rows, then the
+  // page bar. Down from the last row goes straight to Next; the numbers are
+  // reached with Up from there.
   const auto toRow = [this](const int row) {
     focus_.store(Focus::Row);
     nav.selected = row;
@@ -316,12 +355,15 @@ void StoreListActivity::navigateButtons() {
     focus_.store(Focus::Pages);
     pageCell_.store(cell);
   };
+  const auto toTop = [this] { focus_.store(hasViewButton() ? Focus::View : Focus::Tabs); };
   buttonNavigator.onNextPress([&] {
     const int first = pageFirst_.load();
     const int last = first + pageRows_.load() - 1;
     const int lastNumber = std::min(pageCount_.load(), firstNumber() + PAGE_NUMBERS) - 1;
     const Focus focus = focus_.load();
-    if (focus == Focus::Tabs) {
+    if (focus == Focus::View) {
+      focus_.store(Focus::Tabs);
+    } else if (focus == Focus::Tabs) {
       toRow(first);
     } else if (focus == Focus::Row) {
       if (nav.selected < last) {
@@ -329,11 +371,11 @@ void StoreListActivity::navigateButtons() {
       } else if (paged()) {
         toCell(PAGE_NEXT);
       } else {
-        focus_.store(Focus::Tabs);
+        toTop();
       }
     } else if (pageCell_.load() == PAGE_NEXT) {
       if (tabCount() > 0) {
-        focus_.store(Focus::Tabs);
+        toTop();
       } else {
         toRow(first);
       }
@@ -361,6 +403,8 @@ void StoreListActivity::navigateButtons() {
       toRow(nav.selected - 1);
     } else if (focus == Focus::Row && tabCount() > 0) {
       focus_.store(Focus::Tabs);
+    } else if (focus == Focus::Tabs && hasViewButton()) {
+      focus_.store(Focus::View);
     } else if (paged()) {
       toCell(PAGE_NEXT);
     } else {
@@ -412,7 +456,8 @@ void StoreListActivity::drawTabs(UiScreen& screen) {
     total += widths[i];
   }
   const int side = metrics.contentSidePadding / 2;
-  const int room = band.width - 2 * side;
+  const int viewWidth = hasViewButton() ? band.height + side : 0;
+  const int room = band.width - 2 * side - viewWidth;
   int x = band.x + side;
   for (int i = 0; i < count; ++i) {
     const int width = total <= room ? widths[i] + (room - total) / count : room / count;
@@ -421,6 +466,14 @@ void StoreListActivity::drawTabs(UiScreen& screen) {
                        static_cast<int16_t>(band.height - 8)},
              tabLabel(i), {}, ACTION_TAB, i, i == activeTab(), i == activeTab() && focus_.load() == Focus::Tabs);
     x += width;
+  }
+  if (viewWidth > 0) {
+    // Shows what a press changes to.
+    drawCell(screen,
+             fui::Rect{static_cast<int16_t>(band.right() - side - band.height), static_cast<int16_t>(band.y + 3),
+                       band.height, static_cast<int16_t>(band.height - 8)},
+             nullptr, fui::bitmapFromIcon(iconView() ? icon_view_list_32 : icon_view_icons_32), ACTION_VIEW, 0, false,
+             focus_.load() == Focus::View);
   }
   screen.target().fill(fui::Rect{band.x, static_cast<int16_t>(band.bottom() - 1), band.width, 1},
                        fui::Paint::solid(fui::Color::Black));
@@ -450,6 +503,121 @@ void StoreListActivity::drawPages(UiScreen& screen, const fui::Rect band) {
            focused == PAGE_NEXT);
 }
 
+// Whether the rows are apps and shown as a grid.
+bool StoreListActivity::gridShown() const {
+  std::string folder;
+  return hasViews() && iconView() && !rows_.empty() && rowApp(0, folder);
+}
+
+// Reads the icons of the rows on show, once.
+void StoreListActivity::loadIcons(const int first, const int count, const bool small) {
+  const size_t bytes = small ? appstore::SMALL_ICON_BYTES : appstore::ICON_BYTES;
+  if (!iconsReady_.exchange(true)) {
+    icons_.open();
+    iconsFirst_ = NO_ICONS;
+  }
+  if (iconsFirst_ == first && iconBytes_ == bytes && static_cast<int>(hasIcon_.size()) == count) return;
+  dropIcons();
+  hasIcon_.assign(static_cast<size_t>(count), false);
+  iconBytes_ = bytes;
+  iconsFirst_ = first;
+  pageIcons_ = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(count) * bytes);
+  const auto whole = makeUniqueNoThrow<uint8_t[]>(appstore::ICON_BYTES);
+  if (!pageIcons_ || !whole) return;
+  auto& bits = *reinterpret_cast<uint8_t(*)[appstore::ICON_BYTES]>(whole.get());
+  for (int i = 0; i < count; ++i) {
+    std::string folder;
+    const std::string* id = rowApp(first + i, folder);
+    if (!id || !icons_.load(*id, folder, bits)) continue;
+    uint8_t* const at = pageIcons_.get() + static_cast<size_t>(i) * bytes;
+    if (small) {
+      appstore::halveIcon(bits, at);
+    } else {
+      std::memcpy(at, bits, bytes);
+    }
+    hasIcon_[i] = true;
+  }
+}
+
+// The icon of the page's index-th row; none when it has none.
+fui::BitmapRef StoreListActivity::iconAt(const int index, const int side) const {
+  if (!pageIcons_ || !hasIcon_[index]) return {};
+  fui::BitmapRef icon;
+  icon.data = pageIcons_.get() + static_cast<size_t>(index) * iconBytes_;
+  icon.width = icon.height = static_cast<uint16_t>(side);
+  icon.format = fui::BitmapFormat::BW1;
+  icon.progmem = false;
+  return icon;
+}
+
+// An app without a picture gets a tile with its first letter.
+void StoreListActivity::drawIcon(UiScreen& screen, const fui::Rect rect, const int row, const int index) {
+  if (const fui::BitmapRef icon = iconAt(index, appstore::ICON_SIDE)) {
+    screen.target().bitmap(rect, icon, fui::BitmapMode::Center);
+    return;
+  }
+  screen.target().stroke(rect, fui::Paint::solid(fui::Color::Black), 2, 12);
+  const char* const label = rows_[row].label;
+  size_t length = label[0] ? 1 : 0;
+  while ((static_cast<uint8_t>(label[length]) & 0xC0) == 0x80) ++length;
+  const std::string letter(label, length);
+  fui::TextStyle style = screen.theme().titleText;
+  style.align = fui::TextAlign::Center;
+  const auto height = screen.target().lineHeight(style.font);
+  screen.target().text(
+      fui::Rect{rect.x, static_cast<int16_t>(rect.y + (rect.height - height) / 2), rect.width, height}, letter.c_str(),
+      style);
+}
+
+void StoreListActivity::drawGrid(UiScreen& screen, const int first, const int count, const int rows) {
+  loadIcons(first, count, false);
+  const fui::Rect area = screen.contentRect();
+  const int width = area.width / GRID_COLUMNS;
+  const int height = area.height / rows;
+  fui::TextStyle title = screen.theme().smallText;
+  title.align = fui::TextAlign::Center;
+  title.maxLines = 2;
+  title.bold = true;
+  fui::TextStyle note = screen.theme().smallText;
+  note.align = fui::TextAlign::Center;
+  const int line = screen.target().lineHeight(title.font);
+  for (int i = 0; i < count; ++i) {
+    const fui::ListItem& row = rows_[first + i];
+    const fui::Rect cell{static_cast<int16_t>(area.x + i % GRID_COLUMNS * width + 3),
+                         static_cast<int16_t>(area.y + i / GRID_COLUMNS * height + 2),
+                         static_cast<int16_t>(width - 6), static_cast<int16_t>(height - 4)};
+    screen.frame().hit(cell, ACTION_ROW, static_cast<int16_t>(first + i), fui::InputTouch);
+    if (focus_.load() == Focus::Row && nav.selected == first + i) {
+      screen.target().stroke(cell, fui::Paint::solid(fui::Color::Black), 3, 10);
+    }
+    int y = cell.y + GRID_PADDING;
+    drawIcon(screen,
+             fui::Rect{static_cast<int16_t>(cell.x + (cell.width - appstore::ICON_SIDE) / 2), static_cast<int16_t>(y),
+                       appstore::ICON_SIDE, appstore::ICON_SIDE},
+             first + i, i);
+    y += appstore::ICON_SIDE + GRID_GAP;
+    const auto textWidth = static_cast<int16_t>(cell.width - 8);
+    const int titleLines = screen.target().measureText(title.font, row.label, title).width > textWidth ? 2 : 1;
+    screen.target().text(fui::Rect{static_cast<int16_t>(cell.x + 4), static_cast<int16_t>(y), textWidth,
+                                   static_cast<int16_t>(titleLines * line)},
+                         row.label, title);
+    if (!row.value) continue;
+    screen.target().text(fui::Rect{static_cast<int16_t>(cell.x + 4), static_cast<int16_t>(y + titleLines * line),
+                                   textWidth, static_cast<int16_t>(line)},
+                         row.value, note);
+  }
+}
+
+// What the input loop has to know of the page on show.
+void StoreListActivity::showPage(const int page, const int pages, const int first, const int end) {
+  page_.store(page);
+  pageCount_.store(pages);
+  pageFirst_.store(first);
+  pageRows_.store(end - first);
+  if (pages == 1 && focus_.load() == Focus::Pages) focus_.store(Focus::Row);
+  if (nav.selected < first || nav.selected >= end) nav.selected = first;
+}
+
 void StoreListActivity::buildListScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
@@ -461,15 +629,54 @@ void StoreListActivity::buildListScreen(UiScreen& screen) {
   if (tabCount() > 0) drawTabs(screen);
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
+  const auto pageBand = [&] {
+    return screen.takeBottom(static_cast<int16_t>(std::max(metrics.tabBarHeight, 52)));
+  };
+  const int count = static_cast<int>(rows_.size());
+  if (gridShown()) {
+    const int line = screen.target().lineHeight(screen.theme().smallText.font);
+    // Room for a title of two lines, and in the store for what is said below it.
+    const int need = GRID_PADDING + appstore::ICON_SIDE + GRID_GAP + (hasViewButton() ? 3 : 2) * line + 4;
+    // Every icon, tab and page number is a place to touch, and the screen has room for so many.
+    const int most = (UiAppHost::MAX_INTERACTIONS - tabCount() - 1 - PAGE_NUMBERS - 2) / GRID_COLUMNS;
+    const auto rowsIn = [&](const int height) { return std::max(1, std::min(most, height / need)); };
+    int perPage = rowsIn(screen.contentRect().height) * GRID_COLUMNS;
+    fui::Rect band{};
+    if (count > perPage) {
+      band = pageBand();
+      perPage = rowsIn(screen.contentRect().height) * GRID_COLUMNS;
+    }
+    const int pages = (count + perPage - 1) / perPage;
+    const int page = std::max(0, std::min(page_.load(), pages - 1));
+    const int first = page * perPage;
+    const int end = std::min(count, first + perPage);
+    showPage(page, pages, first, end);
+    if (pages > 1) drawPages(screen, band);
+    drawGrid(screen, first, end - first, perPage / GRID_COLUMNS);
+    return;
+  }
+
+  // A mark in each app's row while the rows are measured; the page's own icons
+  // follow once it is known which rows are on it.
+  static constexpr uint8_t BLANK[appstore::SMALL_ICON_BYTES] = {};
+  const fui::BitmapRef blank{BLANK, appstore::SMALL_ICON_SIDE, appstore::SMALL_ICON_SIDE, fui::BitmapFormat::BW1, false};
+  bool haveApps = false;
+  for (int i = 0; i < count; ++i) {
+    std::string folder;
+    const bool isApp = rowApp(i, folder) != nullptr;
+    rows_[i].icon = isApp ? blank : fui::BitmapRef{};
+    haveApps = haveApps || isApp;
+  }
+
   fui::ListProps props;
   props.action = ACTION_ROW;
+  if (haveApps) props.iconSize = appstore::SMALL_ICON_SIDE;
   props.inputMask = fui::InputTouch;
   props.scrollIndicator = false;
   props = screen.resolveListProps(props);
 
   // Rows wrap, so a page holds as many as really fit. Nothing is ever cut off
   // or skipped between one page and the next.
-  const int count = static_cast<int>(rows_.size());
   std::vector<int> heights(rows_.size());
   for (int i = 0; i < count; ++i) {
     props.items = &rows_[i];
@@ -494,22 +701,23 @@ void StoreListActivity::buildListScreen(UiScreen& screen) {
   std::vector<int> starts = pageStarts(screen.contentRect().height);
   fui::Rect band{};
   if (starts.size() > 1) {
-    band = screen.takeBottom(static_cast<int16_t>(std::max(metrics.tabBarHeight, 52)));
+    band = pageBand();
     starts = pageStarts(screen.contentRect().height);
   }
   const int pages = static_cast<int>(starts.size());
   const int page = std::max(0, std::min(page_.load(), pages - 1));
   const int first = starts[page];
   const int end = page + 1 < pages ? starts[page + 1] : count;
-  page_.store(page);
-  pageCount_.store(pages);
-  pageFirst_.store(first);
-  pageRows_.store(end - first);
-  if (pages == 1 && focus_.load() == Focus::Pages) focus_.store(Focus::Row);
-  if (nav.selected < first || nav.selected >= end) nav.selected = first;
+  showPage(page, pages, first, end);
 
   if (pages > 1) drawPages(screen, band);
   if (count == 0) return;
+  if (haveApps) {
+    loadIcons(first, end - first, true);
+    for (int i = first; i < end; ++i) {
+      if (const fui::BitmapRef icon = iconAt(i - first, appstore::SMALL_ICON_SIDE)) rows_[i].icon = icon;
+    }
+  }
   props.items = &rows_[first];
   props.count = static_cast<uint16_t>(end - first);
   props.selectedIndex = focus_.load() == Focus::Row ? static_cast<int16_t>(nav.selected - first) : -1;
@@ -831,6 +1039,11 @@ const char* StoreBrowseActivity::tabLabel(const int index) const {
   return "";
 }
 
+const std::string* StoreBrowseActivity::rowApp(const int row, std::string&) const {
+  // The catalog's icon is on the card by now, whether the app is or not.
+  return row < static_cast<int>(shown_.size()) ? &apps_[shown_[row]].id : nullptr;
+}
+
 void StoreBrowseActivity::selectTab(const int index) {
   {
     // The render task reads the rows.
@@ -893,6 +1106,7 @@ void StoreBrowseActivity::installApp(appstore::CatalogApp app, const bool update
   {
     RenderLock lock(*this);
     clearRows();
+    dropIcons();
     std::vector<fui::ListItem>().swap(rows_);
     std::vector<uint16_t>().swap(shown_);
     std::vector<appstore::BrowseApp>().swap(apps_);
@@ -1047,6 +1261,11 @@ void StoreUpdatesActivity::installUpdates(std::vector<appstore::CatalogApp> apps
   }
 }
 
+const std::string* StoreUpdatesActivity::rowApp(const int row, std::string&) const {
+  // The first row is Update all.
+  return row > 0 && row <= static_cast<int>(updates_.size()) ? &updates_[row - 1].app.id : nullptr;
+}
+
 const char* StoreUpdatesActivity::headerTitle() const { return tr(STR_STORE_UPDATES); }
 
 // --- Installed ---
@@ -1103,6 +1322,12 @@ void StoreInstalledActivity::activateIndex(const int index) {
   });
 }
 
+const std::string* StoreInstalledActivity::rowApp(const int row, std::string& folder) const {
+  if (row >= static_cast<int>(installed_.size())) return nullptr;
+  folder = installed_[row].dir;
+  return &installed_[row].id;
+}
+
 const char* StoreInstalledActivity::headerTitle() const { return tr(STR_STORE_INSTALLED); }
 
 // --- Shelves ---
@@ -1136,8 +1361,18 @@ void ShelfActivity::reload() {
     return;
   }
   for (size_t i = 0; i < apps_.size(); ++i) {
-    addRow(apps_[i].title.c_str(), apps_[i].version, "", true, static_cast<int>(i));
+    addRow(apps_[i].title.c_str(), apps_[i].description, "", true, static_cast<int>(i));
   }
+}
+
+const char* ShelfActivity::tabLabel(const int index) const {
+  return index == 0 ? tr(STR_VIEW_ICONS) : tr(STR_VIEW_LIST);
+}
+
+const std::string* ShelfActivity::rowApp(const int row, std::string& folder) const {
+  if (row >= static_cast<int>(apps_.size())) return nullptr;
+  folder = apps_[row].dir;
+  return &apps_[row].id;
 }
 
 void ShelfActivity::buildScreen(UiScreen& screen) { buildListScreen(screen); }
@@ -1149,6 +1384,11 @@ void ShelfActivity::activateIndex(const int index) {
   app.clearTapFlash();
   const appstore::InstalledApp app = apps_[action];
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+  {
+    // The app needs the memory more; coming back reads them again.
+    RenderLock lock(*this);
+    dropIcons();
+  }
   auto deck = makeUniqueNoThrow<DeckAppActivity>(renderer, mappedInput, app.dir, app.title);
   if (!deck) {
     showError(tr(STR_MEMORY_ERROR), "");

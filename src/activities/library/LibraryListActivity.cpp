@@ -17,13 +17,16 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
+#include "activities/home/HomeCover.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/CatalogScreens.h"
+#include "components/ShelfViews.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
 #include "components/icons/listIcons.h"
 #include "components/icons/search32.h"
+#include "components/icons/viewIcons.h"
 #include "fontIds.h"
 #include "util/BookCacheUtils.h"
 
@@ -39,6 +42,10 @@ int bottomCornerClearance() {
 }
 
 constexpr unsigned long LONG_PRESS_MS = 1000;
+
+// Around a cover and its text, and the least height worth a cover.
+constexpr int GRID_PADDING = 6;
+constexpr int MIN_COVER_HEIGHT = 150;
 
 constexpr int RECENT_TAB = 0;
 constexpr int TITLE_TAB = 1;
@@ -78,6 +85,8 @@ LibraryListActivity::LibraryListActivity(GfxRenderer& renderer, MappedInputManag
   // Three short tab labels: a full-slot pill would stretch across a third of
   // the screen, so cap it at the label plus padding (slots stay put).
   tabPillMaxPad = 16;
+  // Without touch, the view is in the options of a recent book and in Settings.
+  if (mappedInput.hasTouch()) tabBarReserve = 56;
 }
 
 void LibraryListActivity::onEnter() {
@@ -91,6 +100,7 @@ void LibraryListActivity::onEnter() {
   app.on(ACTION_SEARCH, &LibraryListActivity::searchActionTrampoline, this);
   app.on(ACTION_REBUILD, &LibraryListActivity::rebuildActionTrampoline, this);
   app.on(ACTION_BACK, &LibraryListActivity::backActionTrampoline, this);
+  app.on(ACTION_VIEW, &LibraryListActivity::viewActionTrampoline, this);
 
   // Recent is backed by the resident store. Prune before opening the index so
   // its persistence write never overlaps the long-lived index reader.
@@ -219,23 +229,25 @@ void LibraryListActivity::refreshOverlap() {
   std::sort(overlapRows, overlapRows + overlapCount);
 }
 
+bool LibraryListActivity::pathFor(const int entry, std::string& path) {
+  if (entry < pinnedCount()) {
+    const RecentBook* book = storeBook(entry);
+    if (!book) return false;
+    path = book->path;
+    return true;
+  }
+  if (!index.isOpen()) return false;
+  const uint16_t ordinal = index.ordinalForRow(sortOrder, static_cast<uint16_t>(rowFor(entry)));
+  if (ordinal == 0xFFFF) return false;
+  library::ClixRecord record{};
+  if (index.readRecord(ordinal, record) && index.readPath(record, path)) return true;
+  LOG_ERR("LIB", "cannot resolve path for row %d", entry);
+  return false;
+}
+
 void LibraryListActivity::openSelectedBook() {
   std::string path;
-  if (selectedEntry() < pinnedCount()) {
-    const RecentBook* book = storeBook(selectedEntry());
-    if (!book) return;
-    path = book->path;
-  } else {
-    if (!index.isOpen()) return;
-    const uint16_t ordinal = index.ordinalForRow(sortOrder, static_cast<uint16_t>(rowFor(selectedEntry())));
-    if (ordinal == 0xFFFF) return;
-
-    library::ClixRecord record{};
-    if (!index.readRecord(ordinal, record) || !index.readPath(record, path)) {
-      LOG_ERR("LIB", "cannot resolve path for row %d", selectedEntry());
-      return;
-    }
-  }
+  if (!pathFor(selectedEntry(), path)) return;
   openBookByPath(path);
 }
 
@@ -301,10 +313,12 @@ void LibraryListActivity::showRecentBookOptions(const int entry) {
     }
   }
 
-  const char* STORE_OPTIONS[] = {tr(STR_OPEN), tr(STR_REMOVE_FROM_RECENTS), tr(STR_DELETE), tr(STR_LIBRARY_REBUILD)};
-  const char* INDEX_OPTIONS[] = {tr(STR_OPEN), tr(STR_DELETE), tr(STR_LIBRARY_REBUILD)};
+  const char* const otherView = coverView() ? tr(STR_LIBRARY_VIEW_LIST) : tr(STR_LIBRARY_VIEW_COVERS);
+  const char* STORE_OPTIONS[] = {tr(STR_OPEN), tr(STR_REMOVE_FROM_RECENTS), tr(STR_DELETE), tr(STR_LIBRARY_REBUILD),
+                                 otherView};
+  const char* INDEX_OPTIONS[] = {tr(STR_OPEN), tr(STR_DELETE), tr(STR_LIBRARY_REBUILD), otherView};
   app.clearTapFlash();
-  optionPopup.show(tr(STR_LIBRARY), title.c_str(), isStoreRow ? STORE_OPTIONS : INDEX_OPTIONS, isStoreRow ? 4 : 3, 0,
+  optionPopup.show(tr(STR_LIBRARY), title.c_str(), isStoreRow ? STORE_OPTIONS : INDEX_OPTIONS, isStoreRow ? 5 : 4, 0,
                    [this, path, title, isStoreRow](const int choice) {
                      swallowHeldReleases();
                      switch (choice) {
@@ -325,7 +339,13 @@ void LibraryListActivity::showRecentBookOptions(const int entry) {
                            promptRebuildIndex();
                          break;
                        case 3:
-                         if (isStoreRow) promptRebuildIndex();
+                         if (isStoreRow)
+                           promptRebuildIndex();
+                         else
+                           toggleView();
+                         break;
+                       case 4:
+                         toggleView();
                          break;
                        default:
                          break;
@@ -720,6 +740,31 @@ void LibraryListActivity::backActionTrampoline(const fui::ActionEvent&, void* us
   static_cast<LibraryListActivity*>(user)->handleBackAction();
 }
 
+void LibraryListActivity::viewActionTrampoline(const fui::ActionEvent&, void* user) {
+  auto* self = static_cast<LibraryListActivity*>(user);
+  self->app.clearTapFlash();
+  self->toggleView();
+}
+
+bool LibraryListActivity::coverView() { return SETTINGS.libraryView == CrossPointSettings::LIBRARY_VIEW_COVERS; }
+
+void LibraryListActivity::toggleView() {
+#if FREEINK_CAP_TOUCH
+  closeSwipeDelete();
+#endif
+  {
+    RenderLock lock(*this);
+    SETTINGS.libraryView =
+        coverView() ? CrossPointSettings::LIBRARY_VIEW_LIST : CrossPointSettings::LIBRARY_VIEW_COVERS;
+    coversWanted.store(false);
+    gridBooks.clear();
+    // The page around the selected book; else the start of the other view.
+    activeNav().followOnBuild = true;
+  }
+  SETTINGS.saveToFile();
+  requestUpdate();
+}
+
 void LibraryListActivity::rebuildActionTrampoline(const fui::ActionEvent&, void* user) {
   static_cast<LibraryListActivity*>(user)->promptRebuildIndex();
 }
@@ -765,6 +810,18 @@ bool LibraryListActivity::handleCustomInput() {
   if (lockNextBackRelease && mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     lockNextBackRelease = false;
     return true;
+  }
+
+  // Covers have no row to swipe away, so sideways turns the page too.
+  if (gridShown() && mappedInput.hasTouch() && !mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+    const auto swipe = mappedInput.wasSwipe();
+    if (swipe == MappedInputManager::SwipeDir::Left || swipe == MappedInputManager::SwipeDir::Right) {
+      UiAppHost::routeTouch(mappedInput, true);
+      const int rows = activeNav().inputPageRows();
+      activeNav().requestScroll(swipe == MappedInputManager::SwipeDir::Left ? rows : -rows);
+      requestUpdate();
+      return true;
+    }
   }
 
   return false;
@@ -847,6 +904,119 @@ void LibraryListActivity::navigateButtons() {
       moveRingTo(ButtonNavigator::previousPageIndex(selectedEntry(), count, activeNav().pageRows()) + 1);
     }
   });
+  // Asks the render task for the next missing cover; see render().
+  if (coversWanted.load() && !coverTurn.exchange(true)) Activity::requestUpdate();
+}
+
+void LibraryListActivity::requestUpdate(const bool immediate) {
+  drawWanted.store(true);
+  Activity::requestUpdate(immediate);
+}
+
+// Makes one missing cover. Returns whether the page has them all now.
+bool LibraryListActivity::makeNextCover() {
+  const auto wanted = [](const GridBook& book) { return book.coverWanted; };
+  const auto next = std::find_if(gridBooks.begin(), gridBooks.end(), wanted);
+  if (next == gridBooks.end()) return true;
+  next->coverWanted = false;
+  homecover::make(next->path, gridCoverHeight);
+  return std::none_of(next, gridBooks.end(), wanted);
+}
+
+int LibraryListActivity::gridPageStart(const int perPage) {
+  auto& nav = activeNav();
+  const int count = listCount();
+  const int before = nav.top;
+  const bool follow = nav.followOnBuild.load();
+  // The list's own bookkeeping, for rows that all have one height.
+  fui::ListProps props;
+  nav.syncToProps(fui::Rect{0, 0, 1, static_cast<int16_t>(10 * perPage)}, 10, 0, count, props, 1);
+  int first = before;
+  if (follow) {
+    first = std::max<int>(0, props.selectedIndex);
+  } else if (nav.top != std::min(before, std::max(0, count - perPage))) {
+    // Swiped. The list stops where its last page is full; pages go on to the last book.
+    first = nav.top > before ? nav.top + perPage - 1 : nav.top;
+  }
+  first = std::max(0, std::min(first, count - 1)) / perPage * perPage;
+  nav.onListRendered(static_cast<uint16_t>(first), perPage, true);
+  nav.drawnCount = count;
+  return first;
+}
+
+void LibraryListActivity::buildGrid(UiScreen& screen) {
+  const fui::Rect area = screen.contentRect();
+  const int columns = area.width >= 700 ? 4 : 3;
+  const int line = screen.target().lineHeight(screen.theme().smallText.font);
+  const int rest = 3 * line + 2 * GRID_PADDING + 6;  // two lines of title, one of author, and the space around
+  const int rows = std::max(1, std::min(3, area.height / (MIN_COVER_HEIGHT + rest)));
+  const int width = area.width / columns;
+  const int height = area.height / rows;
+  // Pictures of covers are made three wide and five high.
+  const int coverHeight = std::min(height - rest, (width - 4 * GRID_PADDING) * 5 / 3);
+  const int coverWidth = coverHeight * 3 / 5;
+  const int perPage = rows * columns;
+  gridCoverHeight = coverHeight;
+  gridFirst = gridPageStart(perPage);
+  const int end = std::min(listCount(), gridFirst + perPage);
+
+  // Everything the index knows first, the pictures after.
+  gridBooks.clear();
+  bool wanted = false;
+  for (int entry = gridFirst; entry < end; ++entry) {
+    GridBook book;
+    rowTextFor(entry, book.title, book.author);
+    if (pathFor(entry, book.path)) book.cover = homecover::pattern(book.path);
+    book.coverWanted = !book.cover.empty() && !homecover::exists(book.cover, coverHeight) &&
+                       !homecover::failed(book.path);
+    wanted = wanted || book.coverWanted;
+    gridBooks.push_back(std::move(book));
+  }
+  coversWanted.store(wanted);
+
+  fui::TextStyle title = screen.theme().smallText;
+  title.align = fui::TextAlign::Center;
+  title.maxLines = 2;
+  title.bold = true;
+  fui::TextStyle author = screen.theme().smallText;
+  author.align = fui::TextAlign::Center;
+  for (int i = 0; i < static_cast<int>(gridBooks.size()); ++i) {
+    const GridBook& book = gridBooks[i];
+    const fui::Rect cell{static_cast<int16_t>(area.x + i % columns * width + 2),
+                         static_cast<int16_t>(area.y + i / columns * height), static_cast<int16_t>(width - 4),
+                         static_cast<int16_t>(std::min(height, coverHeight + rest) - 2)};
+    screen.frame().hit(cell, ACTION_ROW, static_cast<int16_t>(gridFirst + i), fui::InputTouch | fui::InputLongPress);
+    if (!tabsFocused() && selectedEntry() == gridFirst + i) {
+      screen.target().stroke(cell, fui::Paint::solid(fui::Color::Black), 3, 8);
+    }
+    shelfviews::Book shown;
+    shown.title = book.title;
+    shown.author = book.author;
+    shown.box = shelfviews::Box{cell.x + (cell.width - coverWidth) / 2, cell.y + GRID_PADDING, coverWidth, coverHeight};
+    const Rect box{shown.box.x, shown.box.y, shown.box.w, shown.box.h};
+    shelfviews::drawFacing(renderer, shown, !book.coverWanted && homecover::draw(renderer, book.cover, box));
+
+    const auto textX = static_cast<int16_t>(cell.x + GRID_PADDING);
+    const auto textWidth = static_cast<int16_t>(cell.width - 2 * GRID_PADDING);
+    const int y = shown.box.bottom() + 4;
+    const int lines = screen.target().measureText(title.font, book.title.c_str(), title).width > textWidth ? 2 : 1;
+    screen.target().text(
+        fui::Rect{textX, static_cast<int16_t>(y), textWidth, static_cast<int16_t>(lines * line)},
+        book.title.c_str(), title);
+    screen.target().text(
+        fui::Rect{textX, static_cast<int16_t>(y + lines * line), textWidth, static_cast<int16_t>(line)},
+        book.author.c_str(), author);
+  }
+}
+
+// The button beside the tabs shows what a press changes to.
+void LibraryListActivity::drawTabBarEnd(UiScreen& screen, const fui::Rect rect) {
+  fui::ButtonProps props;
+  props.icon = fui::bitmapFromIcon(coverView() ? icon_view_list_32 : icon_view_covers_32);
+  props.action = ACTION_VIEW;
+  props.inputMask = fui::InputTouch;
+  props.styles.explicitlySet = true;
+  fui::button(screen.frame(), rect, props);
 }
 
 void LibraryListActivity::buildRows(UiScreen& screen) {
@@ -999,7 +1169,12 @@ void LibraryListActivity::buildScreen(UiScreen& screen) {
     screen.centeredText(message);
     return;
   }
-  buildRows(screen);
+  coversWanted.store(false);
+  if (gridShown()) {
+    buildGrid(screen);
+  } else {
+    buildRows(screen);
+  }
 }
 
 // "12/69 books" at the bottom right: which book is selected, out of how many.
@@ -1014,7 +1189,12 @@ void LibraryListActivity::drawPositionReadout() const {
 
   char buf[32];
   const char* positionFormat = groupsCollapsed ? tr(STR_LIBRARY_GROUP_POSITION) : tr(STR_LIBRARY_POSITION);
-  snprintf(buf, sizeof(buf), positionFormat, selectedEntry() + 1, count);
+  if (gridShown() && mappedInput.hasTouch()) {
+    // A swipe turns pages without a selection, so these are the books on show.
+    snprintf(buf, sizeof(buf), "%d-%d / %d", gridFirst + 1, gridFirst + static_cast<int>(gridBooks.size()), count);
+  } else {
+    snprintf(buf, sizeof(buf), positionFormat, selectedEntry() + 1, count);
+  }
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int width = renderer.getTextWidth(SMALL_FONT_ID, buf);
   // Bottom-right of the viewable area, clear of the bezel and rounded corner.
@@ -1054,7 +1234,15 @@ void LibraryListActivity::drawHoldHelp() const {
 
 // OptionPopup is a self-contained modal: it owns the whole frame (hints
 // included) whenever it is up, mirroring the FileBrowser pattern.
+// A turn at the covers makes one, here and not in the input loop, which must not
+// miss the start of a touch. The page is drawn again when it has them all, so
+// that the screen does not blink for each, or at once when something asks for it.
 void LibraryListActivity::render(RenderLock&& lock) {
+  const bool draw = drawWanted.exchange(false);
+  if (coverTurn.exchange(false) && !draw && coversWanted.load()) {
+    if (!makeNextCover()) return;
+    coversWanted.store(false);
+  }
   if (optionPopup.processRender(renderer, mappedInput)) return;
   UiTabListActivity::render(std::move(lock));
 }

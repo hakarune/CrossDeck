@@ -74,6 +74,10 @@ class UiTabListActivity : public UiListActivity {
   // default full-slot pill stretches across a third of the screen; screens
   // with more tabs (Settings) keep the default of 0 (fill the slot).
   int16_t tabPillMaxPad = 0;
+  // Room kept free at the right end of the band, for a button of the screen's
+  // own; drawTabBarEnd() gets its place.
+  int16_t tabBarReserve = 0;
+  virtual void drawTabBarEnd(UiScreen& screen, freeink::ui::Rect rect) {}
 
  private:
   static void tabActionTrampoline(const freeink::ui::ActionEvent& event, void* user);

@@ -11,6 +11,7 @@
 #include <cctype>
 #include <cstring>
 
+#include "AppIconFormat.h"
 #include "AppStorePackage.h"
 #include "network/HttpDownloader.h"
 
@@ -91,14 +92,14 @@ bool readCatalogFile(const std::string& path, Catalog& info, const std::function
   return readCatalog(source, info, onApp, error);
 }
 
-bool copyCatalogFile(const std::string& from, const std::string& to, std::string& error) {
+bool copyCardFile(const std::string& from, const std::string& to, const size_t limit, std::string& error) {
   if (!Storage.exists(from.c_str())) {
     error = "catalog file not found";
     return false;
   }
   HalFile in;
   HalFile out;
-  if (!Storage.openFileForRead("STORE", from, in) || in.size() > MAX_CATALOG_BYTES) {
+  if (!Storage.openFileForRead("STORE", from, in) || in.size() > limit) {
     error = "cannot read catalog file";
     return false;
   }
@@ -173,6 +174,10 @@ std::string catalogCachePath(const std::string& url) {
   return std::string(CACHE_DIR) + "/" + fnv64Hex(url) + ".json";
 }
 
+std::string catalogIconsPath(const std::string& url) {
+  return std::string(CACHE_DIR) + "/" + fnv64Hex(url) + ".icons";
+}
+
 bool loadCatalogLinks(std::vector<std::string>& urls, std::string& error) {
   urls.clear();
   error.clear();
@@ -243,8 +248,55 @@ bool removeCatalogLink(const size_t index, std::string& error) {
   if (!saveCatalogLinks(urls, error)) return false;
   // The cached copy is no longer reachable from the list; remove it too.
   Storage.remove(catalogCachePath(removed).c_str());
+  Storage.remove(catalogIconsPath(removed).c_str());
   return true;
 }
+
+namespace {
+
+// Stops as soon as the server announces or sends more than the size the catalog
+// gives, so a wrong or hostile server cannot fill the card.
+bool downloadPackage(const std::string& url, const std::string& path, const uint32_t size, std::string& error) {
+  Storage.remove(path.c_str());
+  bool sizeMismatch = false;
+  const auto checkSize = [&](const size_t downloaded, const size_t total) {
+    if (downloaded > size || (total != 0 && total != size)) sizeMismatch = true;
+  };
+  const HttpDownloader::DownloadError err = HttpDownloader::downloadToFile(url, path, checkSize, &sizeMismatch);
+  if (err == HttpDownloader::OK && !sizeMismatch) return true;
+  Storage.remove(path.c_str());
+  if (sizeMismatch) {
+    error = "package size does not match catalog";
+  } else if (err == HttpDownloader::HTTP_ERROR && HttpDownloader::lastStatus() > 0) {
+    error = "HTTP " + std::to_string(HttpDownloader::lastStatus());
+  } else {
+    error = "download failed";
+  }
+  return false;
+}
+
+// Fetches a catalog's icons unless the card has these already. Without them the
+// apps are listed all the same, so nothing here is an error for the reader.
+void refreshIcons(const std::string& url, const Catalog& info) {
+  const std::string path = catalogIconsPath(url);
+  if (info.iconsUrl.empty()) {
+    if (Storage.exists(path.c_str())) Storage.remove(path.c_str());
+    return;
+  }
+  std::string error;
+  if (Storage.exists(path.c_str()) && verifyPackageFile(path.c_str(), info.iconsSize, info.iconsSha256, error)) return;
+  const std::string fresh = path + ".new";
+  Storage.remove(fresh.c_str());
+  bool ok = isDirectoryRoot(info.iconsUrl) ? copyCardFile(info.iconsUrl, fresh, MAX_ICON_PACK_BYTES, error)
+                                           : downloadPackage(info.iconsUrl, fresh, info.iconsSize, error);
+  ok = ok && verifyPackageFile(fresh.c_str(), info.iconsSize, info.iconsSha256, error) &&
+       Storage.replaceFile(fresh.c_str(), path.c_str());
+  if (ok) return;
+  LOG_ERR("STORE", "icons: %s", error.c_str());
+  if (Storage.exists(fresh.c_str())) Storage.remove(fresh.c_str());
+}
+
+}  // namespace
 
 bool refreshCatalog(const std::string& url, Catalog& info, std::string& error) {
   error.clear();
@@ -255,7 +307,7 @@ bool refreshCatalog(const std::string& url, Catalog& info, std::string& error) {
   const std::string path = catalogCachePath(url);
   const std::string fresh = path + ".new";
   Storage.remove(fresh.c_str());
-  bool ok = isDirectoryRoot(url) ? copyCatalogFile(url, fresh, error) : downloadCatalog(url, fresh, error);
+  bool ok = isDirectoryRoot(url) ? copyCardFile(url, fresh, MAX_CATALOG_BYTES, error) : downloadCatalog(url, fresh, error);
   if (ok && !readCatalogFile(fresh, info, [](CatalogApp&&) { return true; }, error)) {
     error = "catalog error: " + error;
     ok = false;
@@ -265,6 +317,7 @@ bool refreshCatalog(const std::string& url, Catalog& info, std::string& error) {
     ok = false;
   }
   if (!ok) Storage.remove(fresh.c_str());
+  if (ok) refreshIcons(url, info);
   return ok;
 }
 
@@ -374,31 +427,6 @@ std::vector<UpdateApp> collectUpdates(const std::vector<std::string>& urls, cons
   }
   return updates;
 }
-
-namespace {
-
-// Stops as soon as the server announces or sends more than the catalog's size,
-// so a wrong or hostile server cannot fill the card.
-bool downloadPackage(const std::string& url, const std::string& path, const uint32_t size, std::string& error) {
-  Storage.remove(path.c_str());
-  bool sizeMismatch = false;
-  const auto checkSize = [&](const size_t downloaded, const size_t total) {
-    if (downloaded > size || (total != 0 && total != size)) sizeMismatch = true;
-  };
-  const HttpDownloader::DownloadError err = HttpDownloader::downloadToFile(url, path, checkSize, &sizeMismatch);
-  if (err == HttpDownloader::OK && !sizeMismatch) return true;
-  Storage.remove(path.c_str());
-  if (sizeMismatch) {
-    error = "package size does not match catalog";
-  } else if (err == HttpDownloader::HTTP_ERROR && HttpDownloader::lastStatus() > 0) {
-    error = "HTTP " + std::to_string(HttpDownloader::lastStatus());
-  } else {
-    error = "download failed";
-  }
-  return false;
-}
-
-}  // namespace
 
 bool installStoreApp(const CatalogApp& app, std::string& error, std::string* installedId) {
   error.clear();

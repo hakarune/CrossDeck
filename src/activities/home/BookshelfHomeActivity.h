@@ -95,6 +95,9 @@ class BookshelfHomeActivity final : public Activity {
   void step(int by);
 
   bool makeNextCover();
+  std::atomic<bool> coversWanted{false};
+  std::atomic<bool> coverTurn{false};
+  std::atomic<bool> drawWanted{false};
   void drawScreen();
 
  public:
@@ -105,5 +108,6 @@ class BookshelfHomeActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  void requestUpdate(bool immediate = false) override;
   bool isHomeActivity() const override { return true; }
 };

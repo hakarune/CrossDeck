@@ -22,6 +22,11 @@ Pages, any web server, or a file on the card.
   "name": "CrossDeck Games",
   "description": "Games ported from CrossRetro.",
   "homepage": "https://github.com/hakarune/crossdeck-apps",
+  "icons": {
+    "url": "https://raw.githubusercontent.com/hakarune/CrossDeck-apps/main/icons.bin",
+    "size": 77460,
+    "sha256": "51c0...7d"
+  },
   "apps": [
     {
       "id": "io.github.hakarune.mancala",
@@ -47,6 +52,7 @@ Pages, any web server, or a file on the card.
 | --- | --- | --- |
 | `catalog` | yes | the format version, `1` |
 | `name` | yes | shown in the store's list of catalogs |
+| `icons` | no | one file with the icons of all the catalog's apps (below), by `url`, `size` and `sha256` |
 | `apps[].id` | yes | the app's reverse-DNS id, as in its manifest |
 | `apps[].title`, `description` | yes | shown in the list |
 | `apps[].version` | yes | `major.minor.patch`; newer than the installed one means an update |
@@ -57,10 +63,29 @@ Pages, any web server, or a file on the card.
 | `apps[].tags`, `requires`, `min_runtime` | no | as in the manifest; apps the board cannot run are shown greyed with the reason |
 | the rest | no | the detail page |
 
+## Icons
+
+An app's icon is 96 by 96 pixels in black and white. Its package has it as
+`icon.bmp`, 1 bit a pixel. A catalog can also bring the icons of all its apps in
+one file, so the store shows them for apps that are not installed. That file is:
+
+| Bytes | What |
+| --- | --- |
+| 4 | `CDIC` |
+| 1 | the version, 1 |
+| 1 | the side in pixels, 96 |
+| 2 | how many icons, low byte first |
+| 4 each | the 32-bit FNV-1a of each app's id, low byte first, in rising order |
+| 1152 each | the icons in the same order: rows from the top, a set bit is ink |
+
+The reader looks for `icon.bmp` in the app's folder, then in the icon files of the
+catalogs in its list. An app without either gets a tile with its first letter.
+`tools/make_catalog.py` in CrossDeck-apps writes the file.
+
 ## A package
 
 A zip of the app's folder: `app.bin`, `manifest.json`, and optionally
-`icon.png` and any starting data. The store:
+`icon.bmp` and any starting data. The store:
 
 1. downloads it to `/.crossdeck/store/tmp/`;
 2. checks the size and the SHA-256;
@@ -86,6 +111,11 @@ with it.
 - **Updates**: installed apps with a newer version in a catalog. Update one,
   or all.
 - **Installed**: everything in `/plugins/`, with Remove.
+
+Browse Apps and the Games, Apps and Kids shelves show apps as **icons or a list**.
+The shelves have the two as tabs at the top; Browse has a button at the right end
+of its tabs. The choice is one for all of them, and is also in Settings, Display,
+Games and Apps View.
 
 Catalog links live in `/.crossdeck/store/catalogs.json`. Downloaded catalogs
 are cached there too, so Browse Apps can show them without Wi-Fi.
@@ -118,7 +148,9 @@ well, listing only entries that contain an `app.bin`.
   `https://raw.githubusercontent.com/hakarune/CrossDeck-apps/main/catalog.json`
   (`DEFAULT_CATALOG_URL` in `src/store/AppStoreCore.h`); adding or removing a
   link writes the file, so a removed preset stays removed. A downloaded catalog is cached at
-  `/.crossdeck/store/cache/<fnv64hex(url)>.json` (files up to 128 KB).
+  `/.crossdeck/store/cache/<fnv64hex(url)>.json` (files up to 128 KB), and its icon
+  file beside it as `.icons`; that one is downloaded again only when its SHA-256
+  in the catalog changes, and failing to get it does not fail the catalog.
   Packages are downloaded to `/.crossdeck/store/tmp/<id>.zip` and deleted
   after install or failure. A new app unpacks to `/plugins/<id>/`; if an app
   with the same manifest id is already installed in any plugin root, the

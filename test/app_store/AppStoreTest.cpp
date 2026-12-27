@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "store/AppIconFormat.h"
 #include "store/AppStoreCore.h"
 
 namespace {
@@ -369,6 +370,93 @@ TEST(AppStoreCatalog, ManifestValidation) {
   EXPECT_EQ(fallback.id, "folder");
   EXPECT_EQ(fallback.title, "T");
   EXPECT_TRUE(fallback.version.empty());
+}
+
+TEST(AppStoreIcons, CatalogNamesThem) {
+  const std::string sha(64, 'a');
+  const auto with = [&](const std::string& icons) {
+    std::string text = kValidCatalog;
+    return text.insert(text.find("\"apps\""), "\"icons\": " + icons + ", ");
+  };
+  Catalog out;
+  std::string error;
+  ASSERT_TRUE(parseCatalog(with(R"({"url":"https://x.org/i.bin","size":1164,"sha256":")" + sha + "\"}"), out, error));
+  EXPECT_EQ(out.iconsUrl, "https://x.org/i.bin");
+  EXPECT_EQ(out.iconsSize, 1164u);
+  EXPECT_EQ(out.iconsSha256, sha);
+  // Pictures are extra: a bad entry leaves the apps listed.
+  for (const std::string bad : {std::string("7"), std::string("{}"), R"({"url":"ftp://x","size":9,"sha256":")" + sha + "\"}",
+                                R"({"url":"https://x.org/i","size":99999999,"sha256":")" + sha + "\"}"}) {
+    ASSERT_TRUE(parseCatalog(with(bad), out, error)) << bad;
+    EXPECT_TRUE(out.iconsUrl.empty()) << bad;
+    EXPECT_EQ(out.apps.size(), 1u);
+  }
+}
+
+std::vector<uint8_t> bmp(const int height, const bool blackFirst) {
+  std::vector<uint8_t> file(62 + ICON_BYTES);
+  const auto put = [&file](const size_t at, const uint32_t value) {
+    for (int i = 0; i < 4; ++i) file[at + i] = static_cast<uint8_t>(value >> (8 * i));
+  };
+  file[0] = 'B';
+  file[1] = 'M';
+  put(10, 62);
+  put(14, 40);
+  put(18, ICON_SIDE);
+  put(22, static_cast<uint32_t>(height));
+  file[26] = 1;
+  file[28] = 1;
+  put(blackFirst ? 58 : 54, 0x00FFFFFF);
+  return file;
+}
+
+TEST(AppStoreIcons, ReadsABmpEitherWayUpAndEitherWayRound) {
+  uint8_t bits[ICON_BYTES];
+  for (const bool blackFirst : {false, true}) {
+    for (const int height : {ICON_SIDE, -ICON_SIDE}) {
+      auto file = bmp(height, blackFirst);
+      // One black dot, second from the left in the top row.
+      const size_t top = 62 + (height < 0 ? 0 : ICON_BYTES - ICON_SIDE / 8);
+      if (blackFirst) std::fill(file.begin() + 62, file.end(), 0xFF);
+      file[top] ^= 0x40;
+      ASSERT_TRUE(iconFromBmp(file.data(), file.size(), bits));
+      EXPECT_EQ(bits[0], 0x40);
+      EXPECT_TRUE(std::all_of(bits + 1, bits + ICON_BYTES, [](const uint8_t b) { return b == 0; }));
+    }
+  }
+  const auto good = bmp(ICON_SIDE, false);
+  EXPECT_FALSE(iconFromBmp(good.data(), good.size() - 1, bits));
+  EXPECT_FALSE(iconFromBmp(good.data(), 20, bits));
+  for (const size_t at : {0, 11, 13, 15, 17, 18, 22, 28, 30}) {
+    auto bad = good;
+    bad[at] ^= 0x81;
+    EXPECT_FALSE(iconFromBmp(bad.data(), bad.size(), bits)) << at;
+  }
+}
+
+TEST(AppStoreIcons, HalvesByMajority) {
+  uint8_t bits[ICON_BYTES] = {};
+  bits[0] = 0xC4;  // the first four dots: two inked of four; the third four: one of four
+  uint8_t small[SMALL_ICON_BYTES];
+  halveIcon(bits, small);
+  EXPECT_EQ(small[0], 0x80);
+  EXPECT_TRUE(std::all_of(small + 1, small + SMALL_ICON_BYTES, [](const uint8_t b) { return b == 0; }));
+}
+
+TEST(AppStoreIcons, FindsAPictureInAPack) {
+  EXPECT_EQ(iconKey(""), 2166136261u);
+  EXPECT_EQ(iconKey("a"), 0xE40C292Cu);
+  uint8_t header[ICON_PACK_HEADER_BYTES] = {'C', 'D', 'I', 'C', 1, 96, 2, 0};
+  const size_t size = 8 + 2 * (4 + ICON_BYTES);
+  EXPECT_EQ(packedIconCount(header, size), 2u);
+  EXPECT_EQ(packedIconCount(header, size - 1), 0u);
+  header[4] = 2;
+  EXPECT_EQ(packedIconCount(header, size), 0u);
+  const std::vector<uint32_t> keys = {5, 9};
+  EXPECT_EQ(packedIconOffset(keys, 5), 16u);
+  EXPECT_EQ(packedIconOffset(keys, 9), 16u + ICON_BYTES);
+  EXPECT_EQ(packedIconOffset(keys, 7), 0u);
+  EXPECT_EQ(packedIconOffset({}, 7), 0u);
 }
 
 }  // namespace

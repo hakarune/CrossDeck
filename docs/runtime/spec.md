@@ -511,6 +511,7 @@ An app is a folder in one of CrossPoint's plugin roots (`/plugins/`,
 /plugins/org.example.sudoku/
   app.bin          the image (section 1)
   manifest.json    what the menu and the store show
+  icon.bmp         optional: 96 x 96, 1 bit a pixel, shown on the shelves
   icon.png         optional, 64 x 64, black, white and two greys
   (anything the app writes: settings, saves, cache)
 ```

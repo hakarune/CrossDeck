@@ -1,6 +1,6 @@
 # Screenshots
 
-CrossDeck 1.0.0, running as an Xteink X4 Pro in an emulator. The books are real
+CrossDeck 1.1, running as an Xteink X4 Pro in an emulator. The books are real
 titles in the public domain with covers drawn for these pictures, and the reading
 stats are samples. Tap a picture to see it full size.
 
@@ -39,7 +39,8 @@ Choose one in Settings, Display, Home Screen.
 
 <table>
   <tr>
-    <td align="center"><a href="library.png"><img src="library.png" width="195" alt="The library as a list"></a><br><sub>The library as a list</sub></td>
+    <td align="center"><a href="library.png"><img src="library.png" width="195" alt="The library as covers"></a><br><sub>The library as covers</sub></td>
+    <td align="center"><a href="library-list.png"><img src="library-list.png" width="195" alt="The library as a list"></a><br><sub>The library as a list</sub></td>
   </tr>
 </table>
 
@@ -97,12 +98,14 @@ Choose one in Settings, Display, Home Screen.
     <td align="center"><a href="games.png"><img src="games.png" width="195" alt="Games"></a><br><sub>Games</sub></td>
     <td align="center"><a href="apps.png"><img src="apps.png" width="195" alt="Apps"></a><br><sub>Apps</sub></td>
     <td align="center"><a href="kids.png"><img src="kids.png" width="195" alt="Kids"></a><br><sub>Kids</sub></td>
-    <td align="center"><a href="solitaire.png"><img src="solitaire.png" width="195" alt="Solitaire"></a><br><sub>Solitaire</sub></td>
+    <td align="center"><a href="games-list.png"><img src="games-list.png" width="195" alt="Games as a list"></a><br><sub>Games as a list</sub></td>
   </tr>
 </table>
 
 <table>
   <tr>
+    <td align="center"><a href="app-start.png"><img src="app-start.png" width="195" alt="The first screen of a game"></a><br><sub>The first screen of a game</sub></td>
+    <td align="center"><a href="solitaire.png"><img src="solitaire.png" width="195" alt="Solitaire"></a><br><sub>Solitaire</sub></td>
     <td align="center"><a href="sudoku.png"><img src="sudoku.png" width="195" alt="Sudoku"></a><br><sub>Sudoku</sub></td>
     <td align="center"><a href="minesweeper.png"><img src="minesweeper.png" width="195" alt="Minesweeper"></a><br><sub>Minesweeper</sub></td>
     <td align="center"><a href="colouring.png"><img src="colouring.png" width="195" alt="Colouring"></a><br><sub>Colouring</sub></td>

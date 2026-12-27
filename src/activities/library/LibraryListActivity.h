@@ -2,6 +2,7 @@
 
 #include <LibraryIndexFile.h>
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -25,6 +26,11 @@
 // wrap to two lines and are ellipsized beyond that; only rows with a long
 // title grow taller.
 //
+// As covers, the books stand in a grid of fixed pages instead, each with its
+// title and author below. A page is shown at once, with a plain cover for each
+// book whose picture was never made; those are made one at a time between two
+// looks at the input, and kept on the card.
+//
 // Only the visible window of rows is materialized per render (strings and
 // ListItems for at most one page). The ordinary shelf therefore keeps one page
 // of strings; an active search additionally uses one fallible uint16_t slot per
@@ -43,7 +49,9 @@ class LibraryListActivity final : public UiTabListActivity {
   void activateIndex(int index) override;
   void onRowLongPress(int index) override;
 #if FREEINK_CAP_TOUCH
-  bool canSwipeDelete(int index) const override { return !groupsCollapsed && index >= 0 && index < listCount(); }
+  bool canSwipeDelete(int index) const override {
+    return !groupsCollapsed && !coverView() && index >= 0 && index < listCount();
+  }
   void swipeDelete(int index) override;
 #endif
   int tabCount() const override;
@@ -58,15 +66,18 @@ class LibraryListActivity final : public UiTabListActivity {
   // The FreeInkUI header owns both the title and search touch target.
   void drawChrome() override {}
   void drawFooter() override;
+  void drawTabBarEnd(UiScreen& screen, freeink::ui::Rect rect) override;
   // OptionPopup is a self-contained modal: it owns rendering (and the button
   // hints) whenever it is up.
   void render(RenderLock&& lock) override;
+  void requestUpdate(bool immediate = false) override;
 
  private:
   // The screen's own actions, after the base's ACTION_ROW / ACTION_TAB.
   static constexpr freeink::ui::ActionId ACTION_SEARCH = ACTION_TAB_USER;
   static constexpr freeink::ui::ActionId ACTION_REBUILD = ACTION_SEARCH + 1;
   static constexpr freeink::ui::ActionId ACTION_BACK = ACTION_REBUILD + 1;
+  static constexpr freeink::ui::ActionId ACTION_VIEW = ACTION_BACK + 1;
 
   // Walk the card and write a fresh index. Blocking, with a popup: at ~70 books
   // it is well under a second, and it only runs when the index is missing or the
@@ -119,6 +130,24 @@ class LibraryListActivity final : public UiTabListActivity {
   void buildHeader(UiScreen& screen);
   // Materializes ListItems and their strings for the visible window only.
   void buildRows(UiScreen& screen);
+  // The page of covers, and the pictures it still needs.
+  struct GridBook {
+    std::string title;
+    std::string author;
+    std::string path;
+    std::string cover;  // where its pictures are
+    bool coverWanted = false;
+  };
+  static bool coverView();
+  // Covers on show: not while only the headings of groups are.
+  bool gridShown() const { return coverView() && !groupsCollapsed; }
+  void toggleView();
+  void buildGrid(UiScreen& screen);
+  // The first book of the page the selection or a swipe asks for.
+  int gridPageStart(int perPage);
+  bool pathFor(int entry, std::string& path);
+  bool makeNextCover();
+  static void viewActionTrampoline(const freeink::ui::ActionEvent& event, void* user);
   static void formatInitialHeading(uint32_t initial, std::string& out);
   void formatAuthorHeading(const std::string& author, std::string& out) const;
   void drawPositionReadout() const;
@@ -181,6 +210,14 @@ class LibraryListActivity final : public UiTabListActivity {
   std::vector<std::string> winTitles;
   std::vector<std::string> winAuthors;
   std::vector<std::string> winHeaders;
+
+  // Filled by the render task, which also makes the covers.
+  std::vector<GridBook> gridBooks;
+  int gridFirst = 0;
+  int gridCoverHeight = 0;
+  std::atomic<bool> coversWanted{false};
+  std::atomic<bool> coverTurn{false};
+  std::atomic<bool> drawWanted{false};
 
   // Pinned overlay state: visible pins map to store entries and their RecentAsc
   // rows (0xFFFF when not indexed). Current-direction rows to skip are sorted

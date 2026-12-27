@@ -22,14 +22,16 @@ it, and runs 67 free apps and games that you add from a store on the reader.
     <td align="center"><a href="docs/screenshots/home-bookshelf.png"><img src="docs/screenshots/home-bookshelf.png" width="195" alt="The Bookshelf home screen: books as spines on two shelves"></a><br><sub>Your books on a shelf</sub></td>
     <td align="center"><a href="docs/screenshots/home-reading.png"><img src="docs/screenshots/home-reading.png" width="195" alt="The Reading home screen: cover, time left, stats and the latest medal"></a><br><sub>Your reading at a glance</sub></td>
     <td align="center"><a href="docs/screenshots/reading.png"><img src="docs/screenshots/reading.png" width="195" alt="A page of a book"></a><br><sub>A clean page</sub></td>
-    <td align="center"><a href="docs/screenshots/store-browse.png"><img src="docs/screenshots/store-browse.png" width="195" alt="The store: a list of apps with categories and pages"></a><br><sub>Apps and games to add</sub></td>
+    <td align="center"><a href="docs/screenshots/games.png"><img src="docs/screenshots/games.png" width="195" alt="The Games shelf: a grid of icons, with a choice of icons or a list above it"></a><br><sub>Your games, by picture</sub></td>
   </tr>
 </table>
 
-<p align="center"><a href="docs/screenshots/README.md"><b>More screenshots: every screen, 50 pictures</b></a></p>
+<p align="center"><a href="docs/screenshots/README.md"><b>More screenshots: every screen, 53 pictures</b></a></p>
 
-**Version 1.0.0.** What is done, and what still needs trying on a real reader, is
-in [docs/crossdeck/status.md](docs/crossdeck/status.md).
+**Version 1.1.0.** CrossDeck works on a real Xteink X4 Pro with no issues, and so do
+the apps and games it installs. What is done, and what is still to be tried on
+the X4 and X3, is in
+[docs/crossdeck/status.md](docs/crossdeck/status.md).
 
 ## The goal
 
@@ -70,6 +72,21 @@ reader is one tap away in the menu.
     <td align="center"><a href="docs/screenshots/home-bookshelf-menu.png"><img src="docs/screenshots/home-bookshelf-menu.png" width="195" alt="The menu, with Library, Games, Apps, Store and more"></a><br><sub>The menu</sub></td>
     <td align="center"><a href="docs/screenshots/bookshelf-collections.png"><img src="docs/screenshots/bookshelf-collections.png" width="195" alt="Collections named Favorites and Winter evenings"></a><br><sub>Your collections</sub></td>
     <td align="center"><a href="docs/screenshots/bookshelf-book.png"><img src="docs/screenshots/bookshelf-book.png" width="195" alt="A book taken off the shelf, with its reading time"></a><br><sub>A book, taken down</sub></td>
+  </tr>
+</table>
+
+### The Library, by cover
+
+The Library shows your books as a list or by their covers, with the title and
+author below each. The button beside the tabs changes from one to the other. A
+page is there at once; covers that were never drawn follow a moment later and are
+kept, and a book without one gets a plain cover with its title on it.
+
+<table align="center">
+  <tr>
+    <td align="center"><a href="docs/screenshots/library.png"><img src="docs/screenshots/library.png" width="195" alt="The Library as a grid of covers"></a><br><sub>Covers</sub></td>
+    <td align="center"><a href="docs/screenshots/library-list.png"><img src="docs/screenshots/library-list.png" width="195" alt="The Library as a list of titles and authors"></a><br><sub>Or a list</sub></td>
+    <td align="center"><a href="docs/screenshots/bookshelf-recent.png"><img src="docs/screenshots/bookshelf-recent.png" width="195" alt="Recent books on the Bookshelf"></a><br><sub>Recent, on the shelf</sub></td>
   </tr>
 </table>
 
@@ -116,20 +133,23 @@ The store has no server of its own. It reads a catalog, which is a file anyone
 can host, and CrossDeck's own is there from the start. Tap an app to read about
 it, then choose Install. Updates come only when you ask for them.
 
+Every app has its picture: in the store, on the Games, Apps and Kids shelves, and
+on its own first screen. Icons or a list is one tap at the top of each shelf.
+
 <table align="center">
   <tr>
-    <td align="center"><a href="docs/screenshots/store-games.png"><img src="docs/screenshots/store-games.png" width="195" alt="The Games category in the store"></a><br><sub>Browse</sub></td>
+    <td align="center"><a href="docs/screenshots/store-browse.png"><img src="docs/screenshots/store-browse.png" width="195" alt="The store: apps as icons, with categories and pages"></a><br><sub>Browse</sub></td>
     <td align="center"><a href="docs/screenshots/store-install.png"><img src="docs/screenshots/store-install.png" width="195" alt="A question with Cancel and Install"></a><br><sub>Install</sub></td>
     <td align="center"><a href="docs/screenshots/store-installed.png"><img src="docs/screenshots/store-installed.png" width="195" alt="A message that the app is installed"></a><br><sub>Done</sub></td>
-    <td align="center"><a href="docs/screenshots/store-catalogs.png"><img src="docs/screenshots/store-catalogs.png" width="195" alt="The list of catalogs"></a><br><sub>Your catalogs</sub></td>
+    <td align="center"><a href="docs/screenshots/app-start.png"><img src="docs/screenshots/app-start.png" width="195" alt="The first screen of Go Fish, with its picture"></a><br><sub>Play</sub></td>
   </tr>
 </table>
 
 <table align="center">
   <tr>
-    <td align="center"><a href="docs/screenshots/games.png"><img src="docs/screenshots/games.png" width="195" alt="The Games shelf"></a><br><sub>The Games shelf</sub></td>
+    <td align="center"><a href="docs/screenshots/kids.png"><img src="docs/screenshots/kids.png" width="195" alt="The Kids shelf"></a><br><sub>The Kids shelf</sub></td>
+    <td align="center"><a href="docs/screenshots/games-list.png"><img src="docs/screenshots/games-list.png" width="195" alt="The Games shelf as a list, with small icons and descriptions"></a><br><sub>Games, as a list</sub></td>
     <td align="center"><a href="docs/screenshots/solitaire.png"><img src="docs/screenshots/solitaire.png" width="195" alt="A game of solitaire"></a><br><sub>Solitaire</sub></td>
-    <td align="center"><a href="docs/screenshots/sudoku.png"><img src="docs/screenshots/sudoku.png" width="195" alt="A sudoku puzzle"></a><br><sub>Sudoku</sub></td>
     <td align="center"><a href="docs/screenshots/colouring.png"><img src="docs/screenshots/colouring.png" width="195" alt="A hippo being coloured in, from the Kids shelf"></a><br><sub>Colouring, for children</sub></td>
   </tr>
 </table>
@@ -164,7 +184,7 @@ file works on every supported reader.
 
 | Reader | File in the release | |
 | --- | --- | --- |
-| Xteink X4 Pro | the one ending in `x4pro.bin` | everything above |
+| Xteink X4 Pro | the one ending in `x4pro.bin` | everything above; works on a real one with no issues |
 | Xteink X4 and X3 | the one ending in `x3-x4.bin` | everything except what is marked X4 Pro |
 | CrossPoint's other boards | the file with the board's name | built, but CrossDeck's additions have not been tried on them |
 
