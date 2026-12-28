@@ -3,7 +3,7 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
-## Not released yet
+## 1.4.0 (2026-12-28)
 
 - **Kids Home** shows the apps by their pictures, with page numbers when there are
   many, and the first one no longer touches the header.

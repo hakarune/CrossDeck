@@ -93,7 +93,7 @@ own.
 | `test/test_text_settings_layout.py` | knows CrossDeck's place at the end of a tab row, and that a list's scroll bar ends with its last row |
 | `test/plugin_manifest_classification/PluginManifestClassificationTest.cpp` | apps are not plugins |
 | `lib/BlePageTurner/test/CMakeLists.txt`, `lib/BlePageTurner/test/Fakes.cpp`, `lib/BlePageTurner/test/Fakes.h`, `lib/BlePageTurner/test/SourceContractTest.cpp`, `test/test_remote_button_input.py` | tests for remotes outside a book |
-| `freeink-sdk`, `.gitmodules` | [CrossDeck's fork](https://github.com/hakarune/freeink-sdk) of the FreeInk SDK, branch `gb/main`: Free-Ink's `main`, newer than the one CrossPoint uses, merged with the fork's own work such as game controllers |
+| `freeink-sdk`, `.gitmodules` | [CrossDeck's fork](https://github.com/hakarune/freeink-sdk) of the FreeInk SDK, branch `crossdeck`: Free-Ink's `main`, newer than the one CrossPoint uses, merged with the fork's own work such as game controllers |
 | `scripts/build_release_license.py`, `LICENSE`, `licenses/README.md` | GPL-3.0-or-later for the whole, with CrossPoint's MIT notice kept |
 | `README.md` | CrossDeck's own. CrossPoint's is kept as `docs/crosspoint/README.md` |
 | `USER_GUIDE.md`, `scripts/generate_userguide_epub.py` | the guide to CrossDeck: its name, the home screens, the Library's folders, LocalSend, Bluetooth, the store, the card. The rest is CrossPoint's text |

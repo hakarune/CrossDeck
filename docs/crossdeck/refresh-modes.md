@@ -47,7 +47,7 @@ the chord is held, other input is ignored so a page turn cannot fire from it.
 
 Built only when the `x4pro` environment defines `-DCROSSDECK_TURBO=1` (the
 `freeink-sdk` submodule is CrossDeck's fork, `hakarune/freeink-sdk` branch
-`gb/main`, for the `Uc8279X4Driver` turbo support). A **Turbo** toggle sits next to Refresh in Settings -> Display and
+`crossdeck`, for the `Uc8279X4Driver` turbo support). A **Turbo** toggle sits next to Refresh in Settings -> Display and
 is off by default. Turning it on first shows a warning screen (the panel is
 driven faster than its rated timing, which may shorten the panel's life and
 increase ghosting); cancelling leaves it off. While on, every fast refresh uses
