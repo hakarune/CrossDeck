@@ -98,6 +98,7 @@ own.
 | `README.md` | CrossDeck's own. CrossPoint's is kept as `docs/crosspoint/README.md` |
 | `USER_GUIDE.md`, `scripts/generate_userguide_epub.py` | the guide to CrossDeck: its name, the home screens, the Library's folders, LocalSend, Bluetooth, the store, the card. The rest is CrossPoint's text |
 | `docs/webserver.md`, `docs/controls.md`, `docs/plugin-events.md` | what CrossDeck adds there |
+| `docs/sd-card-fonts.md` | steps for your own font on each reader |
 | `docs/contributing/README.md`, `docs/contributing/architecture.md`, `docs/contributing/development-workflow.md` | links to the moved pages, and to CrossDeck's own |
 | `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/release_candidate.yml` | release files named `crossdeck-*`, numbered by `[crossdeck] version` |
 | `.github/ISSUE_TEMPLATE/config.yml`, `.github/ISSUE_TEMPLATE/feature_request.yml`, `.github/PULL_REQUEST_TEMPLATE.md` | CrossDeck's own questions and links. CrossPoint's turn games and apps away |

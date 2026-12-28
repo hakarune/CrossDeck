@@ -744,7 +744,7 @@ the former built-in serif family. On upgrade, an existing Noto Serif selection
 uses `NotoSerif` if installed; otherwise, the reader switches to Noto Sans. After
 installing the family later, select it in **Settings → Reader → Font Family**.
 
-CrossDeck loads additional fonts from the SD card. Custom fonts can add Chinese, Japanese, Korean, and other scripts that the built-in reader fonts lack. If your device have external RAM, you can copy `.ttf`, `.otf`, and `.ttc` files directly. Otherwise, use `.cpfont` files made from those fonts. 
+CrossDeck loads additional fonts from the SD card. Custom fonts can add Chinese, Japanese, Korean, and other scripts that the built-in reader fonts lack. If your device have external RAM, you can copy `.ttf`, `.otf`, and `.ttc` files directly. Otherwise (the X4 and X3), use `.cpfont` files made from those fonts: [step by step](docs/sd-card-fonts.md#your-own-font-step-by-step).
 
 There are three ways to install fonts:
 
