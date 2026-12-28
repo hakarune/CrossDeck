@@ -61,13 +61,43 @@ file for each book in a WebDAV folder, on Nextcloud, a NAS or a hosted service.
 made itself, not a folder you already have. That is enough for the reading place, but
 not for a library. It would also need a Google project registered for CrossDeck.
 
-**A Tasks app** for the store: lists with checkboxes, due dates and repeats, kept as a
-plain text file on the card, working with no account.
+## Planned: more to read, and more to do with it
 
-- Sync, as a choice: Todoist (with your own key) and CalDAV (Nextcloud Tasks and
-  others) first, Microsoft To Do after.
-- Google Tasks cannot be signed in to from a device like this, so it would need a
-  helper on a computer or phone.
+In the order they are meant to be built.
+
+1. **A dictionary in one tap.** The first time a word is looked up with no dictionary
+   on the card, CrossDeck offers to fetch a free one to `/dictionaries/`. Your own go
+   in the same folder, as now.
+   - Not inside the firmware: the X4 Pro has under 1 MB left, a good free dictionary
+     is many times that, and every update would carry it.
+   - To choose: which one. Open English WordNet (CC BY 4.0) is the first candidate; it
+     would have to be made into StarDict files.
+   - StarDict stays the one format. MDict, Slob and ZIM are converted on a computer.
+   - Hunspell files hold spelling, not meanings. They may help to find the base word in
+     languages other than English.
+2. **A Tasks app** for the store: lists with checkboxes, due dates and repeats, kept as
+   a plain text file on the card, working with no account.
+   - Sync, as a choice: Todoist (with your own key) and CalDAV (Nextcloud Tasks and
+     others) first, Microsoft To Do after.
+   - Google Tasks cannot be signed in to from a device like this, so it would need a
+     helper on a computer or phone.
+3. **A Read Later app**: one app, with the service of your choice. wallabag (your own
+   server or a hosted one) and Readwise Reader (with your own key) first, others such
+   as Instapaper after. Articles are saved as books, so they have your fonts,
+   highlights and notes.
+4. **Highlight review**, an app: a few of your old highlights each day, and *make this a
+   flashcard*. The words you looked up, already kept in `/vocabulary.jsonl`, can become
+   cards too.
+5. **MOBI and AZW3 books**, without copy protection. Each is made into an EPUB on the
+   card once, so that search, notes and highlights work as in any book. libmobi
+   (LGPL-3.0 or later) is the first candidate; whether it fits the X4's memory is the
+   first thing to find out.
+6. **Offline maps**, an app that shows a map pack made on a computer, as Encyclopedia
+   does with Wikipedia. The packs come from OpenStreetMap's data, not from its tile
+   servers, which do not allow offline downloads.
+
+Also: make adding your own TTF and OTF fonts easier to find, and offer them larger than
+18 pt.
 
 ## Later
 
