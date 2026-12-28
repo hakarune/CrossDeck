@@ -219,6 +219,7 @@ constexpr SettingDef SETTINGS_TABLE[] = {
            "imageRendering", StrId::STR_CAT_READER),
     choice(StrId::STR_READER_MENU_STYLE, &S::readerMenuStyle,
            LABELS<StrId::STR_MENU_STYLE_LIST, StrId::STR_MENU_STYLE_TOOLBAR>, "readerMenuStyle", StrId::STR_CAT_READER),
+    toggle(StrId::STR_RECAP, &S::recapEnabled, "recapEnabled", StrId::STR_CAT_READER),
     toggle(StrId::STR_SAVE_VOCABULARY_LOOKUPS, &S::vocabularyHistoryEnabled, "vocabularyHistoryEnabled",
            StrId::STR_CAT_READER),
 
@@ -394,6 +395,7 @@ constexpr SettingDef SETTINGS_TABLE[] = {
            "statusBarProgressBarThickness", StrId::STR_CUSTOMISE_STATUS_BAR),
     choice(StrId::STR_TITLE, &S::statusBarTitle, STATUS_BAR_TITLE_IDS, "statusBarTitle",
            StrId::STR_CUSTOMISE_STATUS_BAR),
+    toggle(StrId::STR_CHAPTER_TIME_LEFT, &S::statusBarTimeLeft, "statusBarTimeLeft", StrId::STR_CUSTOMISE_STATUS_BAR),
     toggle(StrId::STR_BATTERY, &S::statusBarBattery, "statusBarBattery", StrId::STR_CUSTOMISE_STATUS_BAR),
     choice(StrId::STR_XTC_STATUS_BAR, &S::xtcStatusBarMode, XTC_STATUS_BAR_IDS, "xtcStatusBarMode",
            StrId::STR_CUSTOMISE_STATUS_BAR),

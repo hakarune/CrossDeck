@@ -75,6 +75,17 @@ class ClippingStore {
   bool readClippingText(size_t index, std::string& out) const;
   bool readClippingText(const Clipping& clipping, std::string& out) const;
 
+  // For the list of every book with notes, and for files kept beside a store.
+  static constexpr char STORE_DIR[] = "/.crosspoint/clippings";
+  static std::string storePath(const std::string& filePath);
+  struct Header {
+    uint16_t count = 0;
+    std::string title;
+    std::string author;
+    std::string path;  // where the book was when the clippings were last written
+  };
+  static bool readHeader(const std::string& store, Header& out);
+
   static bool deleteForFilePath(const std::string& filePath, const std::string& bookType);
   // Move a book or folder together with its clipping stores and deletion journals.
   static bool moveBook(const std::string& from, const std::string& to);

@@ -10,6 +10,7 @@
 #include <CoverToBmpConverter.h>
 #include <EpdFontFamily.h>
 #include <Epub.h>
+#include <FetchOrigin.h>
 #include <FsHelpers.h>
 #include <JpegToBmpConverter.h>
 #include <PngToBmpConverter.h>
@@ -26,6 +27,7 @@
 #include <Memory.h>
 #include "util/PluginHttp.h"
 #include <RecentBooksStore.h>
+#include <SecureHttpClient.h>
 #include <TrustedTime.h>
 #include <WiFi.h>
 #include <WifiCredentialStore.h>
@@ -47,6 +49,7 @@
 #include <optional>
 #include <cstdio>
 #include <cstring>
+#include <strings.h>
 #include <ctime>
 #include <string>
 #include <vector>
@@ -1095,8 +1098,14 @@ int32_t DeckServices::call_fetch_to_sd(uint32_t request_addr, uint32_t request_l
     }
     return false;
   };
-  auto onStart = [&](int st, const pluginhttp::Headers&, long) {
+  std::string moved;  // where the site sent the reader instead
+  auto onStart = [&](int st, const pluginhttp::Headers& answer, long) {
     status = st;
+    if (st == 301 || st == 302 || st == 303 || st == 307 || st == 308) {
+      for (const auto& h : answer) {
+        if (strcasecmp(h.first.c_str(), "location") == 0) moved = h.second;
+      }
+    }
     if (st == 401 || st == 403) {
       denied = true;
       return false;
@@ -1119,7 +1128,22 @@ int32_t DeckServices::call_fetch_to_sd(uint32_t request_addr, uint32_t request_l
     saved += len;
     return true;
   };
-  pluginhttp::requestStream(nullptr, req->url(), "GET", "", headers, onStart, onData, complete, shouldAbort);
+  constexpr int MAX_MOVES = 5;
+  std::string url = req->url();
+  for (int moves = 0;; ++moves) {
+    status = 0;
+    badStatus = false;
+    moved.clear();
+    pluginhttp::requestStream(nullptr, url, "GET", "", headers, onStart, onData, complete, shouldAbort);
+    if (moved.empty() || moves == MAX_MOVES || cancelled || aborted) break;
+    std::string next;
+    if (!freeink::SecureHttpClient::resolveUrl(url, moved, next)) break;
+    // Never from an encrypted page to an open one, and what the app told one
+    // site is not told to another.
+    if (strncasecmp(url.c_str(), "https:", 6) == 0 && strncasecmp(next.c_str(), "https:", 6) != 0) break;
+    if (freeink::fetchOrigin(next) != freeink::fetchOrigin(url)) headers.clear();
+    url = std::move(next);
+  }
   part.close();
   const bool byBack = cancelByBack;
   if (cancelled || aborted) {

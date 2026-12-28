@@ -21,9 +21,8 @@ class EpubReaderMenuActivity final : public UiListActivity {
     GO_TO_PERCENT,
     AUTO_PAGE_TURN,
     ROTATE_SCREEN,
-    BOOKMARKS,
+    NOTES,
     SAVE_CLIPPING,
-    VIEW_CLIPPINGS,
     TOGGLE_BOOKMARK,
     SCREENSHOT,
     DISPLAY_QR,
@@ -39,12 +38,11 @@ class EpubReaderMenuActivity final : public UiListActivity {
   };
 
   static void toggleBluetooth();
-  static void buildMenuItems(std::vector<MenuItem>& items, bool hasFootnotes, bool hasBookmarks, bool hasClippings);
+  static void buildMenuItems(std::vector<MenuItem>& items, bool hasFootnotes);
 
   explicit EpubReaderMenuActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& title,
                                   const int currentPage, const int totalPages, const int bookProgressPercent,
-                                  const uint8_t currentOrientation, const bool hasFootnotes, bool hasBookmarks,
-                                  bool hasClippings, MenuAction& selectedAction);
+                                  const uint8_t currentOrientation, const bool hasFootnotes, MenuAction& selectedAction);
 
   void onEnter() override;
   void onExit() override;

@@ -20,6 +20,7 @@
 #include <cstring>
 #include <vector>
 
+#include "AllNotesActivity.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "HapticFeedback.h"
@@ -75,6 +76,7 @@ void HomeActivity::buildMenuEntries() {
   if (hasShelfApps) menuEntries.push_back(HomeMenuItem::SHELF_APPS);
   if (hasShelfKids) menuEntries.push_back(HomeMenuItem::SHELF_KIDS);
   menuEntries.push_back(HomeMenuItem::FILE_TRANSFER);
+  if (AllNotesActivity::any()) menuEntries.push_back(HomeMenuItem::NOTES);
   menuEntries.push_back(HomeMenuItem::TOOLS);
   menuEntries.push_back(HomeMenuItem::SETTINGS_MENU);
 }
@@ -469,6 +471,9 @@ void HomeActivity::loop() {
       case HomeMenuItem::FILE_TRANSFER:
         onFileTransferOpen();
         break;
+      case HomeMenuItem::NOTES:
+        activityManager.goToNotes();
+        break;
       case HomeMenuItem::TOOLS:
         onToolsOpen();
         break;
@@ -786,6 +791,10 @@ void HomeActivity::render(RenderLock&&) {
       case HomeMenuItem::FILE_TRANSFER:
         label = tr(STR_FILE_TRANSFER);
         icon = Transfer;
+        break;
+      case HomeMenuItem::NOTES:
+        label = tr(STR_NOTES);
+        icon = Bookmark;
         break;
       case HomeMenuItem::TOOLS:
         label = tr(STR_STORE_TOOLS);

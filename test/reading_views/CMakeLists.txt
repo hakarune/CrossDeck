@@ -13,11 +13,12 @@ add_custom_command(
   WORKING_DIRECTORY ${REPO_ROOT}
 )
 
-# The screens and what they are drawn with, for both tests.
+# The screens and what they are drawn with, for all tests.
 add_library(ReadingScreens STATIC
   stubs/GfxRenderer.cpp
   ${READING_VIEWS_I18N}/I18n.cpp
   ${READING_VIEWS_I18N}/I18nStrings.cpp
+  ${REPO_ROOT}/src/components/BookMoments.cpp
   ${REPO_ROOT}/src/components/MedalArt.cpp
   ${REPO_ROOT}/src/components/ReadingViews.cpp
   ${REPO_ROOT}/src/components/ShelfViews.cpp
@@ -44,7 +45,7 @@ target_include_directories(ReadingScreens PUBLIC
 )
 target_link_libraries(ReadingScreens PUBLIC crosspoint_test_common)
 
-foreach(SCREEN_TEST ReadingViewsTest ShelfViewsTest)
+foreach(SCREEN_TEST BookMomentsTest ReadingViewsTest ShelfViewsTest)
   add_executable(${SCREEN_TEST} ${SCREEN_TEST}.cpp)
   target_link_libraries(${SCREEN_TEST} PRIVATE ReadingScreens GTest::gtest_main)
   gtest_discover_tests(${SCREEN_TEST})

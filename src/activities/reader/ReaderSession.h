@@ -18,6 +18,8 @@ class ReaderSession {
   uint32_t durationSeconds() const { return duration; }
   uint16_t startProgressBp() const { return startProgress; }
   uint16_t endProgressBp() const { return endProgress; }
+  // Progress made page by page in the counted time, without the jumps in between.
+  uint32_t gainedBp() const { return gained; }
 
  private:
   static uint16_t clampProgress(int progressBp);
@@ -26,6 +28,7 @@ class ReaderSession {
   int64_t anchorEpoch = 0;
   int64_t startEpoch = 0;
   uint32_t duration = 0;
+  uint32_t gained = 0;
   uint16_t anchorProgress = 0;
   uint16_t startProgress = 0;
   uint16_t endProgress = 0;

@@ -4,6 +4,11 @@
 #include <GfxRenderer.h>
 #include <HalGPIO.h>
 #include <I18n.h>
+#include <Utf8.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
 
 #include "CrossPointSettings.h"
 #include "ReaderUtils.h"
@@ -11,8 +16,10 @@
 // std::unique_ptr<Activity> members. Destroying that unique_ptr needs the complete type, so the
 // definition must be visible here.
 #include "activities/Activity.h"
+#include "activities/home/HomeCover.h"
+#include "components/ShelfViews.h"
 #include "components/UITheme.h"
-#include "fontIds.h"
+#include "shelf/ShelfSeries.h"
 #include "util/ButtonNavigator.h"
 #include "util/NextBookFinder.h"
 
@@ -30,65 +37,61 @@ std::string displayName(const std::string& filename) {
 
 EndOfBookOptions::EndOfBookOptions(GfxRenderer& renderer) : UiAppHost(renderer), renderer(renderer) {}
 
-void EndOfBookOptions::loadOnce(const std::string& currentBookPath) {
-  if (isLoaded.load(std::memory_order_acquire)) {
-    return;
-  }
-  folder = FsHelpers::extractFolderPath(currentBookPath);
-  names = NextBookFinder::findNextBooks(currentBookPath, MAX_SUGGESTIONS);
-  selector.store(0, std::memory_order_relaxed);
-  if (!names.empty()) {
-    // One-time app setup on the render task, before the first render/route.
-    resetUi();
-    app.on(ACTION_ROW, &EndOfBookOptions::onRowEvent, this);
-    app.setScreen(&EndOfBookOptions::listScreen, this);
-    buildRowItems();
-  }
-  // Release-publish so the main task, which gates all access on isLoaded, never
-  // observes a partially built list (rowItems/rowLabels included)
-  isLoaded.store(true, std::memory_order_release);
+void EndOfBookOptions::addRow(std::string label, const Action action, std::string path) {
+  if (rowCount >= MAX_ROWS) return;
+  rows[rowCount] = {std::move(label), std::move(path), action};
+  ++rowCount;
 }
 
-// Populates rowLabels/rowItems from names + the trailing "Home" row. Called
-// once here since names never changes after loadOnce() completes.
-void EndOfBookOptions::buildRowItems() {
-  rowCount = 0;
-  for (const auto& name : names) {
-    if (rowCount >= MAX_ROWS) break;
-    rowLabels[rowCount] = displayName(name);
-    fui::ListItem item;
-    item.label = rowLabels[rowCount].c_str();
-    item.actionValue = static_cast<int16_t>(rowCount);
-    rowItems[rowCount] = item;
-    rowCount++;
+void EndOfBookOptions::load(const std::string& bookPath, bookmoments::EndingModel ending) {
+  model = std::move(ending);
+  std::string title;
+  std::string next;
+  if (shelf::nextInSeries(bookPath, next, title)) {
+    char label[160];
+    snprintf(label, sizeof(label), tr(STR_ENDING_NEXT_IN_SERIES), title.c_str());
+    label[utf8SafeTruncateBuffer(label, static_cast<int>(strlen(label)))] = '\0';
+    addRow(label, Action::OpenBook, next);
   }
-  if (rowCount < MAX_ROWS) {
-    rowLabels[rowCount] = tr(STR_EOB_HOME);
-    fui::ListItem item;
-    item.label = rowLabels[rowCount].c_str();
-    item.actionValue = static_cast<int16_t>(rowCount);
-    rowItems[rowCount] = item;
-    rowCount++;
+  const std::string folder = FsHelpers::extractFolderPath(bookPath);
+  for (const std::string& name : NextBookFinder::findNextBooks(bookPath, MAX_SUGGESTIONS)) {
+    std::string path = folder == "/" ? "/" + name : folder + "/" + name;
+    if (path != next && rowCount < static_cast<int>(MAX_SUGGESTIONS)) addRow(displayName(name), Action::OpenBook, path);
   }
-}
+  if (model.highlights > 0) addRow(tr(STR_NOTES), Action::OpenNotes);
+  addRow(tr(STR_EOB_HOME), Action::GoHome);
+  for (int i = 0; i < rowCount; ++i) {
+    rowItems[i].label = rows[i].label.c_str();
+    rowItems[i].actionValue = static_cast<int16_t>(i);
+  }
 
-bool EndOfBookOptions::menuActive() const { return isLoaded.load(std::memory_order_acquire) && !names.empty(); }
+  resetUi();
+  app.on(ACTION_ROW, &EndOfBookOptions::onRowEvent, this);
+  app.setScreen(&EndOfBookOptions::listScreen, this);
 
-std::string EndOfBookOptions::fullPath(const size_t index) const {
-  if (index >= names.size()) {
-    return {};
+  cover = homecover::pattern(bookPath);
+  int listTop = 0;
+  const int height = layoutTop(listTop).cover.h;
+  if (!cover.empty() && !homecover::exists(cover, height) && !homecover::failed(bookPath)) {
+    GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
+    homecover::make(bookPath, height);
   }
-  return folder == "/" ? "/" + names[index] : folder + "/" + names[index];
 }
 
 void EndOfBookOptions::onRowEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<EndOfBookOptions*>(user);
-  if (event.value < 0 || event.value > static_cast<int16_t>(self->names.size())) return;
+  if (event.value < 0 || event.value >= self->rowCount) return;
   self->selector.store(event.value, std::memory_order_relaxed);
-  // The tapped row leaves this screen (open book or home); a lingering flash
-  // would gray an unrelated element on the next render.
+  // The tapped row leaves this screen; a lingering flash would gray an
+  // unrelated element on the next render.
   self->app.clearTapFlash();
   self->tappedRow = event.value;
+}
+
+EndOfBookOptions::Action EndOfBookOptions::open(const int row, std::string* openPath) const {
+  if (row < 0 || row >= rowCount) return Action::None;
+  if (openPath) *openPath = rows[row].path;
+  return rows[row].action;
 }
 
 EndOfBookOptions::Action EndOfBookOptions::handleMenuInput(const MappedInputManager& input, std::string* openPath) {
@@ -99,29 +102,13 @@ EndOfBookOptions::Action EndOfBookOptions::handleMenuInput(const MappedInputMana
   // cppcheck can't see that route() dispatches into onRowEvent (registered via
   // app.on(ACTION_ROW, ...)), which sets tappedRow, so it flags this as always false.
   // cppcheck-suppress knownConditionTrueFalse
-  if (route && tappedRow >= 0) {
-    if (tappedRow < static_cast<int>(names.size())) {
-      if (openPath) {
-        *openPath = fullPath(tappedRow);
-      }
-      return Action::OpenBook;
-    }
-    return Action::GoHome;  // "Home" row tapped
-  }
+  if (route && tappedRow >= 0) return open(tappedRow, openPath);
   if (route.routed && app.invalidated()) {
     return Action::Redraw;
   }
 
   const int selectedIndex = selector.load(std::memory_order_relaxed);
-  if (input.wasReleased(MappedInputManager::Button::Confirm)) {
-    if (selectedIndex < static_cast<int>(names.size())) {
-      if (openPath) {
-        *openPath = fullPath(selectedIndex);
-      }
-      return Action::OpenBook;
-    }
-    return Action::GoHome;  // "Home" entry selected
-  }
+  if (input.wasReleased(MappedInputManager::Button::Confirm)) return open(selectedIndex, openPath);
 
   // Short-press Back returns to the last page; a long press falls through to the
   // reader's own handler (file browser). Home is reached through the list's Home entry.
@@ -139,7 +126,7 @@ EndOfBookOptions::Action EndOfBookOptions::handleMenuInput(const MappedInputMana
   const auto triggered = [&](const MappedInputManager::Button button) {
     return usePress ? input.wasPressed(button) : input.wasReleased(button);
   };
-  const int itemCount = static_cast<int>(names.size()) + 1;  // + "Home" entry
+  const int itemCount = rowCount;
   if (triggered(MappedInputManager::Button::NavPrevious)) {
     selector.store(ButtonNavigator::previousIndex(selectedIndex, itemCount), std::memory_order_relaxed);
     return Action::Redraw;
@@ -155,21 +142,27 @@ void EndOfBookOptions::listScreen(UiScreen& screen, void* user) {
   static_cast<EndOfBookOptions*>(user)->buildListScreen(screen);
 }
 
-void EndOfBookOptions::buildListScreen(UiScreen& screen) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  // Same layout math as render(): the list band starts under the title/subtitle it
-  // draws, and stops above the button hints (the safe-area bottom edge).
+// The rows keep their full height at the bottom; the book gets what is above them.
+bookmoments::EndingLayout EndOfBookOptions::layoutTop(int& listTop) const {
+  constexpr int PADDING = 20;
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const int titleY = safe.y + safe.height / 8;
-  const int subtitleY = titleY + renderer.getLineHeight(UI_12_FONT_ID) + metrics.verticalSpacing;
-  const int listTop = subtitleY + renderer.getLineHeight(UI_10_FONT_ID) + metrics.verticalSpacing * 2;
+  const int listHeight = rowCount * app.theme().rowHeight + UITheme::getInstance().getMetrics().verticalSpacing * 2;
+  // On its side the screen is low: the list scrolls there.
+  listTop = std::max(safe.y + safe.height / 2, safe.y + safe.height - listHeight);
+  return bookmoments::layoutEnding(renderer,
+                                   readingviews::Box{safe.x + PADDING, safe.y + PADDING, safe.width - 2 * PADDING,
+                                                     listTop - safe.y - 2 * PADDING},
+                                   model.medal >= 0);
+}
+
+void EndOfBookOptions::buildListScreen(UiScreen& screen) {
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  int listTop = 0;
+  layoutTop(listTop);
   screen.setContentMarginFromScreen(fui::Insets{
       static_cast<int16_t>(listTop), static_cast<int16_t>(renderer.getScreenWidth() - (safe.x + safe.width)),
-      static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height) + metrics.verticalSpacing),
-      static_cast<int16_t>(safe.x)});
+      static_cast<int16_t>(renderer.getScreenHeight() - (safe.y + safe.height)), static_cast<int16_t>(safe.x)});
 
-  // rowLabels/rowItems were built once in loadOnce() (see buildRowItems())
-  // and reused here on every repaint.
   fui::ListProps props = makeListProps();
   props.items = rowItems;
   props.count = static_cast<uint16_t>(rowCount);
@@ -179,27 +172,17 @@ void EndOfBookOptions::buildListScreen(UiScreen& screen) {
 }
 
 void EndOfBookOptions::render(GfxRenderer& renderer, const MappedInputManager& input) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-
-  if (!menuActive()) {
-    // No suggestions: the historical plain end screen. 3/8 of the screen height matches
-    // the previous fixed position on the 480x800 panel and scales to other resolutions.
-    renderer.drawCenteredText(UI_12_FONT_ID, renderer.getScreenHeight() * 3 / 8, tr(STR_END_OF_BOOK), true,
-                              EpdFontFamily::BOLD);
-    return;
+  int listTop = 0;
+  const auto layout = layoutTop(listTop);
+  const auto& box = layout.cover;
+  if (!homecover::draw(renderer, cover, Rect{box.x, box.y, box.w, box.h})) {
+    shelfviews::Book front;
+    front.title = model.title;
+    front.author = model.author;
+    front.box = box;
+    shelfviews::drawFacing(renderer, front, false);
   }
-
-  // Suggestion menu: title, list (+ Home entry) and button hints. The hints are drawn at
-  // the physical front buttons, which is a logical side/top edge in the rotated
-  // orientations — lay out inside the safe area so nothing hides behind them. Vertical
-  // positions derive from the safe-area height and font line heights so other panel
-  // resolutions scale (review request on #2532).
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const int titleY = safe.y + safe.height / 8;
-  const int subtitleY = titleY + renderer.getLineHeight(UI_12_FONT_ID) + metrics.verticalSpacing;
-
-  UITheme::drawCenteredText(renderer, safe, UI_12_FONT_ID, titleY, tr(STR_END_OF_BOOK), true, EpdFontFamily::BOLD);
-  UITheme::drawCenteredText(renderer, safe, UI_10_FONT_ID, subtitleY, tr(STR_EOB_CONTINUE_WITH));
+  bookmoments::drawEnding(renderer, layout, model);
 
   // The list renders through the FreeInkApp so its rows register touch hit
   // rects; renderUi re-derives the device context, picking up any rotation

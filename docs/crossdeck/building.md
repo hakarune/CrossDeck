@@ -107,10 +107,10 @@ Texts are in `lib/I18n/translations/`, one file for each language. Add new ones 
    `platformio.ini`, the README, and [status.md](status.md).
 3. Put what changed at the top of [CHANGELOG.md](../../CHANGELOG.md).
 4. Commit and push `main`.
-5. Make a GitHub release whose tag is exactly that version, such as `1.1.3`:
+5. Make a GitHub release whose tag is exactly that version, such as `1.2.0`:
 
    ```sh
-   gh release create 1.1.3 --target main --latest --title "CrossDeck 1.1.3" --notes-file notes.md
+   gh release create 1.2.0 --target main --latest --title "CrossDeck 1.2.0" --notes-file notes.md
    ```
 
 6. The **Compile Release** workflow builds ten boards and attaches the files, in about

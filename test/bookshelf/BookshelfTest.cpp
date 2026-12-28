@@ -145,6 +145,32 @@ TEST_F(BookshelfTest, LongNamesAreCutBetweenCharacters) {
   EXPECT_EQ(shelves(GroupBy::Series), std::string(54, 'a') + ": a");
 }
 
+TEST_F(BookshelfTest, NextInSeries) {
+  book("/b", "one", "X", "S", 10);
+  book("/b", "two", "X", "S", 20);
+  book("/c", "two again", "X", "S", 20);
+  book("/b", "three", "X", "S", 30);
+  book("/b", "other", "X", "T", 10);
+  book("/b", "alone", "X");
+  book("/b", "alone too", "X");
+  for (int i = 0; i < 40; ++i) book("/b", "r" + std::to_string(100 + i), "X", "R", 10 * (i + 1));
+  ASSERT_TRUE(make());
+  ShelfFile file;
+  ASSERT_TRUE(file.open());
+  const auto after = [&](const char* name) -> std::string {
+    Row row;
+    return nextRowInSeries(file, readingstats::bookId(name), row) ? index.list[row.ordinal].name : "";
+  };
+  EXPECT_EQ(after("two.epub"), "three.epub");
+  EXPECT_EQ(after("three.epub"), "");
+  EXPECT_EQ(after("other.epub"), "");
+  EXPECT_EQ(after("alone.epub"), "");
+  EXPECT_EQ(after("unknown.epub"), "");
+  for (int i = 0; i < 39; ++i) {  // over the edge of what is read at once
+    EXPECT_EQ(after(("r" + std::to_string(100 + i) + ".epub").c_str()), "r" + std::to_string(101 + i) + ".epub");
+  }
+}
+
 TEST_F(BookshelfTest, Milestones) {
   for (int i = 1; i <= 3; ++i) book("/b", "s" + std::to_string(i), "X", "Three", i * 10, 50000);
   book("/b", "t1", "X", "Two", 10);

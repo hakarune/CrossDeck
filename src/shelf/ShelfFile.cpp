@@ -52,6 +52,36 @@ FinishedBooks::FinishedBooks(const uint32_t* ids, const int count) : sorted(ids,
 
 bool FinishedBooks::has(const uint32_t book) const { return std::binary_search(sorted.begin(), sorted.end(), book); }
 
+bool nextRowInSeries(ShelfFile& file, const uint32_t book, Row& out) {
+  constexpr int AT_ONCE = 16;
+  Row rows[AT_ONCE];
+  bool found = false;
+  uint16_t series = 0;
+  uint16_t number = NO_NUMBER;
+  for (int at = 0; at < file.books(); at += AT_ONCE) {
+    const int count = std::min(AT_ONCE, file.books() - at);
+    if (!file.readRows(GroupBy::Series, at, rows, count)) return false;
+    for (int i = 0; i < count; ++i) {
+      const Row& row = rows[i];
+      if (!found) {
+        if (row.book != book) continue;
+        Group group;
+        if (!file.readGroup(GroupBy::Series, row.group, group) || group.name[0] == '\0') return false;
+        found = true;
+        series = row.group;
+        number = row.number;
+        continue;
+      }
+      if (row.group != series) return false;
+      // Another copy of the same book is not the next one.
+      if (row.book == book || (number != NO_NUMBER && row.number == number)) continue;
+      out = row;
+      return true;
+    }
+  }
+  return false;
+}
+
 Milestones milestones(ShelfFile& file, const FinishedBooks& finished) {
   Milestones out;
   if (finished.empty()) return out;

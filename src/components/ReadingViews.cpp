@@ -295,6 +295,14 @@ void drawPager(const GfxRenderer& renderer, const Box& box, const int page) {
 }
 }  // namespace
 
+std::string timeLeftInChapter(const uint32_t minutes, const bool afterTitle) {
+  if (minutes == 0) return "";
+  char text[64];
+  snprintf(text, sizeof(text), afterTitle ? tr(STR_TIME_LEFT) : tr(STR_TIME_LEFT_IN_CHAPTER),
+           medalart::duration(minutes * 60).c_str());
+  return text;
+}
+
 HomeModel homeModel(const ReadingStats& stats, const int32_t today, const uint32_t book, const int progress) {
   HomeModel model;
   model.progress = progress;

@@ -44,6 +44,7 @@ std::vector<HomeMenuItem> homemenu::menuItems(const Shelves& shelves) {
   if (OPDS_STORE.hasServers()) items.push_back(HomeMenuItem::OPDS_BROWSER);
   items.push_back(HomeMenuItem::FILE_TRANSFER);
   items.push_back(HomeMenuItem::TOOLS);
+  items.push_back(HomeMenuItem::NOTES);
   items.push_back(HomeMenuItem::READING_STATS);
   items.push_back(HomeMenuItem::SETTINGS_MENU);
   return items;
@@ -71,6 +72,8 @@ const char* homemenu::label(const HomeMenuItem item) {
       return tr(STR_FILE_TRANSFER);
     case HomeMenuItem::TOOLS:
       return tr(STR_STORE_TOOLS);
+    case HomeMenuItem::NOTES:
+      return tr(STR_NOTES);
     case HomeMenuItem::READING_STATS:
       return tr(STR_READING_STATS);
     case HomeMenuItem::SETTINGS_MENU:
@@ -115,6 +118,9 @@ void homemenu::open(const HomeMenuItem item) {
       break;
     case HomeMenuItem::SETTINGS_MENU:
       activityManager.goToSettings();
+      break;
+    case HomeMenuItem::NOTES:
+      activityManager.goToNotes();
       break;
     case HomeMenuItem::READING_STATS:  // opens over Home, which has to do it
     case HomeMenuItem::NONE:

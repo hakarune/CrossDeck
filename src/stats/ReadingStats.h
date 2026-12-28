@@ -86,6 +86,15 @@ class ReadingStats {
   uint32_t secondsInLastDays(int32_t today, int days) const;
   uint32_t averageSecondsPerDay(int32_t today) const;  // since the first session
   uint32_t booksPerMonthTenths(int32_t today) const;
+  // What is remembered of a book; false when it was never read, or long ago.
+  struct BookReading {
+    uint32_t seconds = 0;   // reading time that moved the book forward
+    uint32_t gainedBp = 0;  // progress made in that time
+    int32_t firstDay = NO_DAY;
+    int32_t lastDay = NO_DAY;
+    bool fromStart = false;  // first opened at its beginning
+  };
+  bool bookReading(uint32_t book, BookReading& out) const;
   // Reading time left in a book, or 0 while too little of it was read to tell.
   uint32_t secondsLeft(uint32_t book, int progressPercent) const;
 

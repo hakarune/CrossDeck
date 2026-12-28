@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include "src/stats/ReadingPace.h"
 #include "src/stats/ReadingStats.h"
 
 using namespace readingstats;
@@ -239,4 +240,31 @@ TEST_F(ReadingStatsTest, MedalsOutliveTheLog) {
   wrong.keepMedals(stats, FIRST - 1);
   EXPECT_EQ(wrong.earnedCount(), 0);
   EXPECT_EQ(wrong.newestMedal(), -1);
+}
+
+TEST_F(ReadingStatsTest, WhatIsRememberedOfABook) {
+  ReadingStats::BookReading reading;
+  EXPECT_FALSE(stats.bookReading(7, reading));
+  stats.add(at(0, 12, 600, 0, 400));
+  stats.add(at(4, 12, 300, 400, 700));
+  stats.add(at(5, 12, 300, 5000, 5100, 8));
+  ASSERT_TRUE(stats.bookReading(7, reading));
+  EXPECT_EQ(reading.seconds, 900u);
+  EXPECT_EQ(reading.gainedBp, 700u);
+  EXPECT_EQ(reading.firstDay, FIRST);
+  EXPECT_EQ(reading.lastDay, FIRST + 4);
+  EXPECT_TRUE(reading.fromStart);
+  ASSERT_TRUE(stats.bookReading(8, reading));
+  EXPECT_FALSE(reading.fromStart);
+}
+
+TEST(ReadingPace, NeedsSomeReadingFirst) {
+  readingpace::Pace pace;
+  EXPECT_EQ(readingpace::minutesFor(pace, 100), 0u);
+  pace.add(179, 100);
+  EXPECT_EQ(readingpace::minutesFor(pace, 100), 0u);
+  pace.add(421, 0);  // 600 s for one percent
+  EXPECT_EQ(readingpace::minutesFor(pace, 100), 10u);
+  EXPECT_EQ(readingpace::minutesFor(pace, 1), 1u);  // never "0 min left"
+  EXPECT_EQ(readingpace::minutesFor(pace, 0), 0u);
 }

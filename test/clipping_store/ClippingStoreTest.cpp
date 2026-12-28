@@ -2,6 +2,8 @@
 #include <HalStorage.h>
 #include <gtest/gtest.h>
 
+#include "clippings/ClippingNotes.h"
+
 namespace {
 using Result = ClippingStore::AddResult;
 Result add(ClippingStore& store, const std::string& text = "one", const char* title = "Chapter") {
@@ -280,4 +282,100 @@ TEST(ClippingStore, MoveRefusesExistingDestinationHistoryAndDeleteCleansSidecars
   EXPECT_FALSE(Storage.exists((path + ".deleted").c_str()));
   EXPECT_FALSE(Storage.exists((path + ".bak").c_str()));
   EXPECT_FALSE(Storage.exists((path + ".tmp").c_str()));
+}
+
+TEST(ClippingStore, HeaderTellsTheBook) {
+  fake::reset();
+  ClippingStore store;
+  ASSERT_TRUE(store.loadForBook("/b/one.epub", "One", "Someone", "epub"));
+  ASSERT_EQ(add(store), Result::Added);
+  ASSERT_EQ(add(store), Result::Added);
+  store.unload();
+  EXPECT_EQ(ClippingStore::storePath("/b/one.epub"), storePath());
+  ClippingStore::Header header;
+  ASSERT_TRUE(ClippingStore::readHeader(storePath(), header));
+  EXPECT_EQ(header.count, 2);
+  EXPECT_EQ(header.title, "One");
+  EXPECT_EQ(header.author, "Someone");
+  EXPECT_EQ(header.path, "/b/one.epub");
+  fake::files.at(storePath())->bytes.resize(4);
+  EXPECT_FALSE(ClippingStore::readHeader(storePath(), header));
+}
+
+TEST(ClippingNotes, LastOneCountsAndEmptyRemoves) {
+  fake::reset();
+  ClippingNotes notes;
+  ASSERT_TRUE(notes.load("/one.epub"));
+  EXPECT_TRUE(notes.write(1, ""));  // nothing to remove, nothing written
+  EXPECT_FALSE(Storage.exists((ClippingStore::storePath("/one.epub") + ".notes").c_str()));
+  ASSERT_TRUE(notes.write(1, "first"));
+  ASSERT_TRUE(notes.write(2, "other"));
+  ASSERT_TRUE(notes.write(1, "changed"));
+  EXPECT_EQ(notes.read(1), "changed");
+  ClippingNotes again;
+  ASSERT_TRUE(again.load("/one.epub"));
+  EXPECT_EQ(again.count(), 2u);
+  EXPECT_EQ(again.read(1), "changed");
+  EXPECT_EQ(again.read(2), "other");
+  ASSERT_TRUE(again.write(1, ""));
+  ASSERT_TRUE(notes.load("/one.epub"));
+  EXPECT_FALSE(notes.has(1));
+  EXPECT_EQ(notes.read(1), "");
+  EXPECT_EQ(notes.read(2), "other");
+}
+
+TEST(ClippingNotes, PowerCutLosesOnlyTheLast) {
+  fake::reset();
+  ClippingNotes notes;
+  ASSERT_TRUE(notes.load("/one.epub"));
+  ASSERT_TRUE(notes.write(1, "kept"));
+  ASSERT_TRUE(notes.write(2, "cut short"));
+  auto& bytes = fake::files.at(ClippingStore::storePath("/one.epub") + ".notes")->bytes;
+  bytes.resize(bytes.size() - 3);
+  ASSERT_TRUE(notes.load("/one.epub"));
+  EXPECT_EQ(notes.read(1), "kept");
+  EXPECT_FALSE(notes.has(2));
+  ASSERT_TRUE(notes.write(3, "after"));
+  ASSERT_TRUE(notes.load("/one.epub"));
+  EXPECT_EQ(notes.count(), 2u);
+  EXPECT_EQ(notes.read(3), "after");
+}
+
+TEST(ClippingNotes, LongOnesAreCutBetweenCharactersAndOtherFilesLeftAlone) {
+  fake::reset();
+  ClippingNotes notes;
+  ASSERT_TRUE(notes.load("/one.epub"));
+  std::string text(ClippingNotes::MAX_BYTES - 1, 'a');
+  ASSERT_TRUE(notes.write(1, text + "\xC3\xA9"));
+  EXPECT_EQ(notes.read(1), text);
+  const std::string path = ClippingStore::storePath("/two.epub") + ".notes";
+  fake::add(path, "something else entirely");
+  EXPECT_FALSE(notes.load("/two.epub"));
+  EXPECT_FALSE(notes.write(1, "no"));
+  EXPECT_EQ(fake::files.at(path)->bytes.size(), 23u);
+}
+
+TEST(ClippingNotes, FollowTheBookAndItsHighlight) {
+  fake::reset();
+  fake::add("/one.epub");
+  ClippingStore store;
+  ASSERT_TRUE(store.loadForBook("/one.epub", "One", "", "epub"));
+  ASSERT_EQ(add(store), Result::Added);
+  ASSERT_EQ(store.addClipping(0, 0, 0, 1, 4, 5, 2, "Chapter", 0, "two", 1, 10, 13), Result::Added);
+  const uint32_t key = ClippingNotes::keyOf(*store.clippingAt(1));
+  EXPECT_NE(key, ClippingNotes::keyOf(*store.clippingAt(0)));
+  ClippingNotes notes;
+  ASSERT_TRUE(notes.load("/one.epub"));
+  ASSERT_TRUE(notes.write(key, "mine"));
+  ASSERT_TRUE(store.removeClippingAt(0));
+  ASSERT_TRUE(store.prepareSync());
+  store.unload();
+  ASSERT_TRUE(ClippingStore::moveBook("/one.epub", "/two.epub"));
+  ASSERT_TRUE(store.loadForBook("/two.epub", "One", "", "epub"));
+  ASSERT_TRUE(notes.load("/two.epub"));
+  EXPECT_EQ(notes.read(ClippingNotes::keyOf(*store.clippingAt(0))), "mine");
+  store.unload();
+  EXPECT_TRUE(ClippingStore::deleteForFilePath("/two.epub", "epub"));
+  ASSERT_TRUE(notes.load("/two.epub"));
+  EXPECT_EQ(notes.count(), 0u);
 }

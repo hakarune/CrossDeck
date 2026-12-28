@@ -30,6 +30,7 @@
 
 #include "../../util/BookmarkFile.h"
 #include "BookFontSystem.h"
+#include "BookNotesActivity.h"
 #include "BookmarkEntry.h"
 #include "ChapterBuildGate.h"
 #include "ClipSelectionActivity.h"
@@ -37,9 +38,7 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "DictionaryWordSelectActivity.h"
-#include "EpubReaderBookmarksActivity.h"
 #include "EpubReaderChapterSelectionActivity.h"
-#include "EpubReaderClippingListActivity.h"
 #include "EpubReaderFootnoteSelectActivity.h"
 #include "EpubReaderPercentSelectionActivity.h"
 #include "EpubReaderUtils.h"
@@ -51,6 +50,7 @@
 #include "QueuedTurns.h"
 #include "ReaderActivity.h"
 #include "ReaderFontSizes.h"
+#include "ReaderJump.h"
 #include "ReaderLineSpacing.h"
 #include "ReaderToolbarUi.h"
 #include "ReaderUtils.h"
@@ -63,7 +63,10 @@
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/settings/TextSettingsActivity.h"
 #include "clippings/ClippingText.h"
+#include "clippings/ClippingNotes.h"
 #include "clippings/ClippingsManager.h"
+#include "components/BookMoments.h"
+#include "components/ReadingViews.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "sync/SyncEngine.h"
@@ -357,6 +360,15 @@ bool EpubReaderActivity::loadBook() {
   if (!CLIPPINGS.loadForBook(epub->getPath(), epub->getTitle(), epub->getAuthor(), "epub")) {
     LOG_ERR("CLIP", "Failed to load clippings for %s", epub->getPath().c_str());
   }
+  // Last, over the saved position: a note chosen outside the book.
+  if (const auto jump = readerjump::take(bookPath)) {
+    if (!jump->hasVisibleTextOffset) {  // or the saved place in the same chapter would win
+      cachedVisibleTextOffset.reset();
+      cachedChapterTotalPageCount = 0;
+    }
+    applyProgressChange(*jump);
+    openedByJump = true;
+  }
   return true;
 }
 
@@ -398,7 +410,7 @@ void EpubReaderActivity::openReaderMenu() {
   startActivityForResult(std::make_unique<EpubReaderMenuActivity>(
                              renderer, mappedInput, epub->getTitle(), position.displayPage(), position.totalPages,
                              bookProgressPercent, SETTINGS.orientation, !currentPageFootnotes.empty(),
-                             !cachedBookmarks.empty(), CLIPPINGS.hasClippings(), selectedMenuAction),
+                             selectedMenuAction),
                          [this](const ActivityResult& result) {
                            const auto& menu = std::get<MenuResult>(result.data);
 
@@ -597,6 +609,13 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
       RenderLock lock;
       const int clippingIndex = clippingAtPoint(*page, initialX, initialY);
       if (clippingIndex >= 0) {
+        // One with a comment is not thrown away by a touch.
+        ClippingNotes notes;
+        if (notes.load(epub->getPath()) && notes.has(ClippingNotes::keyOf(*CLIPPINGS.clippingAt(clippingIndex)))) {
+          lock.unlock();
+          openNotes(false, clippingIndex);
+          return;
+        }
         const bool removed = CLIPPINGS.removeClippingAt(static_cast<size_t>(clippingIndex));
         pagePrerender.valid = false;  // a prerendered page may hold the removed highlight
         if (!removed) LOG_ERR("CLIP", "Failed to delete highlighted clipping %d", clippingIndex);
@@ -715,24 +734,50 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
     }
     const uint16_t paragraphIndex =
         section ? section->getParagraphIndexForPage(startPage).value_or(UINT16_MAX) : UINT16_MAX;
-    const auto addResult = CLIPPINGS.addClipping(
-        spineIndex, startPage, endPage, pageCount, clipping.startWordIndex, clipping.endWordIndex, clipping.wordCount,
-        chapterTitle.c_str(), paragraphIndex, clipping.text, layoutSignature, clipping.startOffset, clipping.endOffset);
-    bool exported = false;
-    if (addResult == ClippingStore::AddResult::Added) {
-      exported = ClippingsManager::saveClipping(bookTitle, author, chapterTitle, startPage + 1, clipping.text);
+    const auto save = [=, this](const ClippingResult& clipping, const std::string& note) {
+      const auto addResult = CLIPPINGS.addClipping(
+          spineIndex, startPage, endPage, pageCount, clipping.startWordIndex, clipping.endWordIndex, clipping.wordCount,
+          chapterTitle.c_str(), paragraphIndex, clipping.text, layoutSignature, clipping.startOffset, clipping.endOffset);
+      bool exported = false;
+      if (addResult == ClippingStore::AddResult::Added) {
+        exported = ClippingsManager::saveClipping(bookTitle, author, chapterTitle, startPage + 1, clipping.text);
+        ClippingNotes notes;
+        if (!note.empty() &&
+            (!notes.load(epub->getPath()) ||
+             !BookNotesActivity::saveNote(notes, static_cast<int>(CLIPPINGS.clippingCount()) - 1, bookTitle, author,
+                                          note))) {
+          exported = false;
+        }
+      }
+      clippingMessage = addResult == ClippingStore::AddResult::LimitReached ? StrId::STR_CLIPPING_LIMIT_REACHED
+                        : exported ? (note.empty() ? StrId::STR_CLIPPING_SAVED : StrId::STR_NOTE_SAVED)
+                        : addResult == ClippingStore::AddResult::Added ? StrId::STR_CLIPPING_EXPORT_FAILED
+                                                                       : StrId::STR_CLIPPING_FAILED;
+      showClippingMessage = true;
+      clippingMessageTime = millis();
+      if (PRERENDER_BUILT) {
+        RenderLock lock;
+        pagePrerender.valid = false;  // a prerendered page may lack the new highlight
+      }
+      requestUpdate();
+    };
+    if (clipping.action != ClippingResult::Action::Note) {
+      save(clipping, "");
+      return;
     }
-    clippingMessage = addResult == ClippingStore::AddResult::LimitReached ? StrId::STR_CLIPPING_LIMIT_REACHED
-                      : exported                                          ? StrId::STR_CLIPPING_SAVED
-                      : addResult == ClippingStore::AddResult::Added      ? StrId::STR_CLIPPING_EXPORT_FAILED
-                                                                          : StrId::STR_CLIPPING_FAILED;
-    showClippingMessage = true;
-    clippingMessageTime = millis();
-    if (PRERENDER_BUILT) {
-      RenderLock lock;
-      pagePrerender.valid = false;  // a prerendered page may lack the new highlight
+    // Written first, so that nothing is kept when it is given up.
+    auto keyboard = BookNotesActivity::keyboardFor(renderer, mappedInput, "");
+    if (!keyboard) {
+      requestUpdate();
+      return;
     }
-    requestUpdate();
+    startActivityForResult(std::move(keyboard), [this, save, clipping](const ActivityResult& typed) {
+      if (typed.isCancelled) {
+        requestUpdate();
+      } else {
+        save(clipping, std::get<KeyboardResult>(typed.data).text);
+      }
+    });
   });
 }
 
@@ -772,17 +817,17 @@ void EpubReaderActivity::openFootnoteSelect(const bool reopenMenuOnCancel) {
   });
 }
 
-void EpubReaderActivity::openClippings() {
-  if (!CLIPPINGS.hasClippings()) {
+void EpubReaderActivity::openNotes(const bool reopenMenuOnCancel, const int clipping) {
+  auto list = makeUniqueNoThrow<BookNotesActivity>(renderer, mappedInput, epub->getPath(), epub->getTitle(),
+                                                   epub->getAuthor(), epub);
+  if (!list) {
+    LOG_ERR("NOTES", "OOM: notes");
     requestUpdate();
     return;
   }
-  auto list = makeUniqueNoThrow<EpubReaderClippingListActivity>(renderer, mappedInput);
-  if (!list) {
-    LOG_ERR("CLIP", "OOM: clipping list");
-    return;
-  }
-  startActivityForResult(std::move(list), [this](const ActivityResult& result) {
+  if (clipping >= 0) list->openAtClipping(clipping);
+  startActivityForResult(std::move(list), [this, reopenMenuOnCancel](const ActivityResult& result) {
+    loadCachedBookmarks();
     if (PRERENDER_BUILT) {
       RenderLock lock;
       pagePrerender.valid = false;  // a clipping may have been deleted from the list
@@ -792,6 +837,10 @@ void EpubReaderActivity::openClippings() {
         applyProgressChange(*progress);
         return;
       }
+    }
+    if (reopenMenuOnCancel) {
+      openReaderMenu();
+      return;
     }
     requestUpdate();
   });
@@ -835,6 +884,8 @@ void EpubReaderActivity::loop() {
     return;
   }
 
+  if (recap && handleRecapInput()) return;
+
   {
     RenderLock lock(RenderLock::Mode::Try);
     // Never next to the radio: once the reader reaches the watermark, the build starts in
@@ -854,7 +905,7 @@ void EpubReaderActivity::loop() {
   }
 
   const bool atEndOfBook = currentSpineIndex > 0 && currentSpineIndex >= epub->getSpineItemsCount();
-  clearEndOfBookOptionsIfNeeded();
+  updateEndOfBook();
 
   if (SETTINGS.removeReadBooksFromRecents) {
     if (atEndOfBook && !recentsEntryRemoved) {
@@ -881,6 +932,11 @@ void EpubReaderActivity::loop() {
 
   if (showDictionaryMessage && (millis() - dictionaryMessageTime) >= ReaderUtils::BOOKMARK_MESSAGE_DURATION_MS) {
     showDictionaryMessage = false;
+    requestUpdate();
+  }
+
+  if (showClippingMessage && (millis() - clippingMessageTime) >= ReaderUtils::BOOKMARK_MESSAGE_DURATION_MS) {
+    showClippingMessage = false;
     requestUpdate();
   }
 
@@ -957,11 +1013,6 @@ void EpubReaderActivity::loop() {
       requestUpdate();
       return;
     }
-  }
-
-  if (showClippingMessage && (millis() - clippingMessageTime) >= ReaderUtils::BOOKMARK_MESSAGE_DURATION_MS) {
-    showClippingMessage = false;
-    requestUpdate();
   }
 
   // While the end-of-book suggestion menu is up it owns Confirm/Back/navigation, so it
@@ -1149,6 +1200,7 @@ void EpubReaderActivity::loop() {
     // Nothing to act on in this frame: build more of the chapter or prewarm ahead.
     if (!backgroundBuildTick()) {
       idlePrewarmTick();
+      chapterEndTick();
     }
     return;
   }
@@ -1299,17 +1351,6 @@ int EpubReaderActivity::currentTocIndex() const {
 }
 
 void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction action) {
-  auto progressChangeResultHandler = [this](const ActivityResult& result) {
-    loadCachedBookmarks();
-    if (result.isCancelled) {
-      openReaderMenu();
-    } else {
-      const auto& sync = std::get<ProgressChangeResult>(result.data);
-
-      applyProgressChange(sync);
-    }
-  };
-
   switch (action) {
     case EpubReaderMenuActivity::MenuAction::SELECT_CHAPTER: {
       int tocIndex;
@@ -1442,18 +1483,12 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
       launchKOReaderSync();
       break;
     }
-    case EpubReaderMenuActivity::MenuAction::BOOKMARKS: {
-      startActivityForResult(
-          std::make_unique<EpubReaderBookmarksActivity>(renderer, mappedInput, epub, epub->getPath()),
-          progressChangeResultHandler);
+    case EpubReaderMenuActivity::MenuAction::NOTES: {
+      openNotes(true);
       break;
     }
     case EpubReaderMenuActivity::MenuAction::SAVE_CLIPPING: {
       startClipSelection();
-      break;
-    }
-    case EpubReaderMenuActivity::MenuAction::VIEW_CLIPPINGS: {
-      openClippings();
       break;
     }
     case EpubReaderMenuActivity::MenuAction::TOGGLE_BOOKMARK: {
@@ -1603,6 +1638,11 @@ bool EpubReaderActivity::pageTurn(bool isForwardTurn) {
 
 bool EpubReaderActivity::pageTurnLocked(bool isForwardTurn) {
   if (!section) return false;
+  if (recap) {  // a remote's page turn puts the page on screen first
+    recap = false;
+    requestUpdate();
+    return false;
+  }
   // A "Bluetooth failed" note has been read: the page this turn paints shows the title again.
   bleturner::acknowledgeLinkNote();
   clearDeferredReposition();
@@ -1742,7 +1782,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
 }
 
 bool EpubReaderActivity::remoteShortcut(const bool readerMenu) {
-  if (!section) return false;
+  if (!section || recap) return false;
   automaticPageTurnActive = false;
   if (!readerMenu) {
     startClipSelection();
@@ -2080,6 +2120,15 @@ void EpubReaderActivity::renderBook() {
   }
 
   updateBookmarkFlag();
+
+  if (recap) {
+    if (drawRecap()) {
+      markPageRendered();
+      return;
+    }
+    recap = false;
+    renderer.clearScreen();
+  }
 
   {
     auto p = section->loadPage(section->currentPage);
@@ -2868,6 +2917,7 @@ void EpubReaderActivity::renderStatusBar() const {
                                        : epub->calculateProgress(currentSpineIndex, sectionChapterProg) * 100;
 
   std::string title;
+  std::string timeLeft;
   int textYOffset = 0;
   const auto sb = SETTINGS.statusBarSpec();
 
@@ -2898,9 +2948,152 @@ void EpubReaderActivity::renderStatusBar() const {
   } else if (sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::BOOK_TITLE) {
     title = epub ? epub->getTitle() : "";
   }
+  if (note == bleturner::LinkNote::None && !automaticPageTurnActive && sb.showTimeLeft) {
+    // After the chapter's own name "left" is enough.
+    timeLeft = timeLeftInChapter(sb.titleMode == CrossPointSettings::STATUS_BAR_TITLE::CHAPTER_TITLE);
+  }
 
   GUI.drawStatusBar(renderer, bookProgress, currentPage, pageCount, title, 0, textYOffset, true, currentPageBookmarked,
-                    section ? section->isBuilding() : false);
+                    section ? section->isBuilding() : false, timeLeft);
+}
+
+void EpubReaderActivity::onEarlierReading() {
+  recap = SETTINGS.recapEnabled && !openedByJump && (currentSpineIndex > 0 || nextPageNumber > 0) &&
+          bookmoments::recapDue(earlierReading.lastDay, openedOn);
+}
+
+bool EpubReaderActivity::handleRecapInput() {
+  // Nothing to answer until it is on screen.
+  if (!pageRendered.load(std::memory_order_acquire)) return true;
+  if (handleBackNavigation()) return true;
+  int x = 0;
+  int y = 0;
+  const auto [prev, next, fromTilt] = ReaderUtils::detectPageTurn(mappedInput);
+  if (!prev && !next && !mappedInput.wasScreenTapped(x, y) && !mappedInput.wasReleased(MappedInputManager::Button::Confirm) &&
+      mappedInput.wasSwipe() == MappedInputManager::SwipeDir::None) {
+    return true;
+  }
+  {
+    RenderLock lock;
+    recap = false;
+    lastPageTurnTime = millis();
+  }
+  haptic_feedback::touchAction();
+  requestUpdate();
+  return true;
+}
+
+// As many whole lines of a page as fit the box, as they stand on that page.
+bool EpubReaderActivity::drawPageLines(const int pageIndex, const bool lastOnes, const int marginLeft,
+                                       const readingviews::Box& box) {
+  constexpr size_t MOST_LINES = 8;
+  const auto page = section->loadPage(pageIndex);
+  if (!page) return false;
+  std::vector<PageElement*> lines;
+  for (const auto& element : page->elements) {
+    if (element->getTag() == TAG_PageLine) lines.push_back(element.get());
+  }
+  const int fontId = SETTINGS.getReaderFontId();
+  const int lineHeight = renderer.getLineHeight(fontId);
+  size_t first = 0;
+  size_t last = lines.size();
+  const auto fits = [&] {
+    return last - first <= MOST_LINES && lines[last - 1]->yPos - lines[first]->yPos + lineHeight <= box.h;
+  };
+  while (first < last && !fits()) lastOnes ? ++first : --last;
+  if (first == last) return false;
+  const int offsetY = box.y - lines[first]->yPos;
+  for (size_t i = first; i < last; ++i) lines[i]->render(renderer, fontId, marginLeft, offsetY);
+  return true;
+}
+
+bool EpubReaderActivity::drawRecap() {
+  const int percent = bookPercentFor(chapterPosition());
+  if (percent >= 99) return false;  // as good as finished
+  int top, right, bottom, left;
+  renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
+  const int margin = left + SETTINGS.screenMargin;
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  constexpr int PADDING = 20;
+  const readingviews::Box area{safe.x + PADDING, safe.y + PADDING, safe.width - 2 * PADDING,
+                               safe.height - 2 * PADDING};
+  bookmoments::RecapModel model;
+  model.title = epub->getTitle();
+  model.chapter = currentChapterTitle();
+  model.timeLeft = timeLeftInChapter(false);
+  model.days = openedOn - earlierReading.lastDay;
+  model.percent = percent;
+  model.linesBefore = section->currentPage > 0;
+  const auto draw = [&] {
+    const auto layout = bookmoments::drawRecap(renderer, area, model);
+    return drawPageLines(model.linesBefore ? section->currentPage - 1 : section->currentPage, model.linesBefore, margin,
+                         layout.lines);
+  };
+  // Once to learn which glyphs it needs, once to draw them, as a page is.
+  auto scope = renderer.getFontCacheManager()->createPrewarmScope();
+  draw();
+  scope.endScanAndPrewarm();
+  renderer.clearScreen();
+  draw();
+  const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_OPEN), "", "");
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  renderer.displayBuffer();
+  return true;
+}
+
+bool EpubReaderActivity::chapterEndKnown() const {
+  auto& end = chapterEnd;
+  if (end.spine != currentSpineIndex) {
+    // At most a few entries of book.bin, once for each file of the book.
+    end = {};
+    end.spine = end.lastSpine = currentSpineIndex;
+    const int toc = epub->getTocIndexForSpineIndex(currentSpineIndex);
+    const int next = std::max(toc, -1) + 1;
+    end.shared = toc >= 0 && next < epub->getTocItemsCount() && epub->getTocItem(next).spineIndex == currentSpineIndex;
+    constexpr int MOST_FILES = 32;
+    while (end.lastSpine + 1 < epub->getSpineItemsCount() && end.lastSpine - end.spine < MOST_FILES &&
+           epub->getTocIndexForSpineIndex(end.lastSpine + 1) == toc) {
+      ++end.lastSpine;
+    }
+  }
+  return !end.shared || (end.pageCount == section->pageCount && section->currentPage >= end.firstPage &&
+                         (end.endPage < 0 || section->currentPage < end.endPage));
+}
+
+void EpubReaderActivity::chapterEndTick() {
+  constexpr unsigned long QUIET_MS = 600;
+  if (!SETTINGS.statusBarTimeLeft || lastRenderCompleteMs == 0 || millis() - lastRenderCompleteMs < QUIET_MS) return;
+  RenderLock lock(RenderLock::Mode::Try);
+  if (!lock.ownsLock() || !section || section->isBuilding() || section->isPartial() || overlay != Overlay::None ||
+      buttonContactClosed() || anyButtonPressed() || pendingManualTurn != 0 || chapterEndKnown()) {
+    return;
+  }
+  const int toc = section->getTocIndexForPage(section->currentPage);
+  chapterEnd.pageCount = section->pageCount;
+  chapterEnd.firstPage = section->currentPage;
+  chapterEnd.endPage = -1;
+  // Headings can share a page: the chapter ends at the first one on a later page.
+  for (int i = toc + 1; i < epub->getTocItemsCount(); ++i) {
+    const auto item = epub->getTocItem(i);
+    if (item.spineIndex != currentSpineIndex) break;
+    const auto page = item.anchor.empty() ? std::nullopt : section->findAnchor(item.anchor);
+    if (page && *page > section->currentPage) {
+      chapterEnd.endPage = *page;
+      break;
+    }
+  }
+}
+
+std::string EpubReaderActivity::timeLeftInChapter(const bool afterTitle) const {
+  if (!SETTINGS.statusBarTimeLeft || !epub || !section || minutesFor(10000) == 0 || !chapterEndKnown()) return "";
+  const int total = section->estimatedTotalPages();
+  if (total <= 0) return "";
+  const auto at = [&](const int page) {
+    return epub->calculateProgress(currentSpineIndex, std::min(1.0f, static_cast<float>(page) / total));
+  };
+  const float end = chapterEnd.shared && chapterEnd.endPage >= 0 ? at(chapterEnd.endPage)
+                                                                 : epub->calculateProgress(chapterEnd.lastSpine, 1.0f);
+  return readingviews::timeLeftInChapter(minutesFor((end - at(section->currentPage)) * 10000.0f), afterTitle);
 }
 
 // ---------------------------------------------------------------------------
@@ -3520,8 +3713,7 @@ void EpubReaderActivity::applyReaderTextSettings() {
 // two entries that have their own tool (chapters -> Contents, text -> Text).
 void EpubReaderActivity::buildMoreActions() {
   using MA = EpubReaderMenuActivity::MenuAction;
-  EpubReaderMenuActivity::buildMenuItems(moreItems, !currentPageFootnotes.empty(), !cachedBookmarks.empty(),
-                                         CLIPPINGS.hasClippings());
+  EpubReaderMenuActivity::buildMenuItems(moreItems, !currentPageFootnotes.empty());
   moreItems.erase(std::remove_if(moreItems.begin(), moreItems.end(),
                                  [](const auto& item) {
                                    return item.action == MA::SELECT_CHAPTER || item.action == MA::TEXT_SETTINGS;

@@ -879,7 +879,8 @@ void BaseTheme::fillPopupProgress(const GfxRenderer& renderer, const Rect& layou
 
 void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage,
                               const int pageCount, std::string title, const int paddingBottom, const int textYOffset,
-                              const bool fillMargin, const bool isPageBookmarked, const bool pageCountEstimated) {
+                              const bool fillMargin, const bool isPageBookmarked, const bool pageCountEstimated,
+                              const std::string& timeLeft) {
   auto metrics = UITheme::getInstance().getMetrics();
   int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
   renderer.getOrientedViewableTRBL(&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom,
@@ -1017,7 +1018,7 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
   }
 
   // Draw Title
-  if (!title.empty()) {
+  if (!title.empty() || (showStatusBarTextLane && !timeLeft.empty())) {
     textY -= textYOffset;
     // Use the cluster edges, not just viewable insets: rounded corners can move them inward.
     const int statusTextLeftX = metrics.statusBarHorizontalMargin + orientedMarginLeft;
@@ -1028,6 +1029,16 @@ void BaseTheme::drawStatusBar(GfxRenderer& renderer, const float bookProgress, c
     const int titleAvailableWidth = titleMaxX - titleMinX;
 
     if (titleAvailableWidth > 0) {
+      if (!timeLeft.empty()) {
+        // The time stays whole: a long title is cut to make room, or left out.
+        const std::string tail = " \xC2\xB7 " + timeLeft;
+        const int room = titleAvailableWidth - renderer.getTextWidth(SMALL_FONT_ID, tail.c_str());
+        if (title.empty() || room < 60) {
+          title = timeLeft;
+        } else {
+          title = renderer.truncatedText(SMALL_FONT_ID, title.c_str(), room) + tail;
+        }
+      }
       const int leftTitleMargin = titleMinX - statusTextLeftX;
       const int rightTitleMargin = statusTextRightX - titleMaxX;
       const int centeredTitleWidth =
@@ -1084,7 +1095,7 @@ void BaseTheme::drawSelectionHandle(const GfxRenderer& renderer, const Rect rect
 void BaseTheme::drawSelectionActions(const GfxRenderer& renderer, const Rect rect, const int count,
                                      const int firstAction) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const char* labels[] = {tr(STR_LOOKUP), tr(STR_CLIP), tr(STR_BOOKMARK_OPTION)};
+  const char* labels[] = {tr(STR_LOOKUP), tr(STR_CLIP), tr(STR_NOTE), tr(STR_BOOKMARK_OPTION)};
   for (int i = 0; i < count; ++i) {
     const Rect button = selectionGeometry::button(rect, i, metrics.menuSpacing, count);
     renderer.fillRoundedRect(button.x, button.y, button.width, button.height, metrics.controlRadius, Color::White);

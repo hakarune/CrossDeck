@@ -41,6 +41,9 @@ struct HomeModel {
 
 HomeModel homeModel(const readingstats::ReadingStats& stats, int32_t today, uint32_t book, int progress);
 
+// "8 min left in chapter", or shorter after a title; "" for 0.
+std::string timeLeftInChapter(uint32_t minutes, bool afterTitle);
+
 // What a button selection or a tap can land on, in button order.
 enum class HomeSpot : uint8_t { Read, Menu, Medals, Totals };
 constexpr int HOME_SPOT_COUNT = 4;

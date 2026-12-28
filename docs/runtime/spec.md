@@ -348,7 +348,7 @@ next time the app waits.
 | No. | Call | Phase | Does |
 | --- | --- | --- | --- |
 | 56 | `net_request(buf head, buf body, out resp)` | 4 | one request. **CrossDeck defines:** the response is the status as 4 bytes little-endian, then the body; returns the bytes written, `DSN_ERR_TOO_BIG` when the body does not fit |
-| 57 | `fetch_to_sd(buf request, buf dest)` | 4 | a GET saved to `dest`, whole or not at all; returns the bytes saved. `DSN_ERR_DENIED` for a 401 or 403, `DSN_ERR_IO` for no answer, another status or an empty body, `DSN_ERR_CANCELLED` when Back or Home stopped it (an older file at `dest` is left alone) |
+| 57 | `fetch_to_sd(buf request, buf dest)` | 4 | a GET saved to `dest`, whole or not at all; returns the bytes saved. `DSN_ERR_DENIED` for a 401 or 403, `DSN_ERR_IO` for no answer, another status or an empty body, `DSN_ERR_CANCELLED` when Back or Home stopped it (an older file at `dest` is left alone). **CrossDeck defines:** from CrossDeck 1.2.0 on, up to five redirects are followed, never from `https` to `http`, and the app's headers are left out once the site changes; before, a redirect was `DSN_ERR_IO` |
 
 #### Crypto (64 to 79)
 

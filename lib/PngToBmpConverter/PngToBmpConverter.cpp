@@ -7,6 +7,7 @@
 #include <Logging.h>
 #include <Memory.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -88,6 +89,11 @@ struct PngDecodeContext {
   uint8_t palette[256 * 3];
   int paletteSize;
 };
+
+// Paper shows through where a picture is see-through.
+static uint8_t onWhite(const uint8_t gray, const uint8_t alpha) {
+  return static_cast<uint8_t>(255 - (255 - gray) * alpha / 255);
+}
 
 static uint8_t rgbToGray(const uint8_t* rgb, unsigned stride = 1) {
 #if CROSSPOINT_ACCELERATED_IMAGES
@@ -287,20 +293,20 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
 
     case PNG_COLOR_GRAYSCALE_ALPHA:
       if (ctx.bitDepth == 8) {
-        for (uint32_t x = 0; x < w; x++) grayRow[x] = src[x * 2];
+        for (uint32_t x = 0; x < w; x++) grayRow[x] = onWhite(src[x * 2], src[x * 2 + 1]);
       } else {
-        for (uint32_t x = 0; x < w; x++) grayRow[x] = src[x * 4];
+        for (uint32_t x = 0; x < w; x++) grayRow[x] = onWhite(src[x * 4], src[x * 4 + 2]);
       }
       break;
 
     case PNG_COLOR_RGBA:
       if (ctx.bitDepth == 8) {
         for (uint32_t x = 0; x < w; x++) {
-          grayRow[x] = rgbToGray(src + x * 4);
+          grayRow[x] = onWhite(rgbToGray(src + x * 4), src[x * 4 + 3]);
         }
       } else {
         for (uint32_t x = 0; x < w; x++) {
-          grayRow[x] = rgbToGray(src + x * 8, 2);
+          grayRow[x] = onWhite(rgbToGray(src + x * 8, 2), src[x * 8 + 6]);
         }
       }
       break;
@@ -460,6 +466,15 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(HalFile& pngFile, Print& bmpO
       // Skip any remaining palette data
       if (chunkLen > palBytes) pngFile.seekCur(chunkLen - palBytes);
       pngFile.seekCur(4);  // CRC
+    } else if (memcmp(chunkType, "tRNS", 4) == 0 && colorType == PNG_COLOR_PALETTE) {
+      // How solid each colour of the palette is; it always follows the palette.
+      const uint32_t entries = std::min<uint32_t>(chunkLen, ctx.paletteSize);
+      for (uint32_t i = 0; i < entries; ++i) {
+        uint8_t alpha = 255;
+        if (pngFile.read(&alpha, 1) != 1) break;
+        for (int c = 0; c < 3; ++c) ctx.palette[i * 3 + c] = onWhite(ctx.palette[i * 3 + c], alpha);
+      }
+      pngFile.seekCur(chunkLen - entries + 4);
     } else if (memcmp(chunkType, "IDAT", 4) == 0) {
       ctx.chunkBytesRemaining = chunkLen;
       foundIdat = true;

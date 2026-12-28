@@ -91,6 +91,10 @@ struct Milestones {
 };
 Milestones milestones(ShelfFile& file, const FinishedBooks& finished);
 
+// The book after this one in its series. False for the last one, and for a
+// book in no series.
+bool nextRowInSeries(ShelfFile& file, uint32_t book, Row& out);
+
 // A board holds one group, a part of a large one, or several small ones side
 // by side, so an author with one book does not take a board alone.
 struct Plank {

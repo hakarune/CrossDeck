@@ -134,4 +134,18 @@ TEST(ReaderSession, MonotonicElapsedHandlesMillisWrap) {
   EXPECT_EQ(session.durationSeconds(), 5u);
 }
 
+TEST(ReaderSession, GainedCountsPagesAndNotJumps) {
+  ReaderSession session;
+  anchor(session, 1000, 100, 1000);
+  turnAndRender(session, true, true, 31000, 130, 1050);
+  session.noteTurn(false, true);  // to another chapter
+  session.onRenderComplete(33000, 132, false, 6000);
+  turnAndRender(session, true, true, 63000, 162, 6040);
+
+  EXPECT_EQ(session.gainedBp(), 90u);
+  EXPECT_EQ(session.durationSeconds(), 60u);
+  session.reset();
+  EXPECT_EQ(session.gainedBp(), 0u);
+}
+
 }  // namespace

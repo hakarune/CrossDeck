@@ -40,14 +40,20 @@ own.
 
 | File | What CrossDeck changes |
 | --- | --- |
-| `src/activities/ActivityManager.cpp`, `src/activities/ActivityManager.h` | picks the chosen Home; opens the store, shelves, tools, apps and the Bluetooth transfer; app hooks when a book ends; keeps a Bluetooth remote connected from screen to screen |
-| `src/activities/home/HomeActivity.cpp`, `src/activities/home/HomeActivity.h` | Store, Games, Apps, Kids and Tools entries; a menu that always fits; shared parts opened to the two new Homes |
-| `src/components/themes/BaseTheme.cpp`, `src/components/themes/BaseTheme.h`, `src/components/themes/lyra/LyraTheme.cpp`, `src/components/themes/roundedraff/RoundedRaffTheme.cpp`, `src/components/themes/roundedraff/RoundedRaffTheme.h` | `menuLayout`: Home's rows move closer together, then go in pages, when there are many |
+| `src/activities/ActivityManager.cpp`, `src/activities/ActivityManager.h` | picks the chosen Home; opens the store, shelves, tools, apps and the Bluetooth transfer; app hooks when a book ends; opens all notes; keeps a Bluetooth remote connected from screen to screen |
+| `src/activities/home/HomeActivity.cpp`, `src/activities/home/HomeActivity.h` | Store, Games, Apps, Kids, Tools and Notes entries; a menu that always fits; shared parts opened to the two new Homes |
+| `src/components/themes/BaseTheme.cpp`, `src/components/themes/BaseTheme.h`, `src/components/themes/lyra/LyraTheme.cpp`, `src/components/themes/roundedraff/RoundedRaffTheme.cpp`, `src/components/themes/roundedraff/RoundedRaffTheme.h` | `menuLayout`: Home's rows move closer together, then go in pages, when there are many; the status bar has the time left in the chapter |
 | `src/activities/network/NetworkModeSelectionActivity.cpp`, `src/activities/network/NetworkModeSelectionActivity.h`, `src/activities/network/CrossPointWebServerActivity.cpp` | File Transfer has a Bluetooth row |
 | `src/SilentRestart.h` | the restart on the way into the Bluetooth transfer (in `src/main.cpp`) |
 | `src/activities/plugins/PluginCatalogActivity.cpp`, `src/activities/plugins/PluginCatalogActivity.h` | a plugin folder with an `app.bin` opens as an app |
-| `src/activities/reader/EpubReaderActivity.cpp` | refresh modes; both gray planes painted in one pass on readers without PSRAM; a book moved to Read makes the Library's index stale |
-| `src/activities/reader/ReaderActivity.cpp`, `src/activities/reader/ReaderActivity.h`, `src/activities/reader/ReaderUtils.h`, `src/activities/reader/XtcReaderActivity.cpp` | refresh modes; the end-of-book hook; page turns stay a remote's job in a book; looks for a book that was moved |
+| `src/activities/reader/EpubReaderActivity.cpp`, `src/activities/reader/EpubReaderActivity.h` | refresh modes; both gray planes painted in one pass on readers without PSRAM; a book moved to Read makes the Library's index stale; the time left in the chapter, the recap, and notes |
+| `src/activities/reader/EpubReaderMenuActivity.cpp` | Notes in place of Bookmarks and View Clippings |
+| `src/activities/reader/EndOfBookOptions.cpp`, `src/activities/reader/EndOfBookOptions.h` | the end of a book: cover, reading time, highlights, medal, next in the series |
+| `src/activities/reader/ReaderSession.cpp`, `src/activities/reader/ReaderSession.h`, `src/activities/ActivityResult.h` | how much of the book was read page by page; a note as the answer of a selection |
+| `src/activities/reader/ClipSelectionActivity.cpp`, `src/activities/reader/ClipSelectionActivity.h`, `src/ClippingStore.cpp`, `src/ClippingStore.h`, `src/clippings/ClippingsManager.cpp`, `src/clippings/ClippingsManager.h` | notes on highlights, and in `My Clippings.txt` |
+| `test/clipping_store/CMakeLists.txt`, `test/clipping_store/ClippingStoreTest.cpp`, `test/reader_session/ReaderSessionTest.cpp` | tests for them |
+| `lib/PngToBmpConverter/PngToBmpConverter.cpp`, `test/png_to_bmp/PngToBmpTest.cpp` | see-through parts of a PNG are white |
+| `src/activities/reader/ReaderActivity.cpp`, `src/activities/reader/ReaderActivity.h`, `src/activities/reader/ReaderUtils.h`, `src/activities/reader/XtcReaderActivity.cpp` | refresh modes; the end-of-book hook; page turns stay a remote's job in a book; looks for a book that was moved; what the end of a book shows |
 | `src/activities/browser/OpdsBookBrowserActivity.cpp`, `src/activities/settings/OpdsServerListActivity.cpp`, `src/activities/settings/OpdsServerListActivity.h` | OPDS downloads go to `opds` in the Books folder unless another folder was chosen |
 | `src/activities/settings/SettingsActivity.cpp` | the Turbo warning and switch |
 | `src/activities/settings/AboutActivity.cpp`, `src/activities/settings/SettingsListActivity.cpp`, `src/activities/settings/OtaUpdateActivity.cpp`, `src/activities/boot_sleep/BootActivity.cpp`, `lib/hal/HalSystem.cpp` | show CrossDeck's version; the boot screen has its name and logo |
@@ -56,7 +62,7 @@ own.
 | `src/network/OtaUpdater.cpp` | updates come from CrossDeck's releases, never CrossPoint's |
 | `src/network/CrossPointWebServer.cpp`, `src/network/CrossPointWebServer.h` | the store's web page: catalog links and installing a package from a computer |
 | `src/network/html/shared/Header.html.inc`, `src/network/html/shared/Footer.html.inc` | the store's link; CrossDeck's name |
-| `src/CrossPointSettings.h`, `src/SettingsList.cpp` | settings: refresh mode, Turbo, home screen, shelf order, icons or lists, the Library's view and folders, Kids home |
+| `src/CrossPointSettings.cpp`, `src/CrossPointSettings.h`, `src/SettingsList.cpp`, `src/activities/settings/StatusBarSettingsActivity.cpp`, `src/activities/settings/StatusBarSettingsActivity.h` | settings: time left, recap, refresh mode, Turbo, home screen, shelf order, icons or lists, the Library's view and folders, Kids home |
 | `src/activities/library/LibraryListActivity.cpp`, `src/activities/library/LibraryListActivity.h` | the Library's page of covers and the button for it |
 | `lib/LibraryIndex/LibraryBuilder.cpp`, `lib/LibraryIndex/LibraryBuilder.h`, `lib/LibraryIndex/LibraryFormat.h`, `lib/LibraryIndex/LibraryIndexFile.h` | the Library lists the book folders only, or the whole card (used through `src/util/LibraryIndexing`) |
 | `src/activities/home/FileBrowserActivity.cpp`, `src/network/WebDAVHandler.cpp`, `src/util/BookCacheUtils.cpp` | a moved, renamed or deleted book makes the Library's index stale |
@@ -112,6 +118,8 @@ No feature of CrossPoint's is removed.
 | `src/shelf/`, `src/components/ShelfViews.cpp`, `src/components/ShelfViews.h` | the Bookshelf's books, spines and collections |
 | `src/stats/`, `src/components/ReadingViews.cpp`, `src/components/ReadingViews.h`, `src/components/MedalArt.cpp`, `src/components/MedalArt.h` | reading stats and medals |
 | `src/activities/home/BookPageActivity.cpp`, `src/activities/home/BookPageActivity.h`, `src/activities/home/BookshelfHomeActivity.cpp`, `src/activities/home/BookshelfHomeActivity.h`, `src/activities/home/HomeCover.cpp`, `src/activities/home/HomeCover.h`, `src/activities/home/HomeMenu.cpp`, `src/activities/home/HomeMenu.h`, `src/activities/home/ReadingHomeActivity.cpp`, `src/activities/home/ReadingHomeActivity.h`, `src/activities/home/ReadingStatsActivity.cpp`, `src/activities/home/ReadingStatsActivity.h` | the Reading and Bookshelf Homes and their screens |
+| `src/components/BookMoments.cpp`, `src/components/BookMoments.h` | the recap and the end of a book, as they are drawn |
+| `src/clippings/ClippingNotes.cpp`, `src/clippings/ClippingNotes.h`, `src/activities/reader/BookNotesActivity.cpp`, `src/activities/reader/BookNotesActivity.h`, `src/activities/reader/ReaderJump.h`, `src/activities/home/AllNotesActivity.cpp`, `src/activities/home/AllNotesActivity.h` | notes: where they are kept, those of a book, and those of all books |
 | `src/util/LibraryIndexing.cpp`, `src/util/LibraryIndexing.h` | the Library's index as the settings ask for it; finds a moved book |
 | `src/util/RefreshModePolicy.h` | what each refresh mode means |
 | `lib/BlePageTurner/src/ScreenKeys.h`, `src/util/RemotePadInput.h`, `src/util/RemoteUse.h`, `src/platform/WifiRadioGuard.cpp`, `src/platform/WifiRadioGuard.h` | Bluetooth remotes outside a book: which button is which, and the radio stopping before Wi-Fi starts |

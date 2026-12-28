@@ -41,6 +41,12 @@ features are at the top. What is known to be wrong is in [status.md](status.md).
   collection, fill it, delete it. Copy a book to the card by File Transfer: it
   is on the shelf at the next Home. Open a large EPUB afterwards to see that
   the memory came back. On the X4 Pro, the same by touch and in night mode.
+- Reading, on the X4 first: after a few minutes in an EPUB the bottom of the page says
+  how long the chapter still takes, and page turns are as fast as before. Open a book
+  last read some days ago: the recap appears, and one press or tap is the page. Make a
+  bookmark, a highlight and a note; Notes lists them in the order of the book, and Read
+  goes there. Home's Notes lists every book. Finish a book of a series: the ending shows
+  the cover and the next book opens.
 - Icons and covers, on the X4 first: on the Games shelf, Up from the first icon
   reaches the tabs, and Confirm there changes to the list and back. The Library
   with Settings, Display, Library View on Covers: Up and Down walk through the

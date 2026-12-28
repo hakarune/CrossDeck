@@ -34,6 +34,16 @@ bool formatKindleAddedOn(char* buf, const size_t bufSize) {
 bool ClippingsManager::saveClipping(const std::string& bookTitle, const std::string& author,
                                     const std::string& chapterTitle, const int pageNumber,
                                     const std::string& selectedText) {
+  return append("Highlight", bookTitle, author, chapterTitle, pageNumber, selectedText);
+}
+
+bool ClippingsManager::saveNote(const std::string& bookTitle, const std::string& author,
+                                const std::string& chapterTitle, const int pageNumber, const std::string& note) {
+  return append("Note", bookTitle, author, chapterTitle, pageNumber, note);
+}
+
+bool ClippingsManager::append(const char* kind, const std::string& bookTitle, const std::string& author,
+                              const std::string& chapterTitle, const int pageNumber, const std::string& selectedText) {
   HalFile file = Storage.open(CLIPPINGS_PATH, O_RDWR | O_CREAT | O_AT_END);
   if (!file) {
     LOG_ERR("CLIP", "Failed to open %s for append", CLIPPINGS_PATH);
@@ -41,7 +51,7 @@ bool ClippingsManager::saveClipping(const std::string& bookTitle, const std::str
   }
   const size_t originalSize = file.fileSize();
 
-  std::string location = "- Your Highlight on Page " + std::to_string(pageNumber);
+  std::string location = std::string("- Your ") + kind + " on Page " + std::to_string(pageNumber);
   if (!chapterTitle.empty()) {
     location += " | " + chapterTitle;
   }

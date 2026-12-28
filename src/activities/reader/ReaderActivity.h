@@ -8,6 +8,8 @@
 #include "EndOfBookOptions.h"
 #include "ReaderSession.h"
 #include "activities/Activity.h"
+#include "stats/ReadingPace.h"
+#include "stats/ReadingStats.h"
 
 class ReaderActivity : public Activity {
   friend class ActivityManager;  // turns pages for a Bluetooth remote (ActivityManager::remoteTurn)
@@ -19,7 +21,18 @@ class ReaderActivity : public Activity {
 
   std::unique_ptr<EndOfBookOptions> endOfBookOptions;
   std::atomic<bool> endOfBookOptionsReady{false};
+  int newestMedalAtOpen = -1;
+  int medalsAtOpen = 0;
   ReaderSession readerSession;
+  // What the reading stats held of this book when it was opened, and the day it was.
+  readingstats::ReadingStats::BookReading earlierReading;
+  int32_t openedOn = readingstats::NO_DAY;
+  readingpace::Pace earlierPace;
+  void loadEarlierReading();
+  // Called with the above filled in, before the first page is drawn.
+  virtual void onEarlierReading() {}
+  // Minutes this part of the book takes at the reader's own pace; 0 when unknown. No file access.
+  uint32_t minutesFor(float partBp) const;
   std::atomic<bool> pageRendered{false};
   bool bookRemembered = false;
   void markPageRendered() { pageRendered.store(true, std::memory_order_release); }
@@ -68,7 +81,11 @@ class ReaderActivity : public Activity {
   virtual bool inputOverPage() const { return endOfBookMenuActive(); }
   bool handleEndOfBookMenu(bool suppressConfirmRelease = false);
   bool handleEndOfBookPageTurn(bool prevTriggered, bool nextTriggered);
-  void clearEndOfBookOptionsIfNeeded();
+  // Gets the ending ready when the book ends, on the loop task: it reads files and counts the session.
+  void updateEndOfBook();
+  virtual void releasePages() {}  // makes room for the cover at the end of the book
+  virtual int highlightCount() const { return 0; }
+  virtual void openNotesFromEnd() {}
   void disableFastInitialRefresh();
   void notePageTurn(bool forward, bool succeeded);
   void flushReaderSession();

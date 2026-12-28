@@ -29,7 +29,7 @@ it, and runs 67 free apps and games that you add from a store on the reader.
 
 <p align="center"><a href="docs/screenshots/README.md"><b>More screenshots: every screen, 54 pictures</b></a></p>
 
-**Version 1.1.3.** CrossDeck works on a real Xteink X4 Pro with no issues, and so do
+**Version 1.2.0.** CrossDeck works on a real Xteink X4 Pro with no issues, and so do
 the apps and games it installs. What is still to be tried on the X4
 and X3, and the known issues, are in [the status page](docs/crossdeck/status.md).
 
@@ -111,8 +111,14 @@ night owls, early birds and readers of whole series.
 
 Tap the page for the contents, the text and everything else, without leaving it.
 Fonts can be downloaded on the reader, and size, spacing, margins and alignment
-are yours to set. Bookmarks, clippings, a night mode and page turns by button,
-tap or Bluetooth remote are there too.
+are yours to set. Bookmarks, a night mode and page turns by button, tap or
+Bluetooth remote are there too.
+
+The bottom of the page says how long the rest of the chapter takes at your own
+speed. Come back to a book after a few days and it reminds you where you were.
+Select a sentence to keep it or to write a note about it; everything you marked is
+under **Notes**, in the book and, for all books, on Home. A finished book ends with
+its cover, how long you read it, and the next one in its series.
 
 <table align="center">
   <tr>

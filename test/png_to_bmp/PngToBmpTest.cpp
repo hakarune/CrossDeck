@@ -60,13 +60,15 @@ Bytes scanlines(std::span<const uint8_t> samples, int depth, int samplesPerRow =
   return raw;
 }
 
-Bytes makePng(uint8_t depth, uint8_t color, const Bytes& raw, std::span<const uint8_t> palette = {}) {
+Bytes makePng(uint8_t depth, uint8_t color, const Bytes& raw, std::span<const uint8_t> palette = {},
+              std::span<const uint8_t> paletteAlpha = {}) {
   Bytes png{137, 'P', 'N', 'G', 13, 10, 26, 10}, header;
   appendBe32(header, WIDTH);
   appendBe32(header, HEIGHT);
   header.insert(header.end(), {depth, color, 0, 0, 0});
   appendChunk(png, "IHDR", header);
   if (!palette.empty()) appendChunk(png, "PLTE", palette);
+  if (!paletteAlpha.empty()) appendChunk(png, "tRNS", paletteAlpha);
   uLongf size = compressBound(raw.size());
   Bytes compressed(size);
   if (compress(compressed.data(), &size, raw.data(), raw.size()) != Z_OK) {
@@ -134,6 +136,25 @@ class PngToBmpTest : public ::testing::Test {
     EXPECT_EQ(actual.bytes, expected.bytes);
   }
 };
+
+TEST_F(PngToBmpTest, SeeThroughPartsAreWhite) {
+  // Black in every pixel, from see-through to solid.
+  constexpr std::array<uint8_t, 3> alpha{0, 128, 255};
+  Bytes rgba, grayAlpha, indexes, gray;
+  for (int i = 0; i < WIDTH * HEIGHT; ++i) {
+    const uint8_t a = alpha[i % alpha.size()];
+    rgba.insert(rgba.end(), {0, 0, 0, a});
+    grayAlpha.insert(grayAlpha.end(), {0, a});
+    indexes.push_back(i % alpha.size());
+    gray.push_back(255 - a);
+  }
+  constexpr std::array<uint8_t, 9> black{};
+  for (const bool thumbnail : {false, true}) {
+    expectSameBmp(makePng(8, RGBA, scanlines(rgba, 8, WIDTH * 4)), gray, thumbnail);
+    expectSameBmp(makePng(8, 4, scanlines(grayAlpha, 8, WIDTH * 2)), gray, thumbnail);
+    expectSameBmp(makePng(2, INDEXED, scanlines(indexes, 2), black, alpha), gray, thumbnail);
+  }
+}
 
 TEST_F(PngToBmpTest, TruecolorMatchesKnownGrayscaleLuminance) {
   constexpr uint8_t colors[][3] = {{255, 0, 0}, {0, 255, 0}, {0, 0, 255}, {0, 0, 0}, {255, 255, 255}};

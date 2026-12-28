@@ -19,7 +19,7 @@ namespace {
 constexpr uint8_t LEGACY_VERSION = 1;
 constexpr uint8_t LAYOUT_VERSION = 3;
 constexpr uint8_t VERSION = 4;
-constexpr char CLIPPINGS_DIR[] = "/.crosspoint/clippings";
+constexpr auto& CLIPPINGS_DIR = ClippingStore::STORE_DIR;
 constexpr size_t TEXT_COPY_BUFFER_SIZE = 128;
 constexpr size_t HEADER_STRING_MAX = CLIPPING_TEXT_MAX;
 
@@ -60,7 +60,7 @@ bool copyBytes(HalFile& in, HalFile& out, uint16_t length) {
   }
   return true;
 }
-constexpr const char* STORE_SUFFIXES[] = {"", ".bak", ".tmp", ".deleted", ".migrate.bak"};
+constexpr const char* STORE_SUFFIXES[] = {"", ".bak", ".tmp", ".deleted", ".migrate.bak", ".notes"};
 enum class MovePhase { Check, Move, Rollback };
 
 bool moveStoreFiles(const std::string& from, const std::string& to, const MovePhase phase) {
@@ -646,6 +646,23 @@ bool ClippingStore::writeToFile(const std::string* replacementText, const size_t
   }
   for (uint16_t i = 0; i < count; ++i) {
     clippingRef(i).textOffset = newTextOffsets[i];
+  }
+  return true;
+}
+
+std::string ClippingStore::storePath(const std::string& filePath) { return storeFilePathForBook(filePath, "epub"); }
+
+bool ClippingStore::readHeader(const std::string& store, Header& out) {
+  HalFile f;
+  uint8_t version = 0;
+  if (!Storage.openFileForRead("CLIP", store, f)) return false;
+  if (!serialization::tryReadPod(f, version) || version < LEGACY_VERSION || version > VERSION ||
+      !serialization::tryReadPod(f, out.count) || !serialization::tryReadString(f, out.title, HEADER_STRING_MAX) ||
+      !serialization::tryReadString(f, out.author, HEADER_STRING_MAX) ||
+      !serialization::tryReadString(f, out.path, HEADER_STRING_MAX) || out.count > CLIPPING_MAX_PER_BOOK) {
+    LOG_ERR("CLIP", "Cannot read clipping header: %s", store.c_str());
+    out = {};
+    return false;
   }
   return true;
 }

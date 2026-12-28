@@ -195,6 +195,14 @@ uint32_t ReadingStats::booksPerMonthTenths(const int32_t today) const {
   return static_cast<uint32_t>((static_cast<uint64_t>(finishedCount) * 10 * DAYS_IN_A_MONTH + days / 2) / days);
 }
 
+bool ReadingStats::bookReading(const uint32_t book, BookReading& out) const {
+  const Book* const end = books + bookCount;
+  const Book* const found = std::find_if(books, end, [book](const Book& b) { return b.id == book; });
+  if (found == end) return false;
+  out = {found->seconds, found->gainedBp, found->firstDay, found->lastDay, found->fromStart != 0};
+  return true;
+}
+
 uint32_t ReadingStats::secondsLeft(const uint32_t book, const int progressPercent) const {
   if (progressPercent < 0 || progressPercent >= 100) return 0;
   const Book* const end = books + bookCount;

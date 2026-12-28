@@ -22,6 +22,7 @@
 #include "browser/OpdsBookBrowserActivity.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UiAppHelpers.h"
+#include "home/AllNotesActivity.h"
 #include "home/BookshelfHomeActivity.h"
 #include "home/CrashActivity.h"
 #include "home/FileBrowserActivity.h"
@@ -431,6 +432,15 @@ void ActivityManager::goToTools() {
   auto activity = makeUniqueNoThrow<ToolsActivity>(renderer, mappedInput);
   if (!activity) {
     LOG_ERR("ACT", "OOM: tools activity");
+    return;
+  }
+  replaceActivity(std::move(activity));
+}
+
+void ActivityManager::goToNotes() {
+  auto activity = makeUniqueNoThrow<AllNotesActivity>(renderer, mappedInput);
+  if (!activity) {
+    LOG_ERR("ACT", "OOM: notes activity");
     return;
   }
   replaceActivity(std::move(activity));

@@ -3,6 +3,29 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
+## 1.2.0 (2026-12-28)
+
+**New**
+
+- The bottom of the page says how long the rest of the chapter takes, at your own
+  reading speed. Settings, Reader, Customise Status Bar turns it off.
+- After a few days away a book opens with *Last time you were here*: when, which
+  chapter, how far in, and the lines before your page.
+- **Notes**: select text and choose Note to write about it. All bookmarks, highlights
+  and notes of a book are under Notes in the reader menu, and those of every book under
+  Notes in Home's menu. Notes are added to `My Clippings.txt` too.
+- The end of a book shows its cover, how long you read it, your highlights, a new
+  medal, and the next book in the series.
+
+**Changed**
+
+- Notes in the reader menu takes the place of Bookmarks and View Clippings.
+
+**Fixed**
+
+- See-through parts of PNG pictures are white, not black, in covers and in apps.
+- Apps can download from sites that send them on to another address.
+
 ## 1.1.3 (2026-12-27)
 
 **New**

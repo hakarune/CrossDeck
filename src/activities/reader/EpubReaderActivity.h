@@ -14,6 +14,7 @@
 
 #include "BookmarkEntry.h"
 #include "ChapterPosition.h"
+#include "ClippingStore.h"
 #include "ClipSelectionActivity.h"
 #include "EpubReaderMenuActivity.h"
 #include "LinkNoteTitle.h"
@@ -21,6 +22,7 @@
 #include "ReaderActivity.h"
 #include "ReaderToolbarUi.h"
 #include "components/OptionPopup.h"
+#include "components/ReadingViews.h"
 
 class EpubReaderActivity final : public ReaderActivity {
 #ifdef BOARD_HAS_PSRAM
@@ -170,6 +172,29 @@ class EpubReaderActivity final : public ReaderActivity {
   // Chapter title shown in the status bar, cached per spine item.
   mutable int statusTitleSpine = -1;
   mutable std::string statusTitle;
+  // Where the chapter on screen ends, for the time left in it. One that shares its file with
+  // others is looked up between page turns (chapterEndTick), never while a page is drawn.
+  struct ChapterEnd {
+    int spine = -1;
+    int lastSpine = -1;    // the chapter runs on through files without a title of their own
+    bool shared = false;   // several chapters in this file
+    int firstPage = 0;     // of a shared file: the pages this chapter has
+    int endPage = -1;      // -1: to the end of lastSpine
+    int pageCount = -1;    // the layout firstPage and endPage are for; -1 before they are known
+  };
+  mutable ChapterEnd chapterEnd;
+  bool chapterEndKnown() const;
+  void chapterEndTick();
+  std::string timeLeftInChapter(bool afterTitle) const;
+
+  // "Last time you were here": in place of the first page until any key or tap. Set before the
+  // first render and cleared by the loop task under the render lock.
+  std::atomic<bool> recap{false};
+  bool openedByJump = false;
+  void onEarlierReading() override;
+  bool drawRecap();
+  bool drawPageLines(int page, bool lastOnes, int marginLeft, const readingviews::Box& box);
+  bool handleRecapInput();
 
   static constexpr int BUILD_PAGES_PER_CHUNK = 8;
   static constexpr int BACKGROUND_BUILD_PAGES_PER_TICK = 2;
@@ -249,7 +274,11 @@ class EpubReaderActivity final : public ReaderActivity {
   void startClipSelection(int initialX = -1, int initialY = -1,
                           ClipSelectionActivity::Mode mode = ClipSelectionActivity::Mode::Clip);
   int clippingAtPoint(const Page& page, int x, int y) const;
-  void openClippings();
+  // `clipping`: the highlight to start on, with what can be done with it.
+  void openNotes(bool reopenMenuOnCancel, int clipping = -1);
+  void releasePages() override { section.reset(); }
+  int highlightCount() const override { return static_cast<int>(CLIPPINGS.clippingCount()); }
+  void openNotesFromEnd() override { openNotes(false); }
   void applyProgressChange(const ProgressChangeResult& progress);
   bool launchKOReaderSync();
   unsigned long confirmLongPressThreshold() const;
