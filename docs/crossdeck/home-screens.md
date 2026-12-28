@@ -31,7 +31,7 @@ The card on top is the book in hand; a tap opens it. Below are three tabs and
 the menu button, which leads to the same places as on the Reading home.
 
 - **Recent**: the books opened last, covers out.
-- **Home**: every book, on shelves by author, by series or by folder. Choose
+- **Home**: every book the [Library](../../USER_GUIDE.md#34-library-screen) lists, on shelves by author, by series or by folder. Choose
   the tab again while it is open to change that, to jump to a letter or to look
   for new books. The setting is also Settings -> Display -> **Bookshelf
   Shelves**.

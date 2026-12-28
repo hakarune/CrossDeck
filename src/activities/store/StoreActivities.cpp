@@ -20,6 +20,7 @@
 #include "activities/ActivityManager.h"
 #include "activities/deck/DeckAppActivity.h"
 #include "activities/network/CalibreConnectActivity.h"
+#include "activities/network/LocalSendActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
@@ -1425,7 +1426,7 @@ void ToolsActivity::onEnter() {
 #if FREEINK_CAP_USB_MSC
   addRow(tr(STR_USB_DRIVE), tr(STR_USB_DRIVE_DESC), "", true, 3);
 #endif
-  addRow(tr(STR_STORE_LOCAL_SEND), "", tr(STR_STORE_NOT_AVAILABLE), false, -1);
+  addRow(tr(STR_STORE_LOCAL_SEND), tr(STR_LS_DESC), "", true, 4);
   requestUpdate();
 }
 
@@ -1449,6 +1450,13 @@ void ToolsActivity::activateIndex(const int index) {
     activityManager.replaceActivity(std::move(calibre));
   } else if (action == 3) {
     activityManager.goToUsbDrive();
+  } else if (action == 4) {
+    auto localSend = makeUniqueNoThrow<LocalSendActivity>(renderer, mappedInput);
+    if (!localSend) {
+      showError(tr(STR_MEMORY_ERROR), "");
+      return;
+    }
+    activityManager.replaceActivity(std::move(localSend));
   }
 }
 

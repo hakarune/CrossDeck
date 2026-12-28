@@ -227,6 +227,17 @@ bool isLibrarySkipped(const std::string_view path, const bool isDirectory, const
   return false;
 }
 
+// The part of `path` directly below the root.
+std::string_view rootFolderOf(const std::string_view path) {
+  const std::string_view relativePath = normalizeLibraryRootAliases(path);
+  return relativePath.substr(0, relativePath.find('/'));
+}
+
+bool isBookFolder(const std::string_view name, const std::string_view downloadFolder) {
+  return FsHelpers::equalsIgnoreAsciiCase(name, "books") || FsHelpers::equalsIgnoreAsciiCase(name, "read") ||
+         (!downloadFolder.empty() && FsHelpers::equalsIgnoreAsciiCase(name, downloadFolder));
+}
+
 std::string stemOf(const std::string& name) {
   const size_t dot = name.find_last_of('.');
   return (dot == std::string::npos || dot == 0) ? name : name.substr(0, dot);
@@ -280,6 +291,8 @@ struct WalkState {
   bool dedupDegraded = false;
   bool failed = false;
   bool readMetadata = false;
+  bool bookFoldersOnly = false;
+  std::string_view downloadFolder;  // the part directly below the root
   LibraryIndexFile* previous = nullptr;
   BuildStats* stats = nullptr;
   uint16_t enriched = 0;
@@ -504,6 +517,7 @@ void walk(WalkState& st, HalFile& dir, const std::string& path, const int depth)
       if (depth >= LIBRARY_MAX_DEPTH) continue;
       const std::string childPath = joinLibraryPath(path, name);
       if (isLibrarySkipped(childPath, /*isDirectory=*/true)) continue;
+      if (st.bookFoldersOnly && depth == 0 && !isBookFolder(name, st.downloadFolder)) continue;
       // SdFat trims these characters during path lookup. Scan the directory
       // that the stored book paths will open.
       if (name.front() == ' ' || name.back() == ' ' || name.back() == '.') {
@@ -1044,7 +1058,8 @@ bool emitIndex(const char* folderStagePath, WalkState& st, const uint16_t* order
   if (!outBuffer.flush()) ioFailed = true;
 
   header.flags =
-      (stats.ranksDegraded ? CLIX_FLAG_RANKS_DEGRADED : 0) | (stats.dedupDegraded ? CLIX_FLAG_DEDUP_DEGRADED : 0);
+      (stats.ranksDegraded ? CLIX_FLAG_RANKS_DEGRADED : 0) | (stats.dedupDegraded ? CLIX_FLAG_DEDUP_DEGRADED : 0) |
+      (stats.bookFoldersOnly ? CLIX_FLAG_BOOK_FOLDERS_ONLY : 0);
 
   if (!out.seekSet(0)) {
     ioFailed = true;
@@ -1111,10 +1126,16 @@ bool markLibraryIndexDirty() {
 
 bool isLibraryIndexDirty() { return dirtyInMemory || Storage.exists(DIRTY_PATH); }
 
-bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readMetadata) {
+void libraryFileChanged(const std::string_view path) {
+  if (isLibraryBookFile(path)) markLibraryIndexDirty();
+}
+
+bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readMetadata, const bool bookFoldersOnly,
+                       const std::string_view downloadFolder) {
   const uint32_t startMs = millis();
   uint32_t serviceUnits = 0;
   stats = BuildStats{};
+  stats.bookFoldersOnly = bookFoldersOnly;
   if (rootPath[0] != '\0' && normalizeLibraryRootAliases(rootPath).empty()) rootPath = "/";
 
   Storage.mkdir(CACHE_DIR);
@@ -1191,6 +1212,8 @@ bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readM
   st.prior = priorList.get();
   st.priorCount = priorList ? priorCount : 0;
   st.readMetadata = readMetadata;
+  st.bookFoldersOnly = bookFoldersOnly && Storage.exists("/Books");
+  st.downloadFolder = rootFolderOf(downloadFolder);
   st.previous = previous.isOpen() ? &previous : nullptr;
   st.stats = &stats;
 
@@ -1235,7 +1258,7 @@ bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readM
   stats.enriched = st.enriched;
 
   if (previous.isOpen() && st.books == priorCount && st.reused == priorCount && stats.metadataReused == priorCount &&
-      st.unreadableSkipped == 0) {
+      previous.bookFoldersOnly() == bookFoldersOnly && st.unreadableSkipped == 0) {
     previous.close();
     Storage.remove(STAGE_PATH);
     Storage.remove(folderStagePath.c_str());

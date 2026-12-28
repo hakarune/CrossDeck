@@ -2,6 +2,12 @@
 
 This guide explains how to use CrossPoint Reader's built-in web server for file
 transfer, device settings, Wi-Fi/OPDS management, and SD-card font management.
+CrossDeck keeps CrossPoint's names for the network: the hotspot is
+`CrossPoint-Reader` and the address `crosspoint.local`.
+
+Two other ways to send books do not use the web server: the
+[LocalSend app](crossdeck/localsend.md) and
+[Bluetooth](crossdeck/bluetooth-transfer.md).
 
 ## Overview
 
@@ -79,7 +85,7 @@ OPDS server.
 
 ## Web Interface
 
-The browser UI has five primary pages.
+The browser UI has these pages.
 
 ### Home
 
@@ -130,7 +136,7 @@ font magic bytes before accepting the upload.
 Installed fonts appear in **Settings > Reader > Font Family** after the font
 registry refreshes.
 
-On devices with external RAM enabled in CrossPoint, you can use TTF/OTF/TTC
+On devices with external RAM enabled, you can use TTF/OTF/TTC
 fonts directly.
 Copy them into `/fonts/` or `/.fonts/` on the SD card. The Fonts page and
 `/api/fonts/upload` accept `.ttf` and `.otf` files but not `.ttc`. See the
@@ -143,6 +149,12 @@ can delete a family stored in a subfolder.
 The Plugins page shows the web settings cards of installed SD-card plugins.
 Its navigation link appears only while **Settings > Connectivity > Plugins** is
 enabled on the device. See [SD-card plugins](./sd-plugins.md).
+
+### Store
+
+The Store page adds and removes catalog links, lists the installed apps, removes an
+app, and installs an app package (a `.zip`) from your computer without a catalog. See
+[the app store](crossdeck/app-store.md#from-the-computer).
 
 ## Command Line Use
 

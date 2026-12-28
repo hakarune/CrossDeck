@@ -7,13 +7,14 @@
 
 <p align="center">
   <a href="https://github.com/hakarune/CrossDeck/releases/latest"><b>Download</b></a> &nbsp;|&nbsp;
+  <a href="USER_GUIDE.md"><b>User guide</b></a> &nbsp;|&nbsp;
   <a href="docs/screenshots/README.md"><b>Screenshots</b></a> &nbsp;|&nbsp;
   <a href="https://hakarune.github.io/CrossDeck-apps/"><b>Apps and games</b></a> &nbsp;|&nbsp;
   <a href="#installing"><b>Installing</b></a>
 </p>
 
 CrossDeck is firmware for the Xteink X4 Pro, X4 and X3 e-readers. It is a full
-book reader, built on [CrossPoint Reader](docs/crosspoint-readme.md), that also
+book reader, built on [CrossPoint Reader](docs/crosspoint/README.md), that also
 keeps your library on a bookshelf, counts your reading and hands out medals for
 it, and runs 67 free apps and games that you add from a store on the reader.
 
@@ -26,12 +27,11 @@ it, and runs 67 free apps and games that you add from a store on the reader.
   </tr>
 </table>
 
-<p align="center"><a href="docs/screenshots/README.md"><b>More screenshots: every screen, 53 pictures</b></a></p>
+<p align="center"><a href="docs/screenshots/README.md"><b>More screenshots: every screen, 54 pictures</b></a></p>
 
-**Version 1.1.2.** CrossDeck works on a real Xteink X4 Pro with no issues, and so do
-the apps and games it installs. What is done, and what is still to be tried on
-the X4 and X3, is in
-[docs/crossdeck/status.md](docs/crossdeck/status.md).
+**Version 1.1.3.** CrossDeck works on a real Xteink X4 Pro with no issues, and so do
+the apps and games it installs. What is still to be tried on the X4
+and X3, and the known issues, are in [the status page](docs/crossdeck/status.md).
 
 ## The goal
 
@@ -80,7 +80,8 @@ reader is one tap away in the menu.
 The Library shows your books as a list or by their covers, with the title and
 author below each. The button beside the tabs changes from one to the other. A
 page is there at once; covers that were never drawn follow a moment later and are
-kept, and a book without one gets a plain cover with its title on it.
+kept, and a book without one gets a plain cover with its title on it. It keeps to
+your book folders, or lists the whole card if you prefer.
 
 <table align="center">
   <tr>
@@ -167,8 +168,10 @@ file works on every supported reader.
 - **Wallpapers.** Keep pictures in `.sleep` on the card and they take turns on the
   sleep screen, or name one `sleep.bmp` to always show it. A loyalty card or badge
   can wait there too. See [docs/crossdeck/wallpapers.md](docs/crossdeck/wallpapers.md).
-- **Books without a cable.** Over Wi-Fi, from Calibre, from an OPDS library, or
-  [over Bluetooth](docs/crossdeck/bluetooth-transfer.md).
+- **Books without a cable.** Over Wi-Fi, from Calibre, from an OPDS library,
+  from the [LocalSend](docs/crossdeck/localsend.md) app, or
+  [over Bluetooth](docs/crossdeck/bluetooth-transfer.md). They land in your `Books`
+  folder if you have one.
 - **For children.** A Kids shelf, and a Kids Home that shows only that.
 
 <table align="center">
@@ -202,25 +205,21 @@ With CrossDeck or CrossPoint already on the reader, no computer is needed:
   the newest CrossDeck release, never stock CrossPoint.
 
 The first install over the stock firmware is done over USB; see
-[CrossPoint's instructions](docs/crosspoint-readme.md#install-firmware).
+[CrossPoint's instructions](docs/crosspoint/README.md#install-firmware).
 
 ## Documents
 
-| File | What |
+| | |
 | --- | --- |
-| [docs/screenshots/](docs/screenshots/README.md) | every screen, in pictures |
-| [docs/crossdeck/roadmap.md](docs/crossdeck/roadmap.md) | the plan, in phases |
-| [docs/crossdeck/clean-room.md](docs/crossdeck/clean-room.md) | **read before working on the app runtime** |
-| [docs/runtime/spec.md](docs/runtime/spec.md) | the app runtime's interface: the contract |
-| [docs/runtime/writing-apps.md](docs/runtime/writing-apps.md) | how to write an app |
-| [docs/crossdeck/app-store.md](docs/crossdeck/app-store.md) | catalogs, packages and the store screens |
-| [docs/crossdeck/home-screens.md](docs/crossdeck/home-screens.md) | the Home screens, reading stats and medals |
-| [docs/crossdeck/bluetooth-transfer.md](docs/crossdeck/bluetooth-transfer.md) | books over Bluetooth, without Wi-Fi |
-| [docs/crossdeck/wallpapers.md](docs/crossdeck/wallpapers.md) | wallpapers, and which one the sleep screen shows |
+| **[User guide](USER_GUIDE.md)** | everything on the reader, from the first start to troubleshooting |
+| [Every screen](docs/screenshots/README.md) | 54 pictures |
 | [Guide to the apps](https://hakarune.github.io/CrossDeck-apps/guide.html) | how every app works, and its folders on the card |
-| [docs/crossdeck/building.md](docs/crossdeck/building.md) | building, testing and releasing |
-| [docs/crossdeck/upstream.md](docs/crossdeck/upstream.md) | what is kept from CrossPoint, what is changed or removed, and how to merge from it |
-| [docs/crossdeck/status.md](docs/crossdeck/status.md) | what is done, known issues and device tests |
+| [Changelog](CHANGELOG.md) | what is new in each version |
+| [Writing apps](docs/runtime/writing-apps.md) | make your own, and [host a catalog](docs/crossdeck/app-store.md) |
+| [Building](docs/crossdeck/building.md) | building, testing and releasing |
+| [Merging from CrossPoint](docs/crossdeck/upstream.md) | what differs, and how to update |
+| [Contributing](CONTRIBUTING.md) | how to help |
+| **[All documents](docs/README.md)** | the index |
 
 ## Building
 

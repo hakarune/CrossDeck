@@ -3,6 +3,7 @@
 #include <FontCacheManager.h>
 #include <FsHelpers.h>
 #include <HalStorage.h>
+#include <I18n.h>
 #include <KOReaderCredentialStore.h>
 #include <KOReaderDocumentId.h>
 #include <Memory.h>
@@ -19,7 +20,9 @@
 #include "SdCardFontSystem.h"
 #include "XtcReaderActivity.h"
 #include "activities/RenderLock.h"
+#include "components/UITheme.h"
 #include "sync/ReadingSessionLog.h"
+#include "util/LibraryIndexing.h"
 #include "util/PluginEvents.h"
 #include "util/RefreshModePolicy.h"
 
@@ -64,6 +67,12 @@ void ReaderActivity::onEnter() {
   // leak (free falls) from fragmentation (free stable, largest collapses).
   LOG_INF("MEM", "reader enter: free=%u max_block=%u", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
 
+  // Moved outside this reader, for example on a computer: look for it once.
+  if (!Storage.exists(bookPath.c_str()) && library::isLibraryBookFile(bookPath)) {
+    RenderLock lock(*this);
+    GUI.drawPopup(renderer, tr(STR_LIBRARY_REBUILDING));
+    libraryindex::findMovedBook(bookPath);
+  }
   if (!Storage.exists(bookPath.c_str())) {
     LOG_ERR("READER", "File does not exist: %s", bookPath.c_str());
     finish();

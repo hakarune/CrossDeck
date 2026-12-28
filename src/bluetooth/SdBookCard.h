@@ -8,7 +8,8 @@
 
 namespace bookpush {
 
-// Books go to /Books. While one arrives it is a file of ours, moved to its place when it is complete.
+// Books go to the card's Books folder (util/BookFolders.h). While one arrives it is a file of ours, moved to its
+// place when it is complete.
 class SdBookCard final : public Card {
  public:
   ~SdBookCard() override { discard(); }
@@ -23,7 +24,10 @@ class SdBookCard final : public Card {
  private:
   static constexpr size_t BUFFER_SIZE = 4096;
   bool flush();
+  std::string placeOf(const std::string& name);
 
+  std::string folder;  // looked up once
+  bool folderKnown = false;
   HalFile file;
   bool open = false;
   std::unique_ptr<uint8_t[]> buffer;

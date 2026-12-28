@@ -154,5 +154,6 @@ Choose one in Settings, Display, Home Screen.
     <td align="center"><a href="boot.png"><img src="boot.png" width="195" alt="Starting up"></a><br><sub>Starting up</sub></td>
     <td align="center"><a href="sleep.png"><img src="sleep.png" width="195" alt="A wallpaper, asleep"></a><br><sub>A wallpaper, asleep</sub></td>
     <td align="center"><a href="file-transfer.png"><img src="file-transfer.png" width="195" alt="File transfer"></a><br><sub>File transfer</sub></td>
+    <td align="center"><a href="localsend.png"><img src="localsend.png" width="195" alt="Books from LocalSend"></a><br><sub>Books from LocalSend</sub></td>
   </tr>
 </table>

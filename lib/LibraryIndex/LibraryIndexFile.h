@@ -55,6 +55,7 @@ class LibraryIndexFile {
   const ClixHeader& header() const { return head; }
   uint16_t bookCount() const { return opened ? head.bookCount : 0; }
   bool ranksDegraded() const { return opened && (head.flags & CLIX_FLAG_RANKS_DEGRADED) != 0; }
+  bool bookFoldersOnly() const { return opened && (head.flags & CLIX_FLAG_BOOK_FOLDERS_ONLY) != 0; }
   bool dedupDegraded() const { return opened && (head.flags & CLIX_FLAG_DEDUP_DEGRADED) != 0; }
 
   // Record ordinal of the row at display position `row` in `order`. Returns

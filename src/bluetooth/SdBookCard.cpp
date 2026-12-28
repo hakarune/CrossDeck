@@ -8,15 +8,19 @@
 #include <cstring>
 
 #include "util/BookCacheUtils.h"
+#include "util/BookFolders.h"
 
 namespace bookpush {
 namespace {
-constexpr char FOLDER[] = "/Books";
 constexpr char PART_FOLDER[] = "/.crossdeck";
 constexpr char PART[] = "/.crossdeck/bluetooth.part";
-
-std::string placeOf(const std::string& name) { return std::string(FOLDER) + "/" + name; }
 }  // namespace
+
+std::string SdBookCard::placeOf(const std::string& name) {
+  if (!folderKnown) folder = bookfolders::incoming();
+  folderKnown = true;
+  return folder + "/" + name;
+}
 
 bool SdBookCard::isBook(const std::string& name) { return library::isLibraryBookFile(placeOf(name)); }
 
@@ -29,8 +33,7 @@ bool SdBookCard::begin() {
     LOG_ERR("BTRX", "OOM: card buffer");
     return false;
   }
-  open = Storage.ensureDirectoryExists(FOLDER) && Storage.ensureDirectoryExists(PART_FOLDER) &&
-         Storage.openFileForWrite("BTRX", PART, file);
+  open = Storage.ensureDirectoryExists(PART_FOLDER) && Storage.openFileForWrite("BTRX", PART, file);
   if (!open) buffer.reset();
   return open;
 }

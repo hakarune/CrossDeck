@@ -15,12 +15,13 @@
 #include "activities/browser/OpdsBookBrowserActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
+#include "util/BookFolders.h"
 #include "util/OpdsFilename.h"
 
 namespace fui = freeink::ui;
 
 namespace {
-// Normalizes a user-typed folder: trims spaces, "" => SD root, otherwise a
+// Normalizes a user-typed folder: trims spaces, "" => the reader chooses, otherwise a
 // single leading '/' and no trailing '/'. Cold path (runs once per edit).
 std::string normalizeFolder(std::string v) {
   while (!v.empty() && (v.front() == ' ' || v.front() == '\t')) v.erase(v.begin());
@@ -28,8 +29,7 @@ std::string normalizeFolder(std::string v) {
   if (v.empty()) return "";
   if (v.front() != '/') v.insert(v.begin(), '/');
   while (v.size() > 1 && v.back() == '/') v.pop_back();
-  if (v == "/") return "";  // a bare slash is SD root, same as empty
-  return v;
+  return v;  // a bare slash is the SD root; empty leaves the choice to the reader
 }
 
 // Label shown for the current OPDS filename format in the list subtitle.
@@ -93,6 +93,7 @@ void OpdsServerListActivity::rebuildRowItems() {
   rowItems_.push_back(addServer);
 
   if (!pickerMode) {
+    downloadFolder_ = bookfolders::opds();
     fui::ListItem folder;
     folder.label = tr(STR_OPDS_DOWNLOAD_FOLDER);
     folder.actionValue = static_cast<int16_t>(serverCount + 1);
@@ -161,6 +162,7 @@ void OpdsServerListActivity::handleSelection() {
         strncpy(SETTINGS.opdsDownloadFolder, norm.c_str(), sizeof(SETTINGS.opdsDownloadFolder) - 1);
         SETTINGS.opdsDownloadFolder[sizeof(SETTINGS.opdsDownloadFolder) - 1] = '\0';
         SETTINGS.saveToFile();
+        rebuildRowItems();
         requestUpdate();
       }
     };
@@ -214,8 +216,7 @@ void OpdsServerListActivity::buildScreen(UiScreen& screen) {
   // reassignment onto already-owned strings — no allocation).
   if (!pickerMode) {
     const auto serverCount = static_cast<int>(OPDS_STORE.getServers().size());
-    rowItems_[serverCount + 1].subtitle =
-        SETTINGS.opdsDownloadFolder[0] ? SETTINGS.opdsDownloadFolder : tr(STR_OPDS_SD_ROOT);
+    rowItems_[serverCount + 1].subtitle = downloadFolder_.empty() ? tr(STR_OPDS_SD_ROOT) : downloadFolder_.c_str();
     rowItems_[serverCount + 2].subtitle = I18N.get(opdsFormatLabel(SETTINGS.opdsFilenameFormat));
   }
 

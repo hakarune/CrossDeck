@@ -5,6 +5,7 @@
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <I18n.h>
+#include <LibraryBuilder.h>
 #include <Memory.h>
 #include <Utf8.h>
 
@@ -516,6 +517,8 @@ void FileBrowserActivity::renameSelectedFile(const std::string& oldPath, const s
   }
 
   sleepImageChanged(newPath.c_str());
+  library::libraryFileChanged(oldPath);
+  library::libraryFileChanged(newPath);
   RECENT_BOOKS.updatePath(oldPath, newPath, oldCachePath, newCachePath);
   if (APP_STATE.openEpubPath == oldPath) {
     APP_STATE.openEpubPath = newPath;

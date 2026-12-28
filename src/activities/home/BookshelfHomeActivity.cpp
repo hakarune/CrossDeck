@@ -23,6 +23,7 @@
 #include "shelf/ShelfBuilder.h"
 #include "stats/ReadingStatsStore.h"
 #include "util/BookProgress.h"
+#include "util/LibraryIndexing.h"
 
 using shelf::Collections;
 using shelf::GroupBy;
@@ -130,9 +131,7 @@ bool BookshelfHomeActivity::prepareShelves(const bool force) {
   index.close();
   ready = false;
   const bool busy = Storage.exists(BUSY_PATH);
-  const bool readMetadata = SETTINGS.libraryUseMetadata != 0;
-  const bool libraryReady = !force && !library::isLibraryIndexDirty() && index.open(library::libraryIndexPath()) &&
-                            index.header().metadataEnabled == readMetadata;
+  const bool libraryReady = !force && libraryindex::openCurrent(index);
   if (libraryReady && file.open() && file.library() == shelf::libraryStamp(index)) {
     ready = true;
   } else if (force || (!busy && !fillingFailed)) {
@@ -144,7 +143,7 @@ bool BookshelfHomeActivity::prepareShelves(const bool force) {
     if (!libraryReady) {
       index.close();
       library::BuildStats stats;
-      ok = library::buildLibraryIndex("/", stats, readMetadata) && index.open(library::libraryIndexPath());
+      ok = libraryindex::rebuild(stats) && index.open(library::libraryIndexPath());
     }
     unsigned long lastDrawn = millis();
     ok = ok && shelf::build(index, shelf::readBookDetails, [&](const int done, const int count) {

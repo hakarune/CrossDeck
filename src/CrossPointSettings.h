@@ -337,7 +337,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t paragraphAlignment = JUSTIFIED;
   // Auto-sleep timeout setting (default 10 minutes). Legacy sleepTimeout enum values are migration-only.
   uint8_t sleepTimeoutMinutes = 10;
-  // E-ink refresh frequency (default 15 pages)
+  // How the screen refreshes (REFRESH_MODE)
   uint8_t refreshMode = REFRESH_MODE_NORMAL;
 #if defined(CROSSDECK_TURBO) && CROSSDECK_TURBO
   uint8_t turbo = 0;  // RAM-only in practice: reset to 0 at every boot
@@ -350,7 +350,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   static constexpr uint8_t SCREEN_MARGIN_MAX = 40;
   static constexpr uint8_t SCREEN_MARGIN_STEP = 5;
   uint8_t screenMargin = SCREEN_MARGIN_MIN;
-  // OPDS download destination folder ("" = SD root). Global; edited from the
+  // OPDS download destination folder ("" = Books/opds, or the SD root without a
+  // Books folder; "/" = SD root; see util/BookFolders.h). Global; edited from the
   // OPDS server list. Persisted via a category-less row in
   // SettingsList.cpp, so it stays out of the on-device Settings screen.
   char opdsDownloadFolder[64] = "";
@@ -421,6 +422,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t removeReadBooksFromRecents = 0;
   // Make the Kids shelf the whole Home screen (0 = off, 1 = on)
   uint8_t kidsHome = 0;
+  // Library: 0 = the Books and Read folders, 1 = every folder on the card
+  uint8_t libraryAllFolders = 0;
   // Move epub to /Read/ folder on SD card when finished (0 = disabled, 1 = enabled)
   uint8_t moveFinishedToReadFolder = 0;
   // Short press Back goes to file browser instead of home (0 = disabled, 1 = enabled)

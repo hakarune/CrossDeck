@@ -1,5 +1,13 @@
 # Controls
 
+Hold the front **Left** and **Right** buttons together for about 0.7 seconds to switch
+the [refresh mode](crossdeck/refresh-modes.md) on any screen.
+
+On the X4 Pro, a Bluetooth gamepad, keyboard or page remote also moves through menus
+and apps. Pair it in **Settings → Connectivity → Bluetooth Page Turner**. A gamepad's
+D-pad or left stick moves, button 1 confirms and button 2 goes back; on a keyboard the
+arrows, Enter and Esc do that. It is off while Wi-Fi is on.
+
 Open **Settings → Controls** to configure buttons and touch input. The available
 options depend on the device.
 

@@ -53,6 +53,8 @@ inline uint64_t clixPathHash(const char* data, const size_t len) { return fnv1a:
 enum ClixFlags : uint8_t {
   CLIX_FLAG_RANKS_DEGRADED = 1 << 0,
   CLIX_FLAG_DEDUP_DEGRADED = 1 << 1,
+  // Built with bookFoldersOnly: another choice makes the index stale.
+  CLIX_FLAG_BOOK_FOLDERS_ONLY = 1 << 2,
 };
 
 enum ClixMetadataStatus : uint8_t {

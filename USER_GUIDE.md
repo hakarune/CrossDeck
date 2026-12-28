@@ -1,8 +1,13 @@
-# CrossPoint User Guide
+# CrossDeck User Guide
 
-Welcome to the **CrossPoint** firmware. This guide outlines the hardware controls, navigation, and reading features of the device.
+Welcome to **CrossDeck**. This guide covers the controls, the screens, reading, your library, and the apps and games.
+[Every screen in pictures](docs/screenshots/README.md) shows what they look like.
 
-- [CrossPoint User Guide](#crosspoint-user-guide)
+CrossDeck is built on [CrossPoint Reader](docs/crosspoint/README.md), and this guide is built on its user guide. Where
+it says CrossPoint, as in CrossPoint Sync or the Calibre plugin, it means CrossPoint's own service or program, which
+works with CrossDeck too.
+
+- [CrossDeck User Guide](#crossdeck-user-guide)
   - [1. Hardware Overview](#1-hardware-overview)
     - [Button Layout](#button-layout)
     - [Taking a Screenshot](#taking-a-screenshot)
@@ -21,6 +26,9 @@ Welcome to the **CrossPoint** firmware. This guide outlines the hardware control
       - [Configuring the CrossPoint Plugin in Calibre](#configuring-the-crosspoint-plugin-in-calibre)
       - [Uploading Books](#uploading-books)
       - [Removing a Book](#removing-a-book)
+    - [3.5.2 LocalSend](#352-localsend)
+    - [3.5.3 Bluetooth](#353-bluetooth)
+    - [3.5.4 Where Books Go](#354-where-books-go)
     - [3.6 Settings](#36-settings)
       - [3.6.1 Display](#361-display)
       - [3.6.2 Reader](#362-reader)
@@ -37,6 +45,8 @@ Welcome to the **CrossPoint** firmware. This guide outlines the hardware control
       - [Cover settings](#cover-settings)
       - [Custom images](#custom-images)
     - [3.8 Custom Fonts (SD Card)](#38-custom-fonts-sd-card)
+    - [3.9 The Store, Games and Apps](#39-the-store-games-and-apps)
+    - [3.10 What Is on the SD Card](#310-what-is-on-the-sd-card)
   - [4. Reading Mode](#4-reading-mode)
     - [Page Turning](#page-turning)
     - [Chapter Navigation](#chapter-navigation)
@@ -110,9 +120,21 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 
 ### 3.1 Home Screen
 
-The Home screen is the main entry point to the firmware. From here you can navigate to **[Reading Mode](#4-reading-mode)** with the most recently read book, **[Browse Files](#33-browse-files-screen)**, the **[Library](#34-library-screen)**, **[File Transfer](#35-file-transfer-screen)**, or **[Settings](#36-settings)**.
+The Home screen is where everything starts. Choose how it looks in **Settings → Display → Home Screen**:
 
-When saved reading progress is available, Lyra shows the percentage and a progress bar below the book title and author.
+| Choice | What it shows |
+| ------ | ------------- |
+| **Simple** (default) | The book you are reading and a plain list. |
+| **Reading** | The cover of your book, the time left in it, how long you read today, your days in a row, and your achievements. |
+| **Bookshelf** | Your whole library as spines on shelves, with your current book on top. |
+
+From any of them you can reach **[Reading Mode](#4-reading-mode)** with the current book, the **[Library](#34-library-screen)**, **[Browse Files](#33-browse-files-screen)**, the **[Store, Games and Apps](#39-the-store-games-and-apps)**, **[File Transfer](#35-file-transfer-screen)**, **Tools**, and **[Settings](#36-settings)**. On Simple they are rows on the screen; on Reading and Bookshelf they are behind the menu button. Games, Apps and Kids appear once an app of that kind is installed.
+
+The **Bookshelf** has three tabs: **Recent**, **Home** with every book, and **Collections** with your favorites and collections of your own. Choose the Home tab again while it is open to arrange the shelves by author, series or folder, to jump to a letter, or to look for new books. Tap a book to take it off the shelf; hold it (or hold **Confirm**) for a menu. The first time, every book is opened once to learn its length and series, which can take a while on a full card.
+
+**Reading Stats** and **Achievements** open from the Reading home and its menu. They count the reading you did before you chose that home, too. To count days, the reader needs to know the date: join Wi-Fi once.
+
+More about all of this is in [Home screens, stats and medals](docs/crossdeck/home-screens.md).
 
 ### 3.2 Reading Mode
 
@@ -129,7 +151,13 @@ The Browse Files screen acts as a file and folder browser. The full path to the 
 
 ### 3.4 Library Screen
 
-The Library indexes up to 4,096 supported books on the SD card and shows their titles and authors without requiring you to remember their folders. Its three tabs provide different views. An arrow beside the active tab shows the sort direction:
+The Library indexes up to 4,096 supported books on the SD card and shows their titles and authors without requiring you to remember their folders.
+
+It lists the books in your `Books` folder, in `Read`, in the folder for [OPDS downloads](#365-opds-servers-multiple-libraries), and those lying loose at the top of the card, with all folders inside them. Capital letters in the folder names do not matter. Turn on **Settings → Library → Show Books From All Folders** to list the rest of the card too. A card without a `Books` folder is always listed whole.
+
+**Settings → Display → Library View** chooses between a **List** and **Covers**, three in a row. On a touch device the button beside the tabs changes it too. Covers that were never drawn appear a moment after the page and are kept on the card; a book without one gets a plain cover with its title.
+
+Its three tabs provide different views. An arrow beside the active tab shows the sort direction:
 
 - **Recent** shows the books you opened most recently (up to ten) at the top, followed by the rest of the library ordered by when each file arrived on the card. Down shows the newest first; up shows the oldest files first, without the opened books on top. With **Hide New Files in Recent** turned on, the tab lists only the books you opened: down shows the most recently opened first, and up shows the least recently opened first. The setting applies only while no search is active; search results include books you have not opened.
 - **Title** groups books by the first letter of the title. Up sorts A-Z and down sorts Z-A. Titles beginning with numbers or punctuation appear under `#`; letters from non-English scripts, including Hebrew, have their own groups.
@@ -148,11 +176,11 @@ On a button-only device:
 
 On a touch device, tap tabs, books, and the Search icon directly. Tap the active tab again to reverse its sort direction. Swipe up or down to scroll. Long-press a book in the Recent view to open its options. Long-press a book in a Title or Author view to collapse to the group list, then tap a group to expand it. Swipe a row sideways to reveal a delete button. Tap the refresh icon in the header to rebuild the index.
 
-The index is created automatically the first time the Library is opened, and it is rebuilt after books are added through file transfer. To pick up other file changes or updated metadata, choose **Refresh Library** from a Recent book's options, or tap the refresh icon on a touch device. **Settings → Library → Refresh Library** does the same from any device, including when the Library shows no books. The **Use Book Metadata** setting controls whether the index reads titles and authors stored inside books.
+The index is created automatically the first time the Library is opened. It is rebuilt after books arrive on the reader, and after a book is moved, renamed or deleted in Browse Files, over Wi-Fi, or by **Move Finished Books to Read Folder**. To pick up books you copied to the card on a computer, or updated metadata, choose **Refresh Library** from a Recent book's options, or tap the refresh icon on a touch device. **Settings → Library → Refresh Library** does the same from any device, including when the Library shows no books. The **Use Book Metadata** setting controls whether the index reads titles and authors stored inside books.
 
 ### 3.5 File Transfer Screen
 
-The File Transfer screen allows you to upload and manage files on the device. When you enter the screen, choose **Join a Network**, **Calibre Wireless**, or **Create Hotspot**. The reader then starts the web server for the selected mode. The screen also lists **OPDS Browser**, which opens your OPDS catalogs; with no server configured it opens the server list so you can add one (see [OPDS Servers](#365-opds-servers-multiple-libraries)). When the plugin system is off and a server is configured, OPDS Browser is on the Home screen instead.
+The File Transfer screen allows you to upload and manage files on the device. When you enter the screen, choose **Join a Network**, **Calibre Wireless**, or **Create Hotspot**. The reader then starts the web server for the selected mode. **Bluetooth** takes books without Wi-Fi; see [Bluetooth](#353-bluetooth). The LocalSend app is under **Tools**; see [LocalSend](#352-localsend). The screen also lists **OPDS Browser**, which opens your OPDS catalogs; with no server configured it opens the server list so you can add one (see [OPDS Servers](#365-opds-servers-multiple-libraries)). When the plugin system is off and a server is configured, OPDS Browser is on the Home screen instead.
 
 See the [web server docs](./docs/webserver.md) for more information on how to connect to the web server and upload files.
 
@@ -169,7 +197,7 @@ A **Wi-Fi signal strength indicator** (dBm) is displayed on-screen during joined
 
 ### 3.5.1 Calibre Wireless Transfers
 
-CrossPoint supports sending books from Calibre using the CrossPoint Reader device plugin.
+CrossDeck receives books from Calibre through the CrossPoint Reader device plugin.
 
 #### Installing the Plugin in Calibre
 
@@ -209,15 +237,63 @@ The CrossPoint plugin will connect to your device, create a folder for the book'
 
 Books cannot be removed from your device through Calibre. Use the web interface instead.
 
+### 3.5.2 LocalSend
+
+[LocalSend](https://localsend.org) is a free app that sends files between devices on the same Wi-Fi. It runs on Android, iPhone, iPad, Windows, macOS and Linux.
+
+1. On the reader, open **Tools → LocalSend**. It joins the Wi-Fi and shows its name, such as `CrossDeck A1B2`.
+2. In LocalSend, choose **Send**, pick your books, and tap the reader in the list.
+3. On the reader, choose **Accept**.
+
+EPUB, TXT, MD, XTC and XTCH files are taken. If the reader is not in the list, see [what to try](docs/crossdeck/localsend.md#the-reader-is-not-in-the-list).
+
+### 3.5.3 Bluetooth
+
+This sends books without Wi-Fi, from Chrome or Edge on an Android phone or a computer. iPhones and iPads cannot do it.
+
+1. On the reader, open **File Transfer → Bluetooth**. It shows an address and a code of six digits.
+2. Open that address, https://hakarune.github.io/CrossDeck-apps/send/, choose your books and type the code.
+3. Choose the reader in the browser's list.
+
+Details are in [Books over Bluetooth](docs/crossdeck/bluetooth-transfer.md).
+
+### 3.5.4 Where Books Go
+
+| How the book arrives | Where it is saved |
+| -------------------- | ----------------- |
+| OPDS | `opds` inside your `Books` folder |
+| LocalSend, Bluetooth | your `Books` folder |
+| The web page, WebDAV | the folder you have open there |
+| Calibre | the **Upload path** set in the Calibre plugin |
+
+`Books` and `opds` are found in any spelling, such as `books` or `OPDS`. On a card without a `Books` folder, books go to the top of the card. For OPDS you can choose another folder in **Settings → Connectivity → OPDS Servers**; `/` means the top of the card.
+
 ### 3.6 Settings
 
-Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), firmware updates, and About. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
+Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), firmware updates, Kids Home, and About. Library contains Use Book Metadata, Show Books From All Folders, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
 
 #### 3.6.1 Display
 
+- **Home Screen**: "Simple" (default), "Reading" or "Bookshelf". See [Home Screen](#31-home-screen).
+
+- **Bookshelf Shelves**: Arrange the Bookshelf by "Author" (default), "Series" or "Folder".
+
+- **Library View**: Show the Library as a "List" (default) or as "Covers".
+
+- **Games and Apps View**: Show the store and the Games, Apps and Kids shelves as "Icons" (default) or as a "List".
+
+- **Refresh**: How the screen changes from one picture to the next. Hold the front **Left** and **Right** buttons together for about 0.7 seconds to switch it from any screen. See [Refresh modes](docs/crossdeck/refresh-modes.md).
+
+  - "Super" - The quickest, with the most ghosting. Text has no smooth edges.
+  - "Fast" - Quick, with a clean refresh every 20 pages.
+  - "Normal" (default) - Follows **Refresh Frequency** below.
+  - "Pristine" - A full refresh every time: slow, and without ghosting.
+
+- **Turbo** (X4 Pro only): Runs the panel faster than its rated timing, which may shorten its life and increase ghosting. The reader asks before it turns on, and turns it off again at every start.
+
 - **Sleep Screen**: Which sleep screen to display when the device sleeps:
   
-  - "Dark" (default) - The default dark Crosspoint logo sleep screen
+  - "Dark" (default) - The CrossDeck logo on a dark background
   - "Light" - The same default sleep screen, on a white background
   - "Custom" - Custom images from the SD card; see [Sleep Screen](#37-sleep-screen) below for more information
   - "Cover" - The book cover image
@@ -254,12 +330,12 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
   - "In Reader" - Show battery percentage everywhere except in reading mode
   - "Always" - Always hide battery percentage
 
-- **Refresh Frequency**: Choose a full refresh every 1, 5, 10, 15, or 30 pages to reduce ghosting. Select **Never** to turn off periodic full refreshes.
+- **Refresh Frequency**: With **Refresh** on Normal, choose a full refresh every 1, 5, 10, 15, or 30 pages to reduce ghosting. Select **Never** to turn off periodic full refreshes.
 
 - **UI Theme**: Set which UI theme to use:
   
-  - "Classic" - The original Crosspoint theme
-  - "Lyra" - The new theme for Crosspoint featuring rounded elements and menu icons
+  - "Classic" - The original CrossPoint theme
+  - "Lyra" - The newer CrossPoint theme, featuring rounded elements and menu icons
   - "Lyra Extended" - Lyra, but displays 3 books instead of 1 on the **[Home Screen](#31-home-screen)**
   - "RoundedRaff" - A rounded theme with additional visual styling
 
@@ -375,7 +451,9 @@ Side buttons, and Taps and gestures where supported by the device. See the
 
 - **Refresh Library** (**Settings → Library**): Rescan the SD card for books while preserving the arrival history of books already in the index.
 
-- **Check for updates**: Check for Crosspoint firmware updates over Wi-Fi. Firmware can also be updated without a USB connection by placing a `firmware.bin` file on the SD card. Neither option is available on the BOOX Picco, which is updated over USB. On the EEGO A4, installation progress updates in roughly 10% steps. The screen may flash once when the result appears.
+- **Kids Home**: Make the Home screen show only the apps tagged for children, with Settings below them to leave it again.
+
+- **Check for updates**: Install the newest CrossDeck release over Wi-Fi. It never installs CrossPoint. Firmware can also be updated without a USB connection: copy the `.bin` file for your reader to the SD card, open **SD Card Firmware Update**, and choose it. Neither option is available on the BOOX Picco, which is updated over USB. On the EEGO A4, installation progress updates in roughly 10% steps. The screen may flash once when the result appears.
 
 - **Plugins** (**Settings → Connectivity**): Enable or disable SD-card plugins. Clean installs start disabled; upgrades with existing plugins are kept enabled automatically. Disabling plugins leaves all plugin files on the SD card but stops plugin discovery and execution until they are enabled again.
   - Enabling plugins immediately adds **Plugins** to the Home screen, even when no plugins are installed yet. Sideloaded SD-card plugins work without Plugin Hub.
@@ -385,13 +463,13 @@ Side buttons, and Taps and gestures where supported by the device. See the
   - Plugins with web settings appear on the **Plugins** page of the web UI while **File Transfer** is running. Its link is hidden while plugins are disabled.
   - Plugin Hub is optional. Users who prefer manual installation can download it directly from [crosspoint-plugin-hub releases](https://github.com/crosspoint-reader/crosspoint-plugin-hub/releases) and copy/extract the `pluginhub` folder so it ends up at `/.crosspoint/plugins/pluginhub/`, `/plugins/pluginhub/`, or `/.plugins/pluginhub/`. Once installed, Plugin Hub appears as a normal entry under **Home → Plugins**.
 
-- **Language**: Set the UI language. CrossPoint supports 32 languages: English, Spanish, French, German, Czech, Brazilian Portuguese, European Portuguese, Russian, Swedish, Romanian, Catalan, Ukrainian, Belarusian, Italian, Polish, Finnish, Danish, Dutch, Turkish, Kazakh, Hungarian, Lithuanian, Slovenian, Valencian, Hebrew, Arabic, Slovak, Bosnian, Vietnamese, Norwegian Bokmål, Indonesian, and Orangutan.
+- **Language**: Set the UI language. CrossDeck supports 32 languages: English, Spanish, French, German, Czech, Brazilian Portuguese, European Portuguese, Russian, Swedish, Romanian, Catalan, Ukrainian, Belarusian, Italian, Polish, Finnish, Danish, Dutch, Turkish, Kazakh, Hungarian, Lithuanian, Slovenian, Valencian, Hebrew, Arabic, Slovak, Bosnian, Vietnamese, Norwegian Bokmål, Indonesian, and Orangutan. The screens CrossDeck adds, such as the store, are in English in every language for now.
 
 - **Manage Fonts**: Browse, download, and manage custom font families installed from the SD card. See [Custom Fonts (SD Card)](#38-custom-fonts-sd-card) for more information.
 
 #### 3.6.5 OPDS Servers (Multiple Libraries)
 
-CrossPoint supports saving multiple OPDS servers and switching between them when browsing catalogs. Browse them from **OPDS Browser** on the Home screen (plugin system off and a server saved), otherwise from **File Transfer -> OPDS Browser**.
+CrossDeck supports saving multiple OPDS servers and switching between them when browsing catalogs. Browse them from **OPDS Browser** on the Home screen (plugin system off and a server saved), otherwise from **File Transfer -> OPDS Browser**.
 
 1. Open **Settings -> Connectivity -> OPDS Servers**.
 
@@ -409,6 +487,7 @@ CrossPoint supports saving multiple OPDS servers and switching between them when
 
 Behavior notes:
 
+- Books are saved in `opds` inside your `Books` folder, unless you choose another **Download Folder** below the server list; see [Where Books Go](#354-where-books-go).
 - You can store up to 8 OPDS servers.
 - OPDS authentication supports HTTP Basic auth. If you use Calibre Content Server with authentication enabled, set it to Basic (not Digest).
 
@@ -437,26 +516,26 @@ Behavior notes:
 
 #### 3.6.7 KOReader Sync Quick Setup
 
-CrossPoint can sync reading progress with KOReader-compatible sync servers.
+CrossDeck can sync reading progress with KOReader-compatible sync servers.
 It also interoperates with KOReader apps/devices when they use the same server and credentials.
 
-**Server Type** controls which progress and metadata format CrossPoint sends:
+**Server Type** controls which progress and metadata format CrossDeck sends:
 
 - **CrossPoint** - For the default service or a self-hosted CrossPoint-compatible sync server. Sends standard KOReader progress plus CrossPoint's richer reading position when available.
 - **KoSync** - For standard KOReader Sync servers such as `sync.koreader.rocks` or `koreader/kosync`. Uses the strict standard payload without CrossPoint-specific rich position data.
-- **Other** - For custom servers that explicitly support CrossPoint's enhanced payload. Rich position is enabled, and when **Send Metadata** is on CrossPoint may also send recognized ISBN, ASIN, series name, and series index in addition to title/author metadata.
+- **Other** - For custom servers that explicitly support CrossPoint's enhanced payload. Rich position is enabled, and when **Send Metadata** is on CrossDeck may also send recognized ISBN, ASIN, series name, and series index in addition to title/author metadata.
 
 **Send Metadata** remains the privacy switch for bibliographic data. Turn it off if you want to sync progress without sending title, author, ISBN/ASIN, or series information.
 
 ##### Option A: CrossPoint Sync Server (`sync.crosspointreader.com`, default)
 
-When **Sync Server URL** is left empty, CrossPoint uses the free CrossPoint sync server at `https://sync.crosspointreader.com`. It speaks the standard KOReader sync protocol (so KOReader apps can use it too). CrossPoint records page starts as chapter-content offsets and sends the corresponding standard KOReader XPath, so devices with different fonts or layouts can return to the same text.
+When **Sync Server URL** is left empty, CrossDeck uses the free CrossPoint sync server at `https://sync.crosspointreader.com`. It speaks the standard KOReader sync protocol (so KOReader apps can use it too). CrossDeck records page starts as chapter-content offsets and sends the corresponding standard KOReader XPath, so devices with different fonts or layouts can return to the same text.
 
-1. On each CrossPoint device:
+1. On each CrossDeck device:
 
    - Go to **Settings -> Connectivity -> CrossPoint Sync**.
 
-   - Set **Username** and **Password** (enter the plain password; CrossPoint computes MD5 internally, and use the same values on all devices).
+   - Set **Username** and **Password** (enter the plain password; CrossDeck computes MD5 internally, and use the same values on all devices).
 
    - Leave **Sync Server URL** empty (or set it to `https://sync.crosspointreader.com`).
 
@@ -470,7 +549,7 @@ Accounts are per server. Existing `sync.koreader.rocks` credentials do not exist
 
 Use this if you already sync KOReader devices against the official public server.
 
-1. On each CrossPoint device:
+1. On each CrossDeck device:
 
    - Go to **Settings -> Connectivity -> CrossPoint Sync**.
 
@@ -537,7 +616,7 @@ curl -H "Accept: application/vnd.koreader.v1+json" "http://<server-ip>:17200/hea
 ```
 
 3. Register a user once.
-   CrossPoint authenticates against KOReader Sync (`koreader/kosync`) using an MD5 key, so register using the MD5 of your password:
+   CrossDeck authenticates against KOReader Sync (`koreader/kosync`) using an MD5 key, so register using the MD5 of your password:
 
 > [!WARNING]
 > Sending a reusable MD5-derived password over plain HTTP is insecure.
@@ -558,11 +637,11 @@ curl -i "http://<server-ip>:17200/users/create" \
 
 If this returns `HTTP 402` with `{"code":2002,"message":"Username is already registered."}`, the account already exists.
 
-4. On each CrossPoint device:
+4. On each CrossDeck device:
    
    - Go to **Settings -> Connectivity -> CrossPoint Sync**.
    
-   - Set **Username** and **Password** (enter the plain password; CrossPoint computes MD5 internally, and use the same values on all devices).
+   - Set **Username** and **Password** (enter the plain password; CrossDeck computes MD5 internally, and use the same values on all devices).
    
    - Set **Sync Server URL** to `http://<server-ip>:17200`.
 
@@ -579,10 +658,10 @@ Once any of the options above is set up, press **Confirm** while reading to open
 - **Sync Clippings** is off by default. Enable it only for a compatible CrossPoint Sync server; manual **Sync Progress** then uploads and downloads this book’s clippings too. Leave it off for ordinary KOSync servers.
 - With the server type set to **CrossPoint** or **Other**, manual **Sync Progress** also syncs this book's bookmarks and uploads your reading sessions, if the server offers these features. If it does not, or this step fails, progress sync still continues.
   - **Bookmarks:** each bookmark's position, text excerpt, and name are uploaded. Bookmarks added, renamed, or deleted on one device appear on your other devices after they sync.
-  - **Reading sessions:** CrossPoint records each reading session in `/.crosspoint/reading_sessions.jsonl` on the SD card, even before sync is set up, and never trims that file. Each line also stores the book's path and title, which are not uploaded. A sync uploads sessions the server does not have yet, up to 200 per sync, so a long history is uploaded over several syncs. Each session carries the book id, start time, active reading time, time zone offset, and an id that includes this device's hardware address. On readers with a clock chip, start times come from the same clock as the status bar. When the reader's clock is set, each upload also sends its current time, so a compatible server can adjust sessions recorded while that clock was running fast.
-- **Sync On Sleep** is off by default. When it is on and you put the device to sleep from an EPUB, CrossPoint joins a saved Wi-Fi network that is in range, preferring the last one you used (if the battery is at least 20%), and syncs that book after the sleep screen appears: bookmarks, reading sessions, clippings if enabled, and your position. Your position is uploaded only when the server is not further ahead; a further position on the server waits for a manual **Sync Progress**. Going to sleep takes a few seconds longer and uses more battery. If the network is not reachable, the device just sleeps.
+  - **Reading sessions:** CrossDeck records each reading session in `/.crosspoint/reading_sessions.jsonl` on the SD card, even before sync is set up, and never trims that file. Each line also stores the book's path and title, which are not uploaded. A sync uploads sessions the server does not have yet, up to 200 per sync, so a long history is uploaded over several syncs. Each session carries the book id, start time, active reading time, time zone offset, and an id that includes this device's hardware address. On readers with a clock chip, start times come from the same clock as the status bar. When the reader's clock is set, each upload also sends its current time, so a compatible server can adjust sessions recorded while that clock was running fast.
+- **Sync On Sleep** is off by default. When it is on and you put the device to sleep from an EPUB, CrossDeck joins a saved Wi-Fi network that is in range, preferring the last one you used (if the battery is at least 20%), and syncs that book after the sleep screen appears: bookmarks, reading sessions, clippings if enabled, and your position. Your position is uploaded only when the server is not further ahead; a further position on the server waits for a manual **Sync Progress**. Going to sleep takes a few seconds longer and uses more battery. If the network is not reachable, the device just sleeps.
 - With **Sync Behavior** set to **Ask every time**, choose **Apply Remote** to jump to remote progress or **Upload Local** to push current progress.
-- With **Sync Behavior** set to **Smart sync**, CrossPoint auto-resolves simple cases: upload when no remote progress exists, confirm and leave both unchanged when local and remote progress are already synchronized, upload when local progress is further ahead, or apply remote when remote progress is further ahead.
+- With **Sync Behavior** set to **Smart sync**, CrossDeck auto-resolves simple cases: upload when no remote progress exists, confirm and leave both unchanged when local and remote progress are already synchronized, upload when local progress is further ahead, or apply remote when remote progress is further ahead.
 
 ### 3.7 Sleep Screen
 
@@ -590,8 +669,8 @@ The **Sleep Screen** setting controls what is displayed when the device goes to 
 
 | Mode               | Behavior                                                                                                                     |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| **Dark** (default) | The CrossPoint logo on a dark background.                                                                                    |
-| **Light**          | The CrossPoint logo on a white background.                                                                                   |
+| **Dark** (default) | The CrossDeck logo on a dark background.                                                                                     |
+| **Light**          | The CrossDeck logo on a white background.                                                                                    |
 | **Custom**         | A custom image from the SD card (see below). Falls back to **Dark** if no custom image is found.                             |
 | **Cover**          | The cover of the currently open book. Falls back to **Dark** if no book is open.                                             |
 | **Cover + Custom** | The cover of the currently open book, shown only while actively reading. Falls back to **Custom** behavior when not reading. |
@@ -610,8 +689,11 @@ When using **Custom**, **Cover**, **Cover + Custom** or **Cover + Transparent**,
 
 To use custom sleep images, set the sleep screen mode to **Custom** or **Cover + Custom**, then place images on the SD card:
 
-- **Multiple Images (recommended):** Create a `.sleep` directory in the root of the SD card and place any number of `.bmp` images inside. One will be randomly selected each time the device sleeps. (A directory named `sleep` is also accepted as a fallback.)
-- **Single Image:** Place a file named `sleep.bmp` in the root directory. This takes priority over the `.sleep`/`sleep` directories.
+- **Many pictures that take turns:** Create a folder named `.sleep` (or `sleep`) at the top of the SD card and put any number of `.bmp` images inside. Each is shown once before any comes back.
+- **One picture, every time:** Name it `sleep.bmp` inside that folder.
+- **Above all others:** A `sleep.bmp` at the top of the card, outside every folder. The Cards app puts a loyalty card or badge here while you want it on the sleep screen.
+
+More about the order, and which pictures work, is in [Wallpapers](docs/crossdeck/wallpapers.md).
 
 Like book covers, custom images are scaled to the screen using **Sleep Screen Cover Mode**. The first sleep with a new image takes longer while it is converted.
 
@@ -622,7 +704,7 @@ To use transparent sleep overlays, set the sleep screen mode to **Transparent** 
 - **Multiple Images (recommended):** Create a `.sleep-overlay` directory in the root of the SD card and place any number of valid overlay `.bmp` or `.png` images inside. One will be randomly selected each time the device sleeps. A directory named `sleep-overlay` is also accepted as a fallback.
 - **Single Image:** Place `sleep-overlay.bmp` or `sleep-overlay.png` in the root directory. A root BMP takes priority over a root PNG, and both take priority over the `.sleep-overlay`/`sleep-overlay` directories.
 
-Transparent overlay files are intentionally separate from normal sleep images. Regular BMP formats supported by CrossPoint are accepted; white pixels leave the existing screen unchanged. For per-pixel alpha transparency, use a PNG with an alpha channel or a 32-bit BGRA BMP with both visible and non-opaque pixels. Opaque white pixels in alpha images erase the content behind them.
+Transparent overlay files are intentionally separate from normal sleep images. Regular BMP formats supported by CrossDeck are accepted; white pixels leave the existing screen unchanged. For per-pixel alpha transparency, use a PNG with an alpha channel or a 32-bit BGRA BMP with both visible and non-opaque pixels. Opaque white pixels in alpha images erase the content behind them.
 
 > [!TIP]
 > For best results:
@@ -643,7 +725,7 @@ the former built-in serif family. On upgrade, an existing Noto Serif selection
 uses `NotoSerif` if installed; otherwise, the reader switches to Noto Sans. After
 installing the family later, select it in **Settings → Reader → Font Family**.
 
-CrossPoint loads additional fonts from the SD card. Custom fonts can add Chinese, Japanese, Korean, and other scripts that the built-in reader fonts lack. If your device have external RAM, you can copy `.ttf`, `.otf`, and `.ttc` files directly. Otherwise, use `.cpfont` files made from those fonts. 
+CrossDeck loads additional fonts from the SD card. Custom fonts can add Chinese, Japanese, Korean, and other scripts that the built-in reader fonts lack. If your device have external RAM, you can copy `.ttf`, `.otf`, and `.ttc` files directly. Otherwise, use `.cpfont` files made from those fonts. 
 
 There are three ways to install fonts:
 
@@ -656,6 +738,38 @@ Once installed, custom fonts appear in **Settings → Reader → Font Family** a
 If the reader shows **Damaged font file**, a `.cpfont` file on the SD card is broken (for example, from an interrupted copy). The affected characters are drawn blank. Delete the font family's folder and install it again.
 
 See [docs/sd-card-fonts.md](./docs/sd-card-fonts.md) for full installation details and SD card folder structure.
+
+### 3.9 The Store, Games and Apps
+
+Apps and games are files on the SD card, not part of the firmware. The **Store** on the Home screen (or in its menu) adds and removes them:
+
+- **Browse Apps** lists every app, in tabs and numbered pages. It joins Wi-Fi by itself. Tap an app to read about it, then choose **Install**.
+- **Updates** lists the installed apps that have a newer version. You can update one, or all.
+- **Installed Apps** lists what is on the card. **Remove App** deletes an app and its saves.
+- **Catalogs** are the lists of apps the store reads. [CrossDeck Apps](https://hakarune.github.io/CrossDeck-apps/) is there from the start; you can add others or remove it.
+
+Installed apps are on the **Games**, **Apps** and **Kids** shelves, as icons or as a list. An app that your reader cannot run is grey in the store, with the reason.
+
+In an app, touch works where it makes sense and the buttons always do. **Back** goes back, and holding it for a second leaves any app at once. On the X4 Pro a Bluetooth gamepad or keyboard works in games as well.
+
+How each app works is in the [guide to the apps](https://hakarune.github.io/CrossDeck-apps/guide.html). Apps are not plugins: **Plugins** lists CrossPoint's plugins only.
+
+**Tools** has OPDS Browser, File Transfer, Calibre, USB drive and LocalSend in one place.
+
+### 3.10 What Is on the SD Card
+
+| Folder | What is in it |
+| ------ | ------------- |
+| `Books` | your books, in any folders you like; `opds` inside it has the books from OPDS |
+| `Read` | finished books, when **Move Finished Books to Read Folder** is on |
+| `.sleep` or `sleep` | wallpapers for the sleep screen |
+| `.fonts` or `fonts` | fonts you added |
+| `dictionaries` | dictionaries |
+| `plugins` | the installed apps and games, each with its saves in its own folder |
+| `.crosspoint` | settings, reading positions, bookmarks, clippings, stats, achievements and collections |
+| `.crossdeck` | the store's catalogs |
+
+To back up, or to move to a larger card, copy the **whole** card. The folders that begin with a dot are hidden on many computers: turn on hidden files first, or your reading positions and stats stay behind.
 
 ---
 
@@ -712,7 +826,7 @@ See [docs/dictionary.md](docs/dictionary.md) for supported formats, setup, and w
 
 ### Supported Languages
 
-CrossPoint renders text using the following Unicode character blocks, enabling support for a wide range of languages:
+CrossDeck renders text using the following Unicode character blocks, enabling support for a wide range of languages:
 
 * **Latin Script (Basic, Supplement, Extended-A/B):** Covers English, German, French, Spanish, Portuguese, Italian, Dutch, Swedish, Norwegian, Danish, Finnish, Polish, Czech, Hungarian, Romanian, Slovak, Slovenian, Turkish, Catalan, and others.
 * **Cyrillic Script (Standard and Extended):** Covers Russian, Ukrainian, Belarusian, Bulgarian, Serbian, Macedonian, Kazakh, Kyrgyz, Mongolian, and others.
@@ -775,7 +889,7 @@ Select **View Clippings** to browse saved excerpts for the current book. Press *
 
 Each book can store up to **1,024 clippings on ESP32-S3 devices** or **256 on ESP32-C3 devices**. These limits also apply to clippings downloaded through sync.
 
-The structured clipping store under `.crosspoint/clippings` keeps up to **4 KiB of UTF-8 text per clipping**. Longer selections must be shortened before saving. CrossPoint also appends up to **2,000 UTF-8 bytes** of each saved excerpt to `My Clippings.txt` in the root of the SD card, using Kindle-compatible formatting. If that export fails, the clipping remains saved and the message reports the export failure.
+The structured clipping store under `.crosspoint/clippings` keeps up to **4 KiB of UTF-8 text per clipping**. Longer selections must be shortened before saving. CrossDeck also appends up to **2,000 UTF-8 bytes** of each saved excerpt to `My Clippings.txt` in the root of the SD card, using Kindle-compatible formatting. If that export fails, the clipping remains saved and the message reports the export failure.
 
 Local book and folder moves carry clipping data with them. Deleting a local book removes its local clipping data; it does not delete already synced server copies or historical entries in `My Clippings.txt`. Deleting an individual clipping likewise leaves the text export untouched, but queues its server deletion for the next enabled manual sync. `My Clippings.txt` is an independent append-only export, not the source used to restore or sync highlights.
 
@@ -790,9 +904,9 @@ Please note that this firmware is currently in active development. The following
 
 ## 7. Troubleshooting Issues & Escaping Bootloop
 
-If an issue or crash is encountered while using Crosspoint, feel free to raise an issue ticket and attach the logs.
+If you run into a problem or a crash, [open an issue](https://github.com/hakarune/CrossDeck/issues) and attach the logs.
 
-**Crash reports on SD card:** After a crash, CrossPoint automatically saves a crash report to the SD card (no USB connection needed). Check the root of the SD card for a crash log file and include it with any bug report.
+**Crash reports on SD card:** After a crash, CrossDeck automatically saves a crash report to the SD card (no USB connection needed). Check the root of the SD card for a crash log file and include it with any bug report.
 
 **Serial monitor logs:** For more detailed debugging, connect the device to a computer and run the custom debugging monitor script (requires Python 3 with `pyserial`, `colorama`, and `matplotlib`; install via `pip3 install pyserial colorama matplotlib`):
 
@@ -841,6 +955,6 @@ If the affected book opens, select Delete Book Cache in the Reader Menu. This cl
 
 If the book does not open or the problem continues, use Settings → Reader → Clear Reading Cache. This clears all saved reading positions, but keeps bookmarks and clippings. It does not reset device configuration or startup state.
 
-If `settings.json` causes the problem, move only `/.crosspoint/settings.json` from the SD card to your computer. This resets device configuration to the defaults. If `state.json` causes the problem, move only `/.crosspoint/state.json` to your computer. This resets startup state, including which book CrossPoint opens on startup. Restart the device after you move the affected file.
+If `settings.json` causes the problem, move only `/.crosspoint/settings.json` from the SD card to your computer. This resets device configuration to the defaults. If `state.json` causes the problem, move only `/.crosspoint/state.json` to your computer. This resets startup state, including which book CrossDeck opens on startup. Restart the device after you move the affected file.
 
-Do not delete the `.crosspoint` directory. That folder also holds your bookmarks, clippings, and device settings.
+Do not delete the `.crosspoint` directory. That folder also holds your bookmarks, clippings, reading stats, collections, and device settings.

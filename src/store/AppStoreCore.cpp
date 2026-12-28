@@ -22,15 +22,6 @@ constexpr size_t MAX_TAGS = 32;
 constexpr size_t MAX_APPS = 512;
 constexpr size_t MAX_APP_JSON = 16 * 1024;
 
-std::string trimCopy(const char* s) {
-  if (!s) return {};
-  while (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r') ++s;
-  std::string out(s);
-  while (!out.empty() && (out.back() == ' ' || out.back() == '\t' || out.back() == '\n' || out.back() == '\r'))
-    out.pop_back();
-  return out;
-}
-
 bool readString(JsonVariantConst v, size_t maxLen, std::string& out, bool* present = nullptr) {
   if (present) *present = false;
   if (v.isNull() || v.isUnbound()) return true;

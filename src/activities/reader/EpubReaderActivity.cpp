@@ -13,6 +13,7 @@
 #include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <I18n.h>
+#include <LibraryBuilder.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <TrustedTime.h>
@@ -182,6 +183,9 @@ void moveFinishedBookToReadFolder(const std::string& srcPath, const std::string&
     LOG_ERR("ERS", "Failed to move finished book and clippings to '/Read' folder");
     return;
   }
+
+  // The Library and the Bookshelf would keep looking in the old place.
+  library::markLibraryIndexDirty();
 
   // Sidecars travel with the book: a protected book separated from its key no
   // longer opens, and sync reads the plugin metadata next to the book. A failed

@@ -29,6 +29,7 @@
 #include "components/icons/viewIcons.h"
 #include "fontIds.h"
 #include "util/BookCacheUtils.h"
+#include "util/LibraryIndexing.h"
 
 namespace fui = freeink::ui;
 
@@ -107,11 +108,8 @@ void LibraryListActivity::onEnter() {
   if (RECENT_BOOKS.pruneMissing()) RECENT_BOOKS.saveToFile();
 
   // Rebuild when the index is missing, invalid, or was built with the other
-  // metadata mode. Otherwise entering the screen stays instant.
-  const bool readMetadata = SETTINGS.libraryUseMetadata != 0;
-  const bool rebuildNeeded = library::isLibraryIndexDirty() || !index.open(library::libraryIndexPath()) ||
-                             index.header().metadataEnabled != readMetadata;
-  if (rebuildNeeded) {
+  // metadata mode or for other folders. Otherwise entering the screen stays instant.
+  if (!libraryindex::openCurrent(index)) {
     index.close();
     GUI.drawPopup(renderer, tr(STR_LIBRARY_REBUILDING));
     rebuildIndex();
@@ -136,7 +134,7 @@ void LibraryListActivity::onExit() {
 
 bool LibraryListActivity::rebuildIndex() {
   library::BuildStats stats;
-  const bool ok = library::buildLibraryIndex("/", stats, SETTINGS.libraryUseMetadata != 0);
+  const bool ok = libraryindex::rebuild(stats);
   if (!ok) {
     LOG_ERR("LIB", "index build failed");
     return false;

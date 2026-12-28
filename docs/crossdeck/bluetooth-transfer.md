@@ -11,7 +11,7 @@ File Transfer -> **Bluetooth** takes books from a phone or a computer without Wi
    or ChromeOS. Safari and Firefox have no Bluetooth for web pages, so iPhones and iPads cannot send.
 3. Choose books or drop them on the page, type the code, choose the reader in the browser's list.
 
-Books go to `/Books` on the card: EPUB, TXT, MD, XTC and XTCH, up to 512 MB each. While one arrives it is
+Books go to the card's `Books` folder, or to the top of the card when it has none: EPUB, TXT, MD, XTC and XTCH, up to 512 MB each. While one arrives it is
 `/.crossdeck/bluetooth.part`; it gets its name when it is complete and its checksum is right. A book with the same
 name is replaced only when you say so on the page. Nothing is kept of half a book, and a broken transfer starts again
 from the beginning.
@@ -23,7 +23,7 @@ piece. The Bluetooth page turner is off while the screen is open. The screen clo
 
 - The radio listens only while the screen is open, to one sender at a time.
 - A sender must know the code. It is new each time the screen opens, and five wrong ones lock the screen.
-- A sender can add and replace books in `/Books` and nothing else: names with folders in them, hidden files and other
+- A sender can add and replace books in that folder and nothing else: names with folders in them, hidden files and other
   kinds of files are refused.
 - The connection is **not encrypted**. Somebody nearby with a Bluetooth recorder can read the books and the code.
 

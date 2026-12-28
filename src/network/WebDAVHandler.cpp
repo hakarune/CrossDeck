@@ -555,6 +555,7 @@ void WebDAVHandler::handleMove(WebServer& s) {
 
   if (success) {
     if (!dstExists) sleepImageChanged(dstPath.c_str());
+    library::markLibraryIndexDirty();  // also for a folder, which takes its books along
     s.send(dstExists ? 204 : 201);
   } else {
     s.send(500, "text/plain", "Move failed");

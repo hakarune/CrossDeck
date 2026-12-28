@@ -1,27 +1,13 @@
-## Summary
+## What this changes
 
-* **What is the goal of this PR?** (e.g., Implements the new feature for file uploading.)
-* **What changes are included?**
+<!-- One or two sentences, and why. -->
 
-## Scope Check
+## Checked
 
-CrossPoint is intentionally narrow. See [SCOPE.md](../blob/main/SCOPE.md) and [ROADMAP.md](../blob/main/ROADMAP.md).
-Please confirm:
+- [ ] Builds for both: `pio run -e default` and `pio run -e x4pro`
+- [ ] The tests that cover it pass (see `docs/crossdeck/building.md`)
+- [ ] `python scripts/check_upstream.py` says 0 problems
+- [ ] Documents and `CHANGELOG.md` say what changed
+- [ ] For the app runtime: `docs/crossdeck/clean-room.md` was read and kept
 
-- [ ] I have read SCOPE.md and ROADMAP.md.
-- [ ] This PR is **not** a new built-in theme (themes are temporarily closed pending the move to SD-loaded themes).
-- [ ] This PR is **not** a new external network connector (sync engine, cloud storage, remote file access, etc.).
-- [ ] This PR is **not** an interactive app, writing tool, RSS/news/browser, media playback, or PDF feature.
-- [ ] The stock firmware does not already handle this well, **and** no other popular CrossPoint fork already does
-      (or, if one does, I explain why CrossPoint still needs it below).
-- [ ] If this PR touches `freeink-sdk/`, `lib/hal/`, the bootloader, OTA, or recovery code, I have coordinated with
-      the relevant maintainer.
-
-**If this PR was opened against the previous (broader) scope and was already in flight under Phase 0, link the
-relevant Discussion or issue so reviewers can see the history.**
-
-## Additional Context
-
-* Add any other information that might be helpful for the reviewer (e.g., performance implications, potential risks,
-  specific areas to focus on).
-* Memory / flash impact, if known.
+Tried on: <!-- X4 Pro, X4, X3, an emulator, or not tried on a reader -->

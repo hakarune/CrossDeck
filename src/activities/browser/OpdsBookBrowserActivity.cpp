@@ -34,6 +34,7 @@
 #include "fontIds.h"
 #include "network/HttpDownloader.h"
 #include "network/LcpDevice.h"
+#include "util/BookFolders.h"
 #include "util/BookCacheUtils.h"
 #include "util/OpdsFeedError.h"
 #include "util/OpdsFilename.h"
@@ -526,15 +527,13 @@ void OpdsBookBrowserActivity::onBackButton() { navigateBack(); }
 
 // SD destination from the configured download folder + filename format.
 std::string OpdsBookBrowserActivity::downloadDestination(const OpdsEntry& book) const {
-  // opdsDownloadFolder is already a null-terminated char[64]; use it directly —
-  // no std::string copy. exists()/mkdir() take const char*.
-  const char* folder = SETTINGS.opdsDownloadFolder;  // "" => SD root
-  bool haveFolder = folder[0] != '\0';
-  if (haveFolder && !Storage.exists(folder) && !Storage.mkdir(folder)) {
+  const std::string folder = bookfolders::opds();  // "" => SD root
+  bool haveFolder = !folder.empty();
+  if (haveFolder && !Storage.exists(folder.c_str()) && !Storage.mkdir(folder.c_str())) {
     // exists()-guard first: mkdir's return-on-existing is unconfirmed, and every
     // existing caller checks exists() before mkdir. On real failure, fall back
     // to SD root so the download is never lost.
-    LOG_ERR("OPDS", "mkdir failed for %s, using SD root", folder);
+    LOG_ERR("OPDS", "mkdir failed for %s, using SD root", folder.c_str());
     haveFolder = false;
   }
   // Titles are unbounded (a fixed char[] would truncate). Cold path (a

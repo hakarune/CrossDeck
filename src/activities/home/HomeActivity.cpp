@@ -34,6 +34,7 @@
 #include "activities/deck/DeckAppActivity.h"
 #endif
 #include "util/BookProgress.h"
+#include "util/LibraryIndexing.h"
 
 int HomeActivity::getMenuItemCount() const {
   if (kidsHomeMode) return static_cast<int>(kidsApps.size()) + 1;  // apps + Settings
@@ -139,11 +140,11 @@ void HomeActivity::fillCoverGridFromLibrary() {
   }
   auto& index = reader->index;
   auto& record = reader->record;
-  if (!index.open(library::libraryIndexPath())) {
+  if (!libraryindex::openCurrent(index)) {
     index.close();
     GUI.drawPopup(renderer, tr(STR_LIBRARY_REBUILDING));
     library::BuildStats stats;
-    if (!library::buildLibraryIndex("/", stats, SETTINGS.libraryUseMetadata != 0) ||
+    if (!libraryindex::rebuild(stats) ||
         !index.open(library::libraryIndexPath())) {
       LOG_ERR("HOME", "Cannot populate cover grid from library");
       return;

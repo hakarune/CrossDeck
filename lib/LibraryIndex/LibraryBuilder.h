@@ -56,6 +56,7 @@ struct BuildStats {
   bool indexReplaced = false;
   bool ranksDegraded = false;
   bool dedupDegraded = false;
+  bool bookFoldersOnly = false;  // as asked for, also when the card has no /Books
 };
 
 // Walk `rootPath`, write `/.crosspoint/library.idx`, and report what happened.
@@ -66,7 +67,12 @@ struct BuildStats {
 // book over its filename. It reads an existing cache when available; otherwise
 // it stops the normal EPUB parser at the end of <metadata>, before the manifest,
 // without building the reader's spine, TOC, CSS, or section caches.
-bool buildLibraryIndex(const char* rootPath, BuildStats& stats, bool readMetadata = false);
+// `bookFoldersOnly` lists the books in /Books, in /Read, in `downloadFolder`
+// and those lying loose at the root, and leaves every other folder alone. A
+// card without a /Books folder is still walked whole: its owner keeps books
+// some other way.
+bool buildLibraryIndex(const char* rootPath, BuildStats& stats, bool readMetadata = false, bool bookFoldersOnly = false,
+                       std::string_view downloadFolder = {});
 
 // Live index path, shared by the builder and activity.
 const char* libraryIndexPath();
@@ -75,6 +81,10 @@ const char* libraryIndexPath();
 // entry rebuilds it through the normal reconciliation path.
 bool markLibraryIndexDirty();
 bool isLibraryIndexDirty();
+
+// To call after a file was moved, renamed or deleted: marks the index stale
+// when the path is one the Library may list.
+void libraryFileChanged(std::string_view path);
 
 // Whether `path` passes the walk's filter: a book extension, and no hidden,
 // system, or root-level generated file. Bare names are treated as root files.

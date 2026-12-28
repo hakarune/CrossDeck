@@ -50,6 +50,7 @@ against newer firmware degrades gracefully on older firmware.
 | `reader.exit`     | The reader is left (home, sleep, another activity)     | `book`, `percent`, `end_percent`     |
 | `reader.session`  | An active-reading summary is flushed before sleep/exit | fields documented below              |
 | `book.downloaded` | An on-device catalog download completed                | `path`, `title`, `plugin`            |
+| `reader.end`      | The end of a book is reached (CrossDeck, for apps only) | see [the app runtime](runtime/spec.md) |
 | `sleep.enter`     | The device begins entering deep sleep                  | `book`, `percent`, `end_percent` when sleeping out of a reader, else none |
 
 `percent` and `end_percent` are whole-book progress, 0-100, sent as strings

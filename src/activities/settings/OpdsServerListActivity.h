@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include <vector>
 
 #include "activities/UiListActivity.h"
@@ -37,6 +38,7 @@ class OpdsServerListActivity final : public UiListActivity {
   // folder/format rows' live subtitle is refreshed in place by buildScreen().
   std::vector<freeink::ui::ListItem> rowItems_;
   void rebuildRowItems();
+  std::string downloadFolder_;  // where books go now; empty is the top of the card
 
   int getItemCount() const;
   void handleSelection();

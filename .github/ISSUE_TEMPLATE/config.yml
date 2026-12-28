@@ -1,13 +1,8 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
-  - name: Scope or Roadmap Question (start here if unsure)
-    url: https://github.com/hakarune/CrossDeck/discussions
-    about: |
-      Not sure if your idea fits CrossPoint's scope? Start a Discussion before filing an issue.
-      See SCOPE.md and ROADMAP.md for what is in, out, and currently paused.
-  - name: Read the Scope document
-    url: https://github.com/hakarune/CrossDeck/blob/main/SCOPE.md
-    about: The authoritative list of what CrossPoint will and will not accept.
-  - name: Read the Roadmap
-    url: https://github.com/hakarune/CrossDeck/blob/main/ROADMAP.md
-    about: Current phase, what is being closed out, and what comes next.
+  - name: User guide
+    url: https://github.com/hakarune/CrossDeck/blob/main/USER_GUIDE.md
+    about: How the reader, the store and the apps work, and what to do when something goes wrong.
+  - name: Problems with one app or game
+    url: https://github.com/hakarune/CrossDeck-apps/issues
+    about: The apps in the store have their own repository.
