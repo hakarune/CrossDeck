@@ -41,7 +41,7 @@ struct PageResult {
 };
 
 struct ClippingResult {
-  enum class Action : uint8_t { Clip, Lookup, Bookmark, Note };
+  enum class Action : uint8_t { Clip, Lookup, Bookmark, Note, Find };
   Action action = Action::Clip;
   std::string text;
   uint16_t startPageOffset = 0;
@@ -66,6 +66,8 @@ struct ProgressChangeResult {
   // Preferred over xpath/percentage on resolution: it is immune to re-pagination.
   bool hasVisibleTextOffset = false;
   uint32_t visibleTextOffset = 0;
+  // Where the words found end, when it is a place a search found; the page marks them.
+  uint32_t visibleTextEnd = 0;
 };
 
 enum class NetworkMode;

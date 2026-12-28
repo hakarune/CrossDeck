@@ -334,6 +334,7 @@ struct EpubReaderActivity {
   struct Section { int currentPage = 0, pageCount = 1; } sectionData;
   Section* section = &sectionData;
   int currentSpineIndex = 0, buildViewportWidth = 480, buildViewportHeight = 800;
+  struct FoundWords { int spine = -1; uint32_t start = 0, end = 0; } foundWords;
   int clippingAtPoint(const Page&, int, int) const;
   bool drawClippingHighlights(const Page&, int, int, int, int = -1) const;
 };
@@ -598,6 +599,14 @@ int main() {
     savedClippings.clipping = byOffset;
     savedClippings.clipping.startOffset = 10;
     savedClippings.clipping.endOffset = 13;
+    activity.renderer.fills.clear();
+    assert(!reader.drawClippingHighlights(*activity.pages[0], 0, 0, 0));
+    assert(activity.renderer.fills.empty());
+    // Words a search found are marked in their own chapter only.
+    reader.foundWords = {0, 1, 2};
+    assert(reader.drawClippingHighlights(*activity.pages[0], 0, 0, 0));
+    assert(activity.renderer.fills.size() == 1);
+    reader.foundWords.spine = 1;
     activity.renderer.fills.clear();
     assert(!reader.drawClippingHighlights(*activity.pages[0], 0, 0, 0));
     assert(activity.renderer.fills.empty());

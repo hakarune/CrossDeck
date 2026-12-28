@@ -20,6 +20,19 @@ class GfxRenderer {
   int physicalHeight = 480;
   unsigned placeholders = 0;
 
+  void beginStripTarget(uint8_t* scratch, const int y, const int count) {
+    page = target;
+    pageOriginY = originY;
+    pageRows = rows;
+    target = scratch;
+    originY = y;
+    rows = count;
+  }
+  void endStripTarget() {
+    target = page;
+    originY = pageOriginY;
+    rows = pageRows;
+  }
   uint8_t* getWriteTarget() const { return target; }
   int getWriteOriginY() const { return originY; }
   int getWriteRows() const { return rows; }
@@ -40,4 +53,9 @@ class GfxRenderer {
   bool glyphIntersectsStrip(int, int, int, int) const { return true; }
   void preserveImagePolarity(int, int, int, int) {}
   void fillRect(int, int, int, int, bool) { ++placeholders; }
+
+ private:
+  uint8_t* page = nullptr;
+  int pageOriginY = 0;
+  int pageRows = 0;
 };

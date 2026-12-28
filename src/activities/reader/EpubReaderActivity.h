@@ -155,6 +155,13 @@ class EpubReaderActivity final : public ReaderActivity {
   static constexpr int MAX_FOOTNOTE_DEPTH = 3;
   SavedPosition savedPositions[MAX_FOOTNOTE_DEPTH] = {};
   int footnoteDepth = 0;
+  std::string lastSearch;
+  // The words a search led to, marked on their page until Back or the next search.
+  struct FoundWords {
+    int spine = -1;
+    uint32_t start = 0;
+    uint32_t end = 0;
+  } foundWords;
   // The back-stack outlives the reader (sleep, home) in links.bin so Back
   // still returns to where a followed link was tapped.
   void saveLinkStack() const;
@@ -197,6 +204,15 @@ class EpubReaderActivity final : public ReaderActivity {
   bool handleRecapInput();
 
   static constexpr int BUILD_PAGES_PER_CHUNK = 8;
+  // Near the end of a chapter the next one is laid out in idle moments, so turning into it is quick.
+  static constexpr int AHEAD_START_PAGES = 15;
+  static constexpr unsigned long AHEAD_QUIET_MS = 1000;
+  // Room for the parser and the unzip window beside a page render.
+  static constexpr size_t AHEAD_MIN_FREE_HEAP = 80 * 1024;
+  static constexpr size_t AHEAD_MIN_MAX_ALLOC = 48 * 1024;
+  bool nextChapterTick();
+  // Decodes the pictures of the page after this one, on the render task once this one is shown.
+  void prepareNextPictures(int marginLeft, int marginTop);
   static constexpr int BACKGROUND_BUILD_PAGES_PER_TICK = 2;
   static constexpr size_t BACKGROUND_BUILD_MIN_FREE_HEAP = 32 * 1024;
   static constexpr size_t BACKGROUND_BUILD_MIN_MAX_ALLOC = 16 * 1024;
@@ -276,6 +292,11 @@ class EpubReaderActivity final : public ReaderActivity {
   int clippingAtPoint(const Page& page, int x, int y) const;
   // `clipping`: the highlight to start on, with what can be done with it.
   void openNotes(bool reopenMenuOnCancel, int clipping = -1);
+  // Search inside the book; with `before`, for the words selected there and only up to them.
+  void openSearch(const ClippingResult* before = nullptr);
+  // Gives a child screen the memory of the section; the page comes back from the cache.
+  void releaseSection();
+  void savePosition();
   void releasePages() override { section.reset(); }
   int highlightCount() const override { return static_cast<int>(CLIPPINGS.clippingCount()); }
   void openNotesFromEnd() override { openNotes(false); }

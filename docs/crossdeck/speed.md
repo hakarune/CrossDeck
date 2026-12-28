@@ -202,3 +202,31 @@ pair drawing code; the `x4pro` build already had it. Both boards build.
    rules, lists and clipping highlights must look identical in Normal mode.
 3. On the X4 Pro, confirm the existing text page path still logs
    `Page render (tiled async)` and image pages still look the same.
+
+## Version 1.3.0
+
+From the reader's own log in an emulator that keeps the panel's timing, with the same
+test books before and after. A real reader has not been measured yet.
+
+| | 1.2.0 | 1.3.0 |
+| --- | --- | --- |
+| X4 Pro: open a book read before | about 2.7 s | about 1.1 s |
+| X4 Pro: turn a page | 640 ms | 606 ms |
+| X4: turn a page | 830 ms | 772 ms |
+| X4: turn onto a page with a picture | 1723 ms | 1114 ms |
+
+The panel's own refresh is most of what is left: about 485 ms of a turn on the X4 Pro and
+570 ms on the X4.
+
+- **Opening, X4 Pro.** The first page took a full refresh (1.3 s) and then the text
+  pass. Over a screen whose contents are known, the clean text pass alone (0.75 s)
+  drives every pixel both ways.
+- **Opening, both.** A cached book no longer reads its whole style sheet, and the first
+  page of a new chapter is shown as soon as it is laid out.
+- **The next chapter** is laid out in idle moments once 15 pages or fewer are left, and
+  is stopped by any key.
+- **Pictures** of the next page are decoded into the picture cache after a turn.
+- **Turning, X4 Pro.** The panel's memory is put back to the black and white page only
+  when something other than a page of text comes next.
+- **Turning, X4.** Part of the grey picture is drawn while the first refresh runs, and
+  greys are skipped when another turn is already waiting.

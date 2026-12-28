@@ -157,6 +157,17 @@ TEST_F(ImageCacheReplayTest, ReplaysSplitCacheRowFromRamAndAfterSecondChunkOom) 
   expectCache(cache);
 }
 
+TEST_F(ImageCacheReplayTest, PreparedPictureIsTheSameAndLeavesThePageAlone) {
+  FileTest::files["image.png"] = {std::begin(INDEXED_PNG), std::end(INDEXED_PNG)};
+  const auto level = [&](int x, int y) { return dither(SHADES[(x + y) % 4], x, y); };
+  ImageBlock block("image.png", "", WIDTH, HEIGHT);
+  block.prepare(renderer, config.x, config.y);
+  EXPECT_EQ(frame, initialFrame());
+  expectCache(expectedCache(level));
+  block.render(renderer, config.x, config.y);
+  EXPECT_EQ(frame, expectedFrame(level));
+}
+
 TEST_F(ImageCacheReplayTest, StreamedReadsEndOnFramebufferByteBoundaries) {
   config.maxWidth = 193;
   config.maxHeight = 337;

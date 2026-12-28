@@ -1,6 +1,6 @@
 # CrossDeck status
 
-Version 1.2.0, 2026-12-28. What changed in each version is in the
+Version 1.3.0, 2026-12-28. What changed in each version is in the
 [changelog](../../CHANGELOG.md).
 
 ## Where it stands
@@ -18,6 +18,7 @@ These have not been used on any real reader yet:
 | [Books from LocalSend](localsend.md) | the transfer on a computer, against a sender that behaves like the LocalSend app; the screen in an emulator |
 | [Books over Bluetooth](bluetooth-transfer.md) | the transfer rules and the sending page on a computer; not the radio |
 | [Time left, the recap, notes and the end of a book](../../USER_GUIDE.md#time-left-in-the-chapter) | all of it in an emulator, as an X4 Pro and as an X3 |
+| [Search in a book](../../USER_GUIDE.md#search-in-a-book), and 1.3.0's [faster opening and page turns](speed.md#version-130) | in an emulator, as an X4 Pro and as an X4 |
 | Gamepads, keyboards and remotes outside a book | which button does what, on a computer; not a real device |
 
 What to try, and how, is in [device-tests.md](device-tests.md).

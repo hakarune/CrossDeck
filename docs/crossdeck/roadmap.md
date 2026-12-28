@@ -23,12 +23,14 @@ is finished is in the [changelog](../../CHANGELOG.md).
 | The store | [catalogs, packages, icons](app-store.md) |
 | Shelves and Home | Games, Apps, Kids, Tools, and [three home screens](home-screens.md) |
 | Apps | every app and game of CrossRetro's shelf except the emulators and the Z-machine, and three new ones |
-| Reading | time left in the chapter, *Last time you were here*, notes, and the end of a book |
+| Reading | time left in the chapter, *Last time you were here*, notes, the end of a book, and search inside one |
 | Books without a cable | [Bluetooth](bluetooth-transfer.md) and [LocalSend](localsend.md) |
 
 ## Next
 
-- Search inside a book.
+- The speed of everything outside the page: starting up, Home, menus, the store and
+  apps. A first find: on the X4 Pro the reader's toolbar and the selection buttons
+  wait for a 1.3 second cleaning refresh, where a fast one takes half a second.
 - The [tests on a reader](device-tests.md), on the X4 and X3 above all.
 - Measure stock firmware against CrossDeck on the same reader, as
   [speed.md](speed.md) describes. The table there is still empty.

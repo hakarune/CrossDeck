@@ -302,6 +302,16 @@ void Page::renderImages(GfxRenderer& renderer, const int fontId, const int xOffs
                              [](const PageElement& element) { return element.getTag() == TAG_PageImage; });
 }
 
+void Page::prepareImages(GfxRenderer& renderer, const int xOffset, const int yOffset) const {
+  for (const auto& element : elements) {
+    if (element->getTag() != TAG_PageImage) continue;
+    const auto& image = static_cast<const PageImage&>(*element);
+    if (image.getImageBlock().needsDecode()) {
+      image.getImageBlock().prepare(renderer, image.xPos + xOffset, image.yPos + yOffset);
+    }
+  }
+}
+
 void Page::renderWithImagePlaceholders(GfxRenderer& renderer, const int fontId, const int xOffset,
                                        const int yOffset) const {
   renderBoxBackgrounds(elements, renderer, xOffset, yOffset);

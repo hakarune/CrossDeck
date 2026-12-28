@@ -205,6 +205,12 @@ features are at the top. What is known to be wrong is in [status.md](status.md).
   the app within a few seconds, asks before the first book, takes several at once,
   and says so when one is there already. Cancel on the phone in the middle: no
   half book on the card.
+- Search in Book: look for a name on both boards; open a place, check that the word is
+  marked, and go Back. On the X4 Pro hold a name and choose Find.
+- Opening and turning (1.3.0): on the X4 Pro, open a book from Home and check that the
+  first page has no trace of Home, then open the toolbar and go Home from the page and
+  look for ghosts. On both, turn into a new chapter and onto a page with a picture:
+  neither should take longer than a page of text, but for the picture itself.
 - Home: Check the classic Home menu scrolls with the new
   rows on 480x800 and check the Cover Grid theme still opens its five tabs.
 - Apps: build `CrossDeck-apps` with `make`, copy `build/<app>/app.bin` and

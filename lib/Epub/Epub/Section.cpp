@@ -325,6 +325,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const std::function<void(
     LOG_ERR("SCT", "startBuild called while a build is already active");
     return false;
   }
+  next_.reset();  // the two would share one CSS parser
   // Reclaim rebuildable font caches before CSS and layout allocations.
   if (auto* fontCache = renderer.getFontCacheManager()) {
     fontCache->releaseSdFontCaches();
@@ -457,7 +458,9 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const std::function<void(
         return false;
       }
       if (cacheResult == CssParser::CacheLoadResult::Invalid) {
+        // Opening a book only looks at the header; without the file the next open parses the styles again.
         LOG_ERR("SCT", "Failed to load CSS from cache");
+        ctx->cssParser->deleteCache();
       }
     }
   }
@@ -542,6 +545,62 @@ bool Section::buildSomeMore(const int maxPages, bool (*yieldNow)()) {
       return true;
     }
   }
+}
+
+bool Section::cacheHtml(bool (*yieldNow)()) {
+  struct Sink final : Print {
+    HalFile& out;
+    bool (*yieldNow)();
+    bool stopped = false;
+    Sink(HalFile& out, bool (*yieldNow)()) : out(out), yieldNow(yieldNow) {}
+    size_t write(const uint8_t b) override { return write(&b, 1); }
+    size_t write(const uint8_t* data, const size_t size) override {
+      if (yieldNow && yieldNow()) stopped = true;
+      return stopped ? 0 : out.write(data, size);
+    }
+  };
+  const std::string htmlDir = epub->getCachePath() + "/html";
+  const std::string tmpPath = htmlDir + "/.tmp_" + std::to_string(spineIndex) + ".html";
+  Storage.mkdir(htmlDir.c_str());
+  HalFile tmp;
+  if (!Storage.openFileForWrite("SCT", tmpPath, tmp)) return false;
+  Sink sink(tmp, yieldNow);
+  const bool done = epub->readItemContentsToStream(epub->getSpineItem(spineIndex).href, sink, 8192);
+  tmp.close();
+  if (done && !sink.stopped && Storage.rename(tmpPath.c_str(), htmlCachePath().c_str())) return true;
+  Storage.remove(tmpPath.c_str());
+  return false;
+}
+
+bool Section::stepAhead(const ReaderRenderSpec& spec, const int maxPages, bool (*yieldNow)()) {
+  if (aheadDone_ || build_) return false;
+  if (!next_) {
+    if (spineIndex + 1 >= epub->getSpineItemsCount()) {
+      stopAhead();
+      return false;
+    }
+    next_ = makeUniqueNoThrow<Section>(epub, spineIndex + 1, renderer);
+    // A long enough part from an earlier visit will do: the reader builds on from there.
+    if (!next_ || (next_->loadSectionFile(spec) && (!next_->partial_ || next_->pageCount >= AHEAD_ENOUGH_PAGES))) {
+      stopAhead();
+      return false;
+    }
+    return true;
+  }
+  if (!next_->build_) {
+    if (!next_->hasHtmlCache()) {
+      if (next_->cacheHtml(yieldNow) || (yieldNow && yieldNow())) return true;
+      stopAhead();
+      return false;
+    }
+    if (next_->startBuild(spec)) return true;
+  } else if (next_->buildSomeMore(maxPages, yieldNow) && !next_->buildComplete_) {
+    return true;
+  }
+  // Finished, or failed: then the reader tries again, and says so, when it gets there.
+  LOG_DBG("SCT", "Next section %d: %u pages ready", spineIndex + 1, next_->pageCount);
+  stopAhead();
+  return false;
 }
 
 std::string Section::htmlCachePath() const {

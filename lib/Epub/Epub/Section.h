@@ -57,6 +57,11 @@ class Section {
     uint32_t smoothedAtConsumed = 0;
   };
   std::unique_ptr<BuildContext> build_;
+  // The next spine item, laid out while this one is read (stepAhead). Owned here so that every
+  // path that lets go of this section also saves what the next one has so far.
+  std::unique_ptr<Section> next_;
+  bool aheadDone_ = false;
+  static constexpr uint16_t AHEAD_ENOUGH_PAGES = 20;
   bool buildComplete_ = false;
   // Pages laid out by the active build (== build_->lut.size()). Distinct from pageCount,
   // which is the pages *available to read* and also counts a loaded partial file's pages.
@@ -81,6 +86,9 @@ class Section {
   // the partially-written tmp .bin without disturbing the build's write cursor.
   std::unique_ptr<Page> loadPageDuringBuild(int page);
   bool openAnchorMap(HalFile& anchorFile, uint16_t& count) const;
+  // Unzip this spine item's HTML into the book's cache, where startBuild() finds it. False when it
+  // failed or yieldNow asked for the caller back; nothing is left behind then.
+  bool cacheHtml(bool (*yieldNow)());
 
  public:
   uint16_t pageCount = 0;
@@ -106,6 +114,17 @@ class Section {
   // lay out and write several pages); true ends the call early so the caller can serve input.
   // The next call resumes where this one left off.
   bool buildSomeMore(int maxPages, bool (*yieldNow)() = nullptr);
+  // One short step of laying out the next spine item, so that turning into it finds its pages ready.
+  // For idle time only, once this section is complete. False once there is nothing left to do.
+  bool stepAhead(const ReaderRenderSpec& spec, int maxPages, bool (*yieldNow)());
+  bool aheadDone() const { return aheadDone_; }
+  // A parser for the next spine item is holding memory.
+  bool isBuildingAhead() const { return next_ && next_->isBuilding(); }
+  // Let go of that memory; the pages made so far are kept on the card.
+  void stopAhead() {
+    next_.reset();
+    aheadDone_ = true;
+  }
   bool isBuilding() const { return static_cast<bool>(build_); }
   bool isBuildComplete() const { return buildComplete_; }
   // Best-known total page count: the exact pageCount once finalized, or a smoothed byte-based

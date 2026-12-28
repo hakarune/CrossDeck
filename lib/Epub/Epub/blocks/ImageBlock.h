@@ -38,10 +38,15 @@ class ImageBlock final : public Block {
   bool isEmpty() override { return false; }
 
   void render(GfxRenderer& renderer, const int x, const int y);
+  // Decode into the pixel cache for a later render() at the same place. The framebuffer is not touched.
+  void prepare(GfxRenderer& renderer, int x, int y) const;
   bool serialize(HalFile& file);
   static std::unique_ptr<ImageBlock> deserialize(HalFile& file);
 
  private:
+  // Decodes to the renderer's current target and writes the pixel cache.
+  bool decode(GfxRenderer& renderer, int x, int y) const;
+
   std::string imagePath;
   std::string srcPath;  // book-internal source href; empty once known-extracted
   int16_t width;

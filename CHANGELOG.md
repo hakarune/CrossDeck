@@ -3,6 +3,27 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
+## 1.3.0 (2026-12-28)
+
+**New**
+
+- **Search in Book**, in the reader menu: every place some words are, with the text
+  around them and the chapter. The words are marked on the page, and Back returns to
+  where you were reading.
+- Forgot who someone is? On a touchscreen, hold the name and choose **Find**: the
+  places it came up before, and nothing from further on.
+
+**Faster**
+
+- Books open sooner, above all on the X4 Pro, where an opened book is on the screen
+  in about a second instead of nearly three.
+- The next chapter is prepared while you read the end of this one, so turning into it
+  takes as long as any other page.
+- Pictures on the next page are prepared too. On the X4 such a page took 1.7 seconds
+  and now takes 1.1.
+- Every page turn is a little shorter on both. [Measured](docs/crossdeck/speed.md#version-130)
+  in an emulator.
+
 ## 1.2.0 (2026-12-28)
 
 **New**
