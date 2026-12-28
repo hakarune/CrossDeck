@@ -50,9 +50,6 @@ class HomeActivity final : public Activity {
   bool hasShelfGames = false;
   bool hasShelfApps = false;
   bool hasShelfKids = false;
-  // Kids Home: only apps tagged kids fill the whole Home screen.
-  bool kidsHomeMode = false;
-  std::vector<homemenu::ShelfApp> kidsApps;
   // The menu below the cover: selectorIndex of its first row, its place, rows.
   int menuBase() const;
   Rect menuRect() const;
@@ -64,7 +61,6 @@ class HomeActivity final : public Activity {
   HomeMenuItem indexToMenuItem(int idx) const;
   void buildMenuEntries();
   void loadShelfApps();
-  void activateKidsSelection();
   void onRecentBookSelected(const std::string& path);
   void onFileBrowserOpen();
   void onLibraryOpen();

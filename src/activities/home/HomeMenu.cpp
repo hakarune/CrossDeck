@@ -20,15 +20,13 @@ homemenu::Shelves homemenu::loadShelves(const bool hasTouch) {
   const bool psram = false;
 #endif
   // Home shows only which shelves there are, so it need not look at every app.
-  // Kids Home lists its apps.
-  const bool all = SETTINGS.kidsHome != 0;
   appstore::visitInstalledApps([&](appstore::InstalledApp&& app) {
     std::string reason;
     if (!appstore::isCompatible(app, hasTouch, buttons, psram, appstore::RUNTIME_VERSION, reason)) return true;
     if (appstore::onShelf(app.tags, "game")) shelves.games = true;
     if (appstore::onShelf(app.tags, "app")) shelves.apps = true;
-    if (appstore::onShelf(app.tags, "kids")) shelves.kids.push_back(ShelfApp{app.title, app.dir});
-    return all || !shelves.games || !shelves.apps || shelves.kids.empty();
+    if (appstore::onShelf(app.tags, "kids")) shelves.kids = true;
+    return !shelves.games || !shelves.apps || !shelves.kids;
   });
   LOG_DBG("HOME", "Shelves found in %lu ms", millis() - start);
   return shelves;
@@ -38,7 +36,7 @@ std::vector<HomeMenuItem> homemenu::menuItems(const Shelves& shelves) {
   std::vector<HomeMenuItem> items = {HomeMenuItem::LIBRARY, HomeMenuItem::FILE_BROWSER};
   if (shelves.games) items.push_back(HomeMenuItem::SHELF_GAMES);
   if (shelves.apps) items.push_back(HomeMenuItem::SHELF_APPS);
-  if (!shelves.kids.empty()) items.push_back(HomeMenuItem::SHELF_KIDS);
+  if (shelves.kids) items.push_back(HomeMenuItem::SHELF_KIDS);
   items.push_back(HomeMenuItem::STORE);
   if (SETTINGS.pluginsEnabled) items.push_back(HomeMenuItem::PLUGINS);
   if (OPDS_STORE.hasServers()) items.push_back(HomeMenuItem::OPDS_BROWSER);

@@ -529,7 +529,11 @@ void StoreListActivity::loadIcons(const int first, const int count, const bool s
   for (int i = 0; i < count; ++i) {
     std::string folder;
     const std::string* id = rowApp(first + i, folder);
-    if (!id || !icons_.load(*id, folder, bits)) continue;
+    if (const uint8_t* const own = id ? nullptr : rowPicture(first + i)) {
+      std::memcpy(bits, own, appstore::ICON_BYTES);
+    } else if (!id || !icons_.load(*id, folder, bits)) {
+      continue;
+    }
     uint8_t* const at = pageIcons_.get() + static_cast<size_t>(i) * bytes;
     if (small) {
       appstore::halveIcon(bits, at);
@@ -664,7 +668,7 @@ void StoreListActivity::buildListScreen(UiScreen& screen) {
   bool haveApps = false;
   for (int i = 0; i < count; ++i) {
     std::string folder;
-    const bool isApp = rowApp(i, folder) != nullptr;
+    const bool isApp = rowApp(i, folder) != nullptr || rowPicture(i) != nullptr;
     rows_[i].icon = isApp ? blank : fui::BitmapRef{};
     haveApps = haveApps || isApp;
   }
@@ -1335,7 +1339,11 @@ const char* StoreInstalledActivity::headerTitle() const { return tr(STR_STORE_IN
 
 ShelfActivity::ShelfActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string tag,
                              std::string title)
-    : StoreListActivity("Shelf", renderer, mappedInput), tag_(std::move(tag)), title_(std::move(title)) {}
+    : ShelfActivity("Shelf", renderer, mappedInput, std::move(tag), std::move(title)) {}
+
+ShelfActivity::ShelfActivity(const char* name, GfxRenderer& renderer, MappedInputManager& mappedInput, std::string tag,
+                             std::string title)
+    : StoreListActivity(name, renderer, mappedInput), tag_(std::move(tag)), title_(std::move(title)) {}
 
 void ShelfActivity::onEnter() {
   StoreListActivity::onEnter();
@@ -1410,6 +1418,48 @@ void ShelfActivity::onBackButton() {
   else if (tag_ == "app") item = HomeMenuItem::SHELF_APPS;
   else if (tag_ == "kids") item = HomeMenuItem::SHELF_KIDS;
   activityManager.goHome(item);
+}
+
+// --- Kids Home ---
+
+KidsHomeActivity::KidsHomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
+                                   const bool cleanInitialRefresh)
+    : ShelfActivity("Home", renderer, mappedInput, "kids", tr(STR_STORE_SHELF_KIDS)),
+      cleanInitialRefresh_(cleanInitialRefresh) {}
+
+void KidsHomeActivity::onEnter() {
+  if (cleanInitialRefresh_) renderer.promoteNextRefresh(HalDisplay::HALF_REFRESH);
+  ShelfActivity::onEnter();
+}
+
+void KidsHomeActivity::reload() {
+  ShelfActivity::reload();
+  addRow(tr(STR_SETTINGS_TITLE), "", "", true, SETTINGS_ROW);
+}
+
+void KidsHomeActivity::activateIndex(const int index) {
+  if (index >= 0 && index < static_cast<int>(rows_.size()) && rows_[index].actionValue == SETTINGS_ROW) {
+    app.clearTapFlash();
+    activityManager.goToSettings();
+    return;
+  }
+  ShelfActivity::activateIndex(index);
+}
+
+const uint8_t* KidsHomeActivity::rowPicture(const int row) const {
+  static_assert(sizeof(picture_settings_96) == appstore::ICON_BYTES);
+  return rows_[row].actionValue == SETTINGS_ROW ? picture_settings_96 : nullptr;
+}
+
+void KidsHomeActivity::drawChrome() {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight}, headerTitle(),
+                 nullptr, false);
+}
+
+void KidsHomeActivity::drawFooter() {
+  const auto labels = mappedInput.mapLabels("", tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }
 
 // --- Tools (second Home page) ---

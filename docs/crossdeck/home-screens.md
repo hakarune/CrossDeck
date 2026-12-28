@@ -8,7 +8,8 @@ Settings -> Display -> **Home Screen** picks what Home is:
 | **Reading** | the current book, how reading is going, and the medals |
 | **Bookshelf** | the current book on top, and the library as spines on shelves |
 
-Kids Home, when it is on, replaces any of them.
+Kids Home (Settings -> System) replaces any of them while it is on. It is the
+Kids shelf with Settings after the apps, and Back does nothing there.
 
 ## The Reading home
 

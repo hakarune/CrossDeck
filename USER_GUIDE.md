@@ -453,7 +453,7 @@ Side buttons, and Taps and gestures where supported by the device. See the
 
 - **Refresh Library** (**Settings → Library**): Rescan the SD card for books while preserving the arrival history of books already in the index.
 
-- **Kids Home**: Make the Home screen show only the apps tagged for children, with Settings below them to leave it again.
+- **Kids Home**: Make the Home screen show only the apps tagged for children, by their pictures or as a list as **Games and Apps View** says. **Settings** comes after them, to leave it again.
 
 - **Check for updates**: Install the newest CrossDeck release over Wi-Fi. It never installs CrossPoint. Firmware can also be updated without a USB connection: copy the `.bin` file for your reader to the SD card, open **SD Card Firmware Update**, and choose it. Neither option is available on the BOOX Picco, which is updated over USB. On the EEGO A4, installation progress updates in roughly 10% steps. The screen may flash once when the result appears.
 

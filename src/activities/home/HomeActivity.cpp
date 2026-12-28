@@ -29,16 +29,10 @@
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
-#include "store/AppStoreCore.h"
-#include "store/AppStorePackage.h"
-#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
-#include "activities/deck/DeckAppActivity.h"
-#endif
 #include "util/BookProgress.h"
 #include "util/LibraryIndexing.h"
 
 int HomeActivity::getMenuItemCount() const {
-  if (kidsHomeMode) return static_cast<int>(kidsApps.size()) + 1;  // apps + Settings
   return static_cast<int>(menuEntries.size() + recentBooks.size());
 }
 
@@ -85,24 +79,7 @@ void HomeActivity::loadShelfApps() {
   homemenu::Shelves shelves = homemenu::loadShelves(mappedInput.hasTouch());
   hasShelfGames = shelves.games;
   hasShelfApps = shelves.apps;
-  hasShelfKids = !shelves.kids.empty();
-  kidsApps = std::move(shelves.kids);
-}
-
-void HomeActivity::activateKidsSelection() {
-  if (selectorIndex >= 0 && selectorIndex < static_cast<int>(kidsApps.size())) {
-    const homemenu::ShelfApp app = kidsApps[static_cast<size_t>(selectorIndex)];
-#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
-    auto deck = makeUniqueNoThrow<DeckAppActivity>(renderer, mappedInput, app.dir, app.title);
-    if (!deck) {
-      LOG_ERR("HOME", "OOM: Deck app");
-      return;
-    }
-    startActivityForResult(std::move(deck), [this](const ActivityResult&) { requestUpdate(); });
-#endif
-    return;
-  }
-  onSettingsOpen();
+  hasShelfKids = shelves.kids;
 }
 
 void HomeActivity::loadRecentBooks(int maxBooks) {
@@ -341,23 +318,13 @@ void HomeActivity::onEnter() {
   // even when no SD plugins are installed yet so Plugin Hub can be installed
   // from inside the Plugins screen (or users can sideload plugins manually).
   hasPlugins = SETTINGS.pluginsEnabled != 0;
-  kidsHomeMode = SETTINGS.kidsHome != 0;
   loadShelfApps();
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  if (!kidsHomeMode && UITheme::getInstance().hasCoverGridHome()) {
+  if (UITheme::getInstance().hasCoverGridHome()) {
     // Screen-lifetime interaction tables and component properties exceed the stack budget.
     coverGridUi = makeUniqueNoThrow<CoverGridHomeUi>(renderer);
     if (!coverGridUi) LOG_ERR("HOME", "OOM: cover grid UI; using standard home");
-  }
-  if (kidsHomeMode) {
-    coverGridUi.reset();
-    recentBooks.clear();
-    hasContinueReading = false;
-    buildMenuEntries();
-    selectorIndex = 0;
-    requestUpdate();
-    return;
   }
   loadRecentBooks(coverGridUi ? CoverGridHomeUi::MAX_BOOKS : metrics.homeRecentBooksCount);
   hasContinueReading = !recentBooks.empty();
@@ -434,10 +401,6 @@ void HomeActivity::loop() {
   const auto& metrics = UITheme::getInstance().getMetrics();
 
   auto activateSelection = [this] {
-    if (kidsHomeMode) {
-      activateKidsSelection();
-      return;
-    }
     if (selectorIndex < recentBooks.size()) {
       onRecentBookSelected(recentBooks[selectorIndex].path);
       return;
@@ -531,25 +494,6 @@ void HomeActivity::loop() {
     return;
   }
 
-  if (kidsHomeMode) {
-    const BaseTheme::MenuLayout layout = menuLayout();
-    int menuRow = -1;
-    const auto menuTouch = mappedInput.rowTouch(menuRow, menuRect().y, layout.rowStep, layout.count, 0, INT32_MAX,
-                                                layout.rowHeight);
-    if (menuTouch != MappedInputManager::RowTouch::None) {
-      if (menuTouch != MappedInputManager::RowTouch::Down) {
-        selectorIndex = layout.first + menuRow;
-        haptic_feedback::touchAction();
-        activateSelection();
-      }
-      return;
-    }
-    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-      activateSelection();
-    }
-    return;
-  }
-
   if (coverGridUi) {
     const int touched = coverGridUi->selectedAction(mappedInput);
     if (touched >= 0 && touched < menuCount) {
@@ -636,15 +580,14 @@ void HomeActivity::loop() {
 }
 
 int HomeActivity::menuBase() const {
-  if (kidsHomeMode || UITheme::getInstance().getMetrics().homeContinueReadingInMenu) return 0;
+  if (UITheme::getInstance().getMetrics().homeContinueReadingInMenu) return 0;
   return static_cast<int>(recentBooks.size());
 }
 
 Rect HomeActivity::menuRect() const {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect content = UITheme::getInstance().getContentArea(renderer);
-  int top = metrics.homeTopPadding;
-  if (!kidsHomeMode) top += metrics.homeCoverTileHeight + metrics.homeMenuTopOffset;
+  const int top = metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset;
   return Rect{content.x, top, content.width, renderer.getScreenHeight() - metrics.buttonHintsHeight - top};
 }
 
@@ -660,30 +603,6 @@ void HomeActivity::render(RenderLock&&) {
   const Rect content = UITheme::getInstance().getContentArea(renderer);
 
   renderer.clearScreen();
-  if (kidsHomeMode) {
-    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.homeTopPadding - metrics.topPadding},
-                   tr(STR_STORE_SHELF_KIDS), nullptr, false);
-    std::vector<const char*> menuItems;
-    std::vector<UIIcon> menuIcons;
-    menuItems.reserve(kidsApps.size() + 1);
-    menuIcons.reserve(kidsApps.size() + 1);
-    for (const homemenu::ShelfApp& app : kidsApps) {
-      menuItems.push_back(app.title.c_str());
-      menuIcons.push_back(Book);
-    }
-    menuItems.push_back(tr(STR_SETTINGS_TITLE));
-    menuIcons.push_back(Settings);
-    GUI.drawButtonMenu(
-        renderer, menuRect(),
-        static_cast<int>(menuItems.size()), selectorIndex,
-        [&menuItems](int index) { return std::string(menuItems[index]); },
-        [&menuIcons](int index) { return menuIcons[index]; });
-    const auto labels = mappedInput.mapLabels("", tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
-    firstRenderDone = true;
-    return;
-  }
   if (coverGridUi) {
     const auto drawGrid = [&] {
       renderer.clearScreen();

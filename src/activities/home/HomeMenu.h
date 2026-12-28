@@ -9,15 +9,10 @@
 // places the menu of the Reading home leads to.
 namespace homemenu {
 
-struct ShelfApp {
-  std::string title;
-  std::string dir;
-};
-
 struct Shelves {
   bool games = false;
   bool apps = false;
-  std::vector<ShelfApp> kids;
+  bool kids = false;
 };
 
 // Only apps this reader can run count.

@@ -531,12 +531,16 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
   // in Home's dithered areas.
   if (BoardConfig::isEegoA4() && isReaderActivity()) cleanInitialRefresh = true;
   // Kids Home is a lock on the whole screen, so it wins over the chosen one.
-  if (SETTINGS.homeScreen == CrossPointSettings::HOME_READING && !SETTINGS.kidsHome) {
+  if (SETTINGS.kidsHome) {
+    replaceActivity(std::make_unique<KidsHomeActivity>(renderer, mappedInput, cleanInitialRefresh));
+    return;
+  }
+  if (SETTINGS.homeScreen == CrossPointSettings::HOME_READING) {
     replaceActivity(
         std::make_unique<ReadingHomeActivity>(renderer, mappedInput, initialMenuItem, cleanInitialRefresh));
     return;
   }
-  if (SETTINGS.homeScreen == CrossPointSettings::HOME_BOOKSHELF && !SETTINGS.kidsHome) {
+  if (SETTINGS.homeScreen == CrossPointSettings::HOME_BOOKSHELF) {
     replaceActivity(
         std::make_unique<BookshelfHomeActivity>(renderer, mappedInput, initialMenuItem, cleanInitialRefresh));
     return;

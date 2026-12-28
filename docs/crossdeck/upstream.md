@@ -41,7 +41,7 @@ own.
 | File | What CrossDeck changes |
 | --- | --- |
 | `src/activities/ActivityManager.cpp`, `src/activities/ActivityManager.h` | picks the chosen Home; opens the store, shelves, tools, apps and the Bluetooth transfer; app hooks when a book ends; opens all notes; keeps a Bluetooth remote connected from screen to screen |
-| `src/activities/home/HomeActivity.cpp`, `src/activities/home/HomeActivity.h` | Store, Games, Apps, Kids, Tools and Notes entries; a menu that always fits; shared parts opened to the two new Homes |
+| `src/activities/home/HomeActivity.cpp`, `src/activities/home/HomeActivity.h` | Store, Games, Apps, Kids, Tools and Notes entries; a menu that always fits; Kids Home is a screen of the store's, not this one; shared parts opened to the two new Homes |
 | `src/components/themes/BaseTheme.cpp`, `src/components/themes/BaseTheme.h`, `src/components/themes/lyra/LyraTheme.cpp`, `src/components/themes/roundedraff/RoundedRaffTheme.cpp`, `src/components/themes/roundedraff/RoundedRaffTheme.h` | `menuLayout`: Home's rows move closer together, then go in pages, when there are many; the status bar has the time left in the chapter |
 | `src/activities/network/NetworkModeSelectionActivity.cpp`, `src/activities/network/NetworkModeSelectionActivity.h`, `src/activities/network/CrossPointWebServerActivity.cpp` | File Transfer has a Bluetooth row |
 | `src/SilentRestart.h` | the restart on the way into the Bluetooth transfer (in `src/main.cpp`) |

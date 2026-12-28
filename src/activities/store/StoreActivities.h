@@ -80,6 +80,8 @@ class StoreListActivity : public UiListActivity {
   // The app a row stands for, and the folder it is installed in ("" when not
   // known); none by default.
   virtual const std::string* rowApp(int row, std::string& folder) const { return nullptr; }
+  // A picture for a row that is no app, in the format of theirs.
+  virtual const uint8_t* rowPicture(int row) const { return nullptr; }
   // Adds a button beside the tabs that changes between icons and rows.
   virtual bool hasViewButton() const { return false; }
   // Whether this screen can be a grid of icons.
@@ -259,19 +261,25 @@ class StoreInstalledActivity final : public StoreListActivity {
 };
 
 // Home shelf for installed apps with a given tag (game, app, kids).
-class ShelfActivity final : public StoreListActivity {
+class ShelfActivity : public StoreListActivity {
  public:
   ShelfActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string tag, std::string title);
   void onEnter() override;
+
+ protected:
+  ShelfActivity(const char* name, GfxRenderer& renderer, MappedInputManager& mappedInput, std::string tag,
+                std::string title);
+  // Fills the rows from what is installed.
+  virtual void reload();
+  void activateIndex(int index) override;
+  const char* headerTitle() const override { return title_.c_str(); }
 
  private:
   std::string tag_;
   std::string title_;
   std::vector<appstore::InstalledApp> apps_;
-  void reload();
   int listCount() const override { return static_cast<int>(rows_.size()); }
   void buildScreen(UiScreen& screen) override;
-  void activateIndex(int index) override;
   void onBackButton() override;
   // The two views, in the place of tabs.
   int tabCount() const override { return apps_.empty() ? 0 : 2; }
@@ -280,7 +288,26 @@ class ShelfActivity final : public StoreListActivity {
   void selectTab(int index) override { setIconView(index == 0); }
   bool hasViews() const override { return true; }
   const std::string* rowApp(int row, std::string& folder) const override;
-  const char* headerTitle() const override { return title_.c_str(); }
+};
+
+// Kids Home: the Kids shelf in the place of Home, with Settings after the apps
+// and no way back. The choice of icons or rows is left to the other shelves.
+class KidsHomeActivity final : public ShelfActivity {
+ public:
+  KidsHomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool cleanInitialRefresh);
+  void onEnter() override;
+  bool isHomeActivity() const override { return true; }
+
+ private:
+  static constexpr int SETTINGS_ROW = INT16_MAX;
+  const bool cleanInitialRefresh_;
+  void reload() override;
+  void activateIndex(int index) override;
+  void onBackButton() override {}
+  int tabCount() const override { return 0; }
+  const uint8_t* rowPicture(int row) const override;
+  void drawChrome() override;
+  void drawFooter() override;
 };
 
 // Second Home page for tools most people use rarely.
