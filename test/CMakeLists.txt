@@ -57,6 +57,7 @@ add_subdirectory(flash_blob_cache)
 add_subdirectory(text_block_display)
 add_subdirectory(opds_filename)
 add_subdirectory(url_utils)
+add_subdirectory(tap_zones)
 add_subdirectory(opds_feed_error)
 add_subdirectory(html_to_plain_text)
 add_subdirectory(fnv1a)
@@ -153,6 +154,7 @@ add_test(NAME wifi_scan_retry COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOUR
 add_test(NAME clipping_highlight_planes COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_clipping_highlight_planes.py)
 add_test(NAME page_prerender_invalidation COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_page_prerender_invalidation.py)
 add_test(NAME clipping_selection_text COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_clipping_selection_text.py)
+add_test(NAME find_anchor_during_build COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_find_anchor_during_build.py)
 
 add_test(NAME recursive_dictionary COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_recursive_dictionary.py)
 

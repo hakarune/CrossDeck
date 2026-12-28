@@ -242,8 +242,8 @@ Tests, flags and how a release is made are in
 
 ## Upstream
 
-CrossDeck is based on CrossPoint's `develop` as of 2026-12-24 and merges it
-directly. How to do that, and the record of every file that differs, is in
+CrossDeck is based on CrossPoint's `develop` as of 2026-12-24, and takes later fixes one
+at a time. How to do that, and the record of every file that differs, is in
 [docs/crossdeck/upstream.md](docs/crossdeck/upstream.md);
 `python scripts/check_upstream.py` checks that the record is complete. CrossDeck
 numbers its own releases (`[crossdeck] version` in `platformio.ini`), and the

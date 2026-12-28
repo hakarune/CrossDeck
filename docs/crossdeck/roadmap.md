@@ -36,6 +36,39 @@ is finished is in the [changelog](../../CHANGELOG.md).
   [speed.md](speed.md) describes. The table there is still empty.
 - The [known issues](status.md#known-issues).
 
+## Planned: your own sync
+
+Everything here is off until it is set up, and talks only to the server you name.
+
+**Reading place over WebDAV.** CrossDeck can already sync with a KOReader sync server
+(KOSync), your own included. This adds a second way that needs no such server: a small
+file for each book in a WebDAV folder, on Nextcloud, a NAS or a hosted service.
+
+- The place in the book first; then bookmarks, highlights, notes and reading stats.
+- Each reader writes its own file, so that two of them never overwrite each other.
+- To decide: whether a new KOReader Sync setup should still start with CrossPoint's
+  server, or ask for one.
+
+**Library Sync.** A folder of books you keep on a computer or server, copied to
+`/books/sync` when you open Library Sync.
+
+- WebDAV first. SMB (Windows shares) later, if its memory use allows: most NAS boxes
+  offer WebDAV as well.
+- Only new and changed books are fetched. A book that left the folder is removed only
+  if you turned that on, and never outside `/books/sync`.
+
+**Google Drive, for either one.** Google lets a device like this see only the files it
+made itself, not a folder you already have. That is enough for the reading place, but
+not for a library. It would also need a Google project registered for CrossDeck.
+
+**A Tasks app** for the store: lists with checkboxes, due dates and repeats, kept as a
+plain text file on the card, working with no account.
+
+- Sync, as a choice: Todoist (with your own key) and CalDAV (Nextcloud Tasks and
+  others) first, Microsoft To Do after.
+- Google Tasks cannot be signed in to from a device like this, so it would need a
+  helper on a computer or phone.
+
 ## Later
 
 - Choosing which tabs the Bookshelf shows, renaming collections, and marking a book

@@ -4,7 +4,11 @@ CrossDeck is [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint
 with additions. This is the record of every difference: what is kept as it is,
 what is changed and why, what is removed, and what is new.
 
-Base commit: `1967e86bb4657f63480e3e515c780d2afc1e6c01` (CrossPoint `develop`, 2026-12-24)
+Base commit: `5902dbca88477ce4b32db5bfd6adb26f5532c539` (CrossPoint `develop`, 2026-12-24)
+
+The base stops there on purpose: the next commit on `develop` is Dessen, which
+CrossDeck does not take ([clean-room.md](clean-room.md)). Fixes made after it are
+taken one at a time and listed under **Fixes taken one by one**.
 
 `python scripts/check_upstream.py` compares this page with git and names any
 file that is missing here or no longer differs. Keep it at 0 problems: when a
@@ -83,6 +87,10 @@ own.
 | `src/activities/Activity.h`, `src/activities/reader/EpubReaderMenuActivity.h`, `src/activities/settings/BleSettingsActivity.h`, `src/activities/settings/SdFirmwareUpdateActivity.h`, `src/activities/network/UsbDriveActivity.h`, `src/activities/boot_sleep/SleepActivity.h` | each screen says what a Bluetooth remote does on it |
 | `src/activities/util/KeyboardEntryActivity.cpp`, `src/activities/util/KeyboardEntryActivity.h` | a Bluetooth keyboard types; the selected key shows on touch screens once a remote is used |
 | `test/CMakeLists.txt` | adds CrossDeck's tests |
+| `lib/Epub/Epub.cpp`, `lib/Epub/Epub/Page.cpp`, `lib/Epub/Epub/Page.h`, `lib/Epub/Epub/Section.cpp`, `lib/Epub/Epub/Section.h`, `lib/Epub/Epub/blocks/ImageBlock.cpp`, `lib/Epub/Epub/blocks/ImageBlock.h`, `lib/Epub/Epub/parsers/ChapterHtmlSlimParser.cpp`, `lib/Epub/Epub/parsers/ChapterHtmlSlimParser.h` | books open sooner: styles are read when a chapter needs them, and the next chapter and its pictures are prepared while this one is read. Also a fix taken one by one |
+| `src/util/Timezones.cpp`, `scripts/patch_pngdec.py`, `docs/file-formats.md` | fixes taken one by one |
+| `test/chapter_html_slim_parser/ChapterHtmlSlimParserTest.cpp`, `test/chapter_html_slim_parser/ParserLinkStubs.cpp`, `test/image_cache_replay/ImageCacheReplayTest.cpp`, `test/image_cache_replay/stubs/GfxRenderer.h`, `test/test_clipping_selection_text.py` | tests for the above and for search |
+| `test/test_text_settings_layout.py` | knows CrossDeck's place at the end of a tab row, and that a list's scroll bar ends with its last row |
 | `test/plugin_manifest_classification/PluginManifestClassificationTest.cpp` | apps are not plugins |
 | `lib/BlePageTurner/test/CMakeLists.txt`, `lib/BlePageTurner/test/Fakes.cpp`, `lib/BlePageTurner/test/Fakes.h`, `lib/BlePageTurner/test/SourceContractTest.cpp`, `test/test_remote_button_input.py` | tests for remotes outside a book |
 | `freeink-sdk`, `.gitmodules` | [CrossDeck's fork](https://github.com/hakarune/freeink-sdk) of the FreeInk SDK, branch `gb/main`: Free-Ink's `main`, newer than the one CrossPoint uses, merged with the fork's own work such as game controllers |
@@ -121,55 +129,65 @@ No feature of CrossPoint's is removed.
 | `src/components/BookMoments.cpp`, `src/components/BookMoments.h` | the recap and the end of a book, as they are drawn |
 | `src/clippings/ClippingNotes.cpp`, `src/clippings/ClippingNotes.h`, `src/activities/reader/BookNotesActivity.cpp`, `src/activities/reader/BookNotesActivity.h`, `src/activities/reader/ReaderJump.h`, `src/activities/home/AllNotesActivity.cpp`, `src/activities/home/AllNotesActivity.h` | notes: where they are kept, those of a book, and those of all books |
 | `src/util/LibraryIndexing.cpp`, `src/util/LibraryIndexing.h` | the Library's index as the settings ask for it; finds a moved book |
+| `src/activities/reader/BookSearchActivity.cpp`, `src/activities/reader/BookSearchActivity.h`, `src/util/ChapterTextSearch.cpp`, `src/util/ChapterTextSearch.h`, `src/util/TextMatcher.cpp`, `src/util/TextMatcher.h` | search in a book |
 | `src/util/RefreshModePolicy.h` | what each refresh mode means |
 | `lib/BlePageTurner/src/ScreenKeys.h`, `src/util/RemotePadInput.h`, `src/util/RemoteUse.h`, `src/platform/WifiRadioGuard.cpp`, `src/platform/WifiRadioGuard.h` | Bluetooth remotes outside a book: which button is which, and the radio stopping before Wi-Fi starts |
 | `lib/hal/TimingLog.h` | the timing log |
 | `src/images/CrossDeckLogo120.h`, `src/images/CrossDeckLogo120.png` | the logo on the boot and sleep screens |
-| `test/app_store/`, `test/bookshelf/`, `test/plugin_app_hooks/`, `test/reading_stats/`, `test/reading_views/`, `test/remote_pad/`, `lib/BlePageTurner/test/ScreenInputTest.cpp`, `lib/BlePageTurner/test/ScreenKeysTest.cpp` | tests |
+| `test/text_matcher/`, `test/test_find_anchor_during_build.py`, `test/app_store/`, `test/bookshelf/`, `test/plugin_app_hooks/`, `test/reading_stats/`, `test/reading_views/`, `test/remote_pad/`, `lib/BlePageTurner/test/ScreenInputTest.cpp`, `lib/BlePageTurner/test/ScreenKeysTest.cpp` | tests |
 | `docs/README.md`, `docs/crossdeck/`, `docs/runtime/`, `CONTRIBUTING.md`, `CHANGELOG.md` | documents |
 | `docs/crosspoint/` | CrossPoint's README, scope, roadmap, governance and comparison, moved here; only their links differ |
 | `docs/images/logo/`, `docs/screenshots/` | the logo and the pictures of every screen |
 | `licenses/CrossPoint-MIT.txt` | CrossPoint's licence |
 | `scripts/check_upstream.py` | checks this page |
 
+## Fixes taken one by one
+
+From commits after the base. Each is CrossPoint's change as it was made.
+
+| CrossPoint commit | What |
+| --- | --- |
+| `2ef913b9` | a footnote opens on its own page |
+| `bc9d22c6` | the Lyra theme's button hints |
+| `8e1067ac` | Vancouver's time zone |
+| `dac31902` | PNG checksums from the chip's ROM: a smaller firmware |
+| `4298ea7f` | a compiler option that makes the firmware about 40 KB smaller |
+| `82bb8a3c` | pairing a second Bluetooth remote keeps the first |
+
+Left out: `8a55ff86` and `a61c79d9` (the Metalio E-Ink 4 Plus, for later) and
+`56663886` (older beta boards).
+
 ## Merging from CrossPoint
 
-Often is easier than seldom: a merge of a week is a few files, one of three months is
-a day's work.
+Since CrossPoint's commit `a7821a29`, `develop` contains Dessen. **Do not fetch or
+merge `develop`**, or anything else that comes after that commit. Take what a reader
+gains from, one commit at a time:
 
-Once, tell git where CrossPoint is, and to fetch only its `develop` branch (see
-[clean-room.md](clean-room.md) for a branch that must not be fetched):
-
-```sh
-git remote add -t develop --no-tags crosspoint https://github.com/crosspoint-reader/crosspoint-reader.git
-```
-
-Then, for each merge:
-
-1. `git fetch crosspoint`, then see what is new, the commits first and the files after:
+1. List what is new without fetching it, titles first and then file names:
 
    ```sh
-   git log --oneline HEAD..crosspoint/develop
-   git diff --stat HEAD...crosspoint/develop
+   gh api repos/crosspoint-reader/crosspoint-reader/compare/BASE...develop --jq '.commits[] | .sha[0:8] + " " + (.commit.message | split("\n")[0])'
+   gh api repos/crosspoint-reader/crosspoint-reader/commits/COMMIT --jq '.files[].filename'
    ```
 
-   If a title or a file name says `dessen`, stop and read [clean-room.md](clean-room.md)
-   before opening anything.
-2. On a branch from `main`, `git merge crosspoint/develop`. Conflicts can only be in
-   the files under **Changed** and **Removed**: keep CrossPoint's version and put
-   CrossDeck's change, as described there, back into it. Leave removed files
-   removed. Git carries changes to `SCOPE.md` and the other moved pages over to
-   `docs/crosspoint/`; when it does not, copy them there by hand. CrossPoint's
-   changes to its README go into `docs/crosspoint/README.md`.
+   Leave a commit alone when its title or one of its files says `dessen`, or when it
+   shares a file with `a7821a29`: its patch would show some of that code.
+2. On a branch from `main`, get the patch of each commit worth having and apply it:
+
+   ```sh
+   gh api repos/crosspoint-reader/crosspoint-reader/commits/COMMIT -H "Accept: application/vnd.github.patch" > fix.patch
+   git apply --index --ignore-whitespace fix.patch
+   ```
+
+   Put CrossDeck's change to the same place, as described under **Changed**, back into
+   it. Add a row to **Fixes taken one by one**.
 3. `git submodule update --init --recursive`. If CrossPoint moved the FreeInk
    SDK, merge that version into the fork first.
-4. Put the merged commit and its date in **Base commit** above and the date in the
-   README under **Upstream**, and run `python scripts/check_upstream.py`. For every
+4. Put the date in the README under **Upstream**, and run `python scripts/check_upstream.py`. For every
    file it names, add a row or take one out.
 5. Build and test: `pio run -e default`, `pio run -e x4pro`, the unit tests and
    the runtime tests (see [building.md](building.md)).
 6. When CrossPoint gains something CrossDeck also has, prefer CrossPoint's and
    take the row out here.
 7. Say in the [changelog](../../CHANGELOG.md) what a reader will notice, and merge the
-   branch into `main` with a merge commit (not squashed, or the next merge meets the
-   same conflicts again).
+   branch into `main` with a merge commit, not squashed.

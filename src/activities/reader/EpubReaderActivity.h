@@ -259,6 +259,11 @@ class EpubReaderActivity final : public ReaderActivity {
   ChapterPosition chapterPosition() const;
   int bookPercentFor(const ChapterPosition& position) const;
   void openReaderMenu();
+  // reopenMenu: return to the reader menu on exit, else repaint the page.
+  void openTextSettings(bool reopenMenu);
+#if FREEINK_CAP_TOUCH
+  bool onTapZoneAction(tap_zones::Action action) override;
+#endif
   // Toolbar reader menu (see Overlay above).
   bool usesToolbarMenu() const;
   void openOverlay(Overlay target);

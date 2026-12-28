@@ -115,6 +115,8 @@ namespace textsettings {
 struct UiTabListActivity {
   struct { bool touch = false; bool hasTouch() const { return touch; } } mappedInput;
   int tabPillMaxPad = 0, selected = 0;
+  int16_t tabBarReserve = 0;
+  void drawTabBarEnd(UiScreen&, fui::Rect) {}
   int tabCount() const { return 4; }
   const char* tabLabel(int index) const {
     static const char* labels[] = {"Font", "Size", "Layout", "Style"};
@@ -291,7 +293,7 @@ void checkLayout(const BoardConfig::BoardProfile& profile, GfxRenderer::Orientat
     }
     assert(std::any_of(target.fills.begin(), target.fills.end(), [safe, content, theme](fui::Rect rect) {
       return rect.width == theme.listScrollWidth && rect.x >= safe.x && rect.right() <= safe.x + safe.width &&
-             rect.y == content.y && rect.bottom() == content.bottom();
+             rect.y == content.y && rect.bottom() <= content.bottom();
     }));
   }
 }
@@ -306,6 +308,7 @@ void checkStyleRowsFit(const BoardConfig::BoardProfile& profile, GfxRenderer::Or
   activity.renderer.orientation = orientation;
   activity.enterGeometry();
   const char* labels[] = {""" + style_labels + r"""};
+  const int rowCount = std::size(labels);
   for (const char* label : labels) {
     fui::ListItem row;
     row.label = label;
@@ -327,7 +330,7 @@ void checkStyleRowsFit(const BoardConfig::BoardProfile& profile, GfxRenderer::Or
   auto theme = uiThemeTokens(target);
   for (bool checked : {false, true}) {
     for (auto& row : activity.rowItems_) row.toggleChecked = checked;
-    for (int focus : {0, 1, 2, 3, 4}) {
+    for (int focus = 0; focus <= rowCount; ++focus) {
       activity.selected = focus;
       activity.nav.reset(focus);
       interactions.clear();
@@ -337,20 +340,23 @@ void checkStyleRowsFit(const BoardConfig::BoardProfile& profile, GfxRenderer::Or
       target.textStrings.clear();
       target.clippedText = false;
       activity.buildRows(screen);
-      if (activity.nav.drawnRows != 4) {
+      // Only the X4 in landscape is too short for every row, so its list scrolls.
+      const int top = activity.nav.top, drawn = activity.nav.drawnRows;
+      if (drawn < rowCount && device.height != 480) {
         std::fprintf(stderr, "%s orientation %d: list height %d, full rows %d\n",
-                     profile.name, static_cast<int>(orientation), screen.contentRect().height, activity.nav.drawnRows);
+                     profile.name, static_cast<int>(orientation), screen.contentRect().height, drawn);
       }
-      assert(activity.nav.top == 0);
-      assert(activity.nav.drawnRows == 4);
-      assert(target.textRects.size() == 4);
-      assert(!target.clippedText);
-      assert(target.textStrings[0].find("(no preview)") == std::string::npos);
-      for (int row = 0; row < 4; ++row) {
-        assert(target.textStrings[row] == labels[row]);
-        assert(target.measureText(theme.smallText.font, labels[row], theme.smallText).width <=
-               target.textRects[row].width);
-        if (row != 0) assert(target.textStrings[row].find("(no preview)") != std::string::npos);
+      assert(drawn == rowCount || (device.height == 480 && drawn == 4));
+      assert(top + drawn <= rowCount);
+      assert(focus == 0 ? top == 0 : focus - 1 >= top && focus - 1 < top + drawn);
+      assert(static_cast<int>(target.textRects.size()) >= drawn);
+      assert(drawn < rowCount || !target.clippedText);
+      for (int row = 0; row < drawn; ++row) {
+        const char* label = labels[top + row];
+        assert(target.textStrings[row] == label);
+        assert(target.measureText(theme.smallText.font, label, theme.smallText).width <= target.textRects[row].width);
+        // Focus Reading and Reading Guidelines change the preview.
+        assert((target.textStrings[row].find("(no preview)") == std::string::npos) == (top + row <= 1));
       }
     }
   }

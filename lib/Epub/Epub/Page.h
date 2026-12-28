@@ -165,6 +165,8 @@ class Page {
   }
 
   void render(GfxRenderer& renderer, int fontId, int xOffset, int yOffset) const;
+  // Draws a thin line under each line of body text, across the width of its block.
+  void renderGuidelines(const GfxRenderer& renderer, int fontId, int xOffset, int yOffset, int bodyWidth) const;
   void renderImages(GfxRenderer& renderer, int fontId, int xOffset, int yOffset) const;
   // Decode this page's pictures into the cache on the card, without drawing them.
   void prepareImages(GfxRenderer& renderer, int xOffset, int yOffset) const;

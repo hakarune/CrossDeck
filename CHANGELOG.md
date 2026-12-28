@@ -8,6 +8,21 @@ What changed in each version, newest first. The files are on the
 - **Kids Home** shows the apps by their pictures, with page numbers when there are
   many, and the first one no longer touches the header.
 
+**From CrossPoint**
+
+- **Tap Zones** (Settings, Controls, Taps and gestures), on touchscreens: choose what
+  a tap does in each of nine parts of the page. Your tap and swipe choices carry over.
+- **Reading Guidelines** (Settings, Reader): a thin line under each line of text.
+- A footnote opens on the right page.
+- Pairing a second Bluetooth remote no longer forgets the first.
+- An open book leaves more memory free.
+- Vancouver's time zone is right.
+
+**Under the hood**
+
+- A newer FreeInk SDK. The X4 Pro reads its SD card ahead, and the X3 gives a slow
+  card more time to start.
+
 ## 1.3.0 (2026-12-28)
 
 **New**

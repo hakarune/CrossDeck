@@ -18,7 +18,9 @@ written from a specification instead, by someone who has not read that code.
    or a package manager:
    - `github.com/Free-Ink/dessen`, `Free-Ink/dessen-cli`, `Free-Ink/dessen-apps`;
    - `XPUI-Framework/xpui-framework` and `xpui-backends`;
-   - CrossPoint's `feat/dessen-apps` branch and pull request #4559;
+   - CrossPoint's `feat/dessen-apps` branch and pull request #4559, and, since that
+     was merged as `a7821a29`, its `develop` branch from there on
+     ([upstream.md](upstream.md) says how to take a fix from it);
    - any copy, fork or mirror of them.
 2. **Never add a `dessen` submodule** or a dependency that pulls one in.
 3. Write the interpreter from the RISC-V specification
