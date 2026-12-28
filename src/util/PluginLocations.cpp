@@ -2,24 +2,24 @@
 
 #include <HalStorage.h>
 
+#include <strings.h>
+
 #include <algorithm>
 
 #include "CrossPointSettings.h"
 
 namespace PluginLocations {
 
-std::vector<Entry> scanPluginsOnDisk() {
-  std::vector<Entry> plugins;
-  plugins.reserve(8);
+void visitPluginsOnDisk(const std::function<bool(Entry&, HalFile&)>& visit) {
   std::vector<std::string> seen;
   seen.reserve(8);
+  char name[128];
   for (size_t r = 0; r < ROOT_COUNT; r++) {
     HalFile root = Storage.open(ROOTS[r]);
     if (!root || !root.isDirectory()) continue;
-    for (HalFile entry = root.openNextFile(); entry; entry = root.openNextFile()) {
-      if (!entry.isDirectory()) continue;
-      char name[128];
-      if (entry.getName(name, sizeof(name)) == 0 || name[0] == '.') continue;
+    for (HalFile folder = root.openNextFile(); folder; folder = root.openNextFile()) {
+      if (!folder.isDirectory()) continue;
+      if (folder.getName(name, sizeof(name)) == 0 || name[0] == '.') continue;
       if (std::find(seen.begin(), seen.end(), name) != seen.end()) continue;
       // Claimed even without markers: findPluginDir resolves this name here,
       // so a same-named folder in a later root must not be reported instead.
@@ -28,17 +28,38 @@ std::vector<Entry> scanPluginsOnDisk() {
       Entry e;
       e.name = name;
       e.dir = std::string(ROOTS[r]) + "/" + name;
-      e.hasPluginJs = Storage.exists((e.dir + "/plugin.js").c_str());
-      e.hasDevice = Storage.exists((e.dir + "/device.json").c_str());
-      e.hasManifest = Storage.exists((e.dir + "/manifest.json").c_str());
+      bool found = false;
+      HalFile manifest;
+      for (HalFile file = folder.openNextFile(); file; file = folder.openNextFile()) {
+        if (file.getName(name, sizeof(name)) == 0) continue;
+        // The card's own lookups do not care about case either.
+        if (strcasecmp(name, "plugin.js") == 0) {
+          found = e.hasPluginJs = true;
+        } else if (strcasecmp(name, "device.json") == 0) {
+          found = e.hasDevice = true;
+        } else if (strcasecmp(name, "manifest.json") == 0) {
+          found = e.hasManifest = true;
+          manifest = std::move(file);
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
-      e.hasApp = Storage.exists((e.dir + "/app.bin").c_str());
-      if (e.hasPluginJs || e.hasDevice || e.hasManifest || e.hasApp) plugins.push_back(std::move(e));
-#else
-      if (e.hasPluginJs || e.hasDevice || e.hasManifest) plugins.push_back(std::move(e));
+        } else if (strcasecmp(name, "app.bin") == 0) {
+          found = e.hasApp = true;
 #endif
+        } else if (strcasecmp(name, INSTALL_MARKER) == 0) {
+          e.installing = true;
+        }
+      }
+      if (found && !visit(e, manifest)) return;
     }
   }
+}
+
+std::vector<Entry> scanPluginsOnDisk() {
+  std::vector<Entry> plugins;
+  plugins.reserve(8);
+  visitPluginsOnDisk([&plugins](Entry& entry, HalFile&) {
+    plugins.push_back(std::move(entry));
+    return true;
+  });
   return plugins;
 }
 
@@ -47,7 +68,7 @@ std::vector<Entry> scanPlugins() {
   auto plugins = scanPluginsOnDisk();
   plugins.erase(std::remove_if(plugins.begin(), plugins.end(),
                                [](const Entry& entry) {
-                                 if (isPluginQuarantined(entry.dir)) return true;
+                                 if (entry.installing) return true;
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
                                  if (isAppOnly(entry.hasApp, entry.hasPluginJs, entry.hasDevice)) return true;
 #endif
@@ -59,23 +80,16 @@ std::vector<Entry> scanPlugins() {
 }
 
 bool anyPluginInstalledOnDisk() {
-  for (size_t r = 0; r < ROOT_COUNT; r++) {
-    HalFile root = Storage.open(ROOTS[r]);
-    if (!root || !root.isDirectory()) continue;
-    for (HalFile entry = root.openNextFile(); entry; entry = root.openNextFile()) {
-      if (!entry.isDirectory()) continue;
-      char name[128];
-      if (entry.getName(name, sizeof(name)) == 0 || name[0] == '.') continue;
-      const std::string dir = std::string(ROOTS[r]) + "/" + name;
-      if (Storage.exists((dir + "/plugin.js").c_str()) || Storage.exists((dir + "/device.json").c_str())) return true;
-      if (!Storage.exists((dir + "/manifest.json").c_str())) continue;
+  bool any = false;
+  visitPluginsOnDisk([&any](Entry& entry, HalFile&) {
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
-      if (Storage.exists((dir + "/app.bin").c_str())) continue;
+    any = !isAppOnly(entry.hasApp, entry.hasPluginJs, entry.hasDevice);
+#else
+    any = true;
 #endif
-      return true;
-    }
-  }
-  return false;
+    return !any;
+  });
+  return any;
 }
 
 std::string findPluginDirOnDisk(const char* name) {

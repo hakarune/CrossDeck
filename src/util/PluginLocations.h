@@ -1,7 +1,10 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
+
+class HalFile;
 
 // Plugin folders may live under any of these SD roots; earlier roots win on
 // name collisions. /.crosspoint/plugins is the historical home; /plugins and
@@ -93,6 +96,7 @@ struct Entry {
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
   bool hasApp = false;       // Deck runtime app (app.bin)
 #endif
+  bool installing = false;  // quarantined: its installation did not finish
 };
 
 // Returns installed plugins only while the global Plugin System is enabled.
@@ -104,6 +108,11 @@ std::vector<Entry> scanPlugins();
 // global Plugin System switch and installation quarantine so recovery can still
 // detect pre-existing or interrupted plugin directories.
 std::vector<Entry> scanPluginsOnDisk();
+// The same, one folder at a time, with its open manifest.json (closed when it
+// has none). Every folder is read once, from front to back: looking files up by
+// their path searches the whole plugin root each time, which took seconds with
+// many apps. visit returns false to stop.
+void visitPluginsOnDisk(const std::function<bool(Entry& entry, HalFile& manifest)>& visit);
 bool anyPluginInstalledOnDisk();
 std::string findPluginDirOnDisk(const char* name);
 bool isPluginQuarantined(const std::string& dir);

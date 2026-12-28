@@ -2,6 +2,7 @@
 
 #include <BoardConfig.h>
 #include <I18n.h>
+#include <Logging.h>
 
 #include "CrossPointSettings.h"
 #include "OpdsServerStore.h"
@@ -10,8 +11,7 @@
 
 homemenu::Shelves homemenu::loadShelves(const bool hasTouch) {
   Shelves shelves;
-  std::vector<appstore::InstalledApp> installed;
-  appstore::loadInstalledApps(installed);
+  const unsigned long start = millis();
   const bool buttons =
       BoardConfig::ACTIVE.input.confirm != BoardConfig::PIN_UNASSIGNED || BoardConfig::hasHorizontalKeys();
 #if defined(BOARD_HAS_PSRAM)
@@ -19,13 +19,18 @@ homemenu::Shelves homemenu::loadShelves(const bool hasTouch) {
 #else
   const bool psram = false;
 #endif
-  for (const appstore::InstalledApp& app : installed) {
+  // Home shows only which shelves there are, so it need not look at every app.
+  // Kids Home lists its apps.
+  const bool all = SETTINGS.kidsHome != 0;
+  appstore::visitInstalledApps([&](appstore::InstalledApp&& app) {
     std::string reason;
-    if (!appstore::isCompatible(app, hasTouch, buttons, psram, appstore::RUNTIME_VERSION, reason)) continue;
+    if (!appstore::isCompatible(app, hasTouch, buttons, psram, appstore::RUNTIME_VERSION, reason)) return true;
     if (appstore::onShelf(app.tags, "game")) shelves.games = true;
     if (appstore::onShelf(app.tags, "app")) shelves.apps = true;
     if (appstore::onShelf(app.tags, "kids")) shelves.kids.push_back(ShelfApp{app.title, app.dir});
-  }
+    return all || !shelves.games || !shelves.apps || shelves.kids.empty();
+  });
+  LOG_DBG("HOME", "Shelves found in %lu ms", millis() - start);
   return shelves;
 }
 

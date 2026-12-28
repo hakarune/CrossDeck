@@ -1,6 +1,6 @@
 # CrossDeck status
 
-Last updated: 2026-12-26. The owner reads this first.
+Last updated: 2026-12-27. The owner reads this first.
 
 ## Done
 
@@ -155,7 +155,7 @@ Last updated: 2026-12-26. The owner reads this first.
   image page bases. Both boards build and the host tests pass after the
   fixes. The rest are listed under "Known issues" below.
 
-- **Own version and updates.** CrossDeck has its own version (`1.1.1`,
+- **Own version and updates.** CrossDeck has its own version (`1.1.2`,
   `[crossdeck]` in `platformio.ini`), shown on the boot screen, Settings and
   About. Check for updates reads CrossDeck's GitHub releases and installs
   `crossdeck-<version>-<board>.bin`; release builds attach those names.
@@ -375,7 +375,7 @@ Last updated: 2026-12-26. The owner reads this first.
   them named `sleep.bmp`, sleep three times: that one shows each time. In Cards,
   Show it while asleep: the card shows instead. Return wallpapers: `sleep.bmp`
   from `.sleep` is back. Rename it: the pictures take turns.
-- Updates: About and the boot screen show "CrossDeck 1.1.1". Settings ->
+- Updates: About and the boot screen show "CrossDeck 1.1.2". Settings ->
   Check for updates with Wi-Fi says there is no newer version (or offers a
   newer CrossDeck release), never a CrossPoint one.
 - Store preset catalog: on a card with no `/.crossdeck/store/catalogs.json`,

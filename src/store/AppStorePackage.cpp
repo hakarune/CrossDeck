@@ -4,6 +4,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <ZipFile.h>
+#include <esp_heap_caps.h>
 
 #include <algorithm>
 #include <cstring>
@@ -223,25 +224,39 @@ bool ensureParentDir(const std::string& filePath) {
   return ensureDirectory(filePath.substr(0, slash));
 }
 
+// Reads the open manifest of an app or plugin; empty when it is not usable.
+std::string manifestText(HalFile& file) {
+  std::string text;
+  const size_t size = file ? file.fileSize() : 0;
+  if (size == 0 || size > 8192) return text;
+  if (heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < size + 512) {
+    LOG_ERR("STORE", "OOM: manifest of %u bytes", static_cast<unsigned>(size));
+    return text;
+  }
+  text.resize(size);
+  if (file.read(text.data(), size) != static_cast<int>(size)) text.clear();
+  return text;
+}
+
 bool findInstalledAppDir(const std::string& id, std::string& outDir) {
-  const std::vector<PluginLocations::Entry> entries = PluginLocations::scanPluginsOnDisk();
-  for (const auto& entry : entries) {
+  // A folder with the id for its name comes before one whose manifest has it.
+  std::string byManifest;
+  bool named = false;
+  PluginLocations::visitPluginsOnDisk([&](PluginLocations::Entry& entry, HalFile& manifest) {
+    InstalledApp summary;
     if (entry.name == id) {
       outDir = entry.dir;
-      return true;
+      named = true;
+    } else if (byManifest.empty() && parseManifestSummary(manifestText(manifest), entry.name, entry.dir, summary) &&
+               summary.id == id) {
+      byManifest = entry.dir;
     }
-  }
-  for (const auto& entry : entries) {
-    if (!entry.hasManifest) continue;
-    std::string manifest;
-    InstalledApp summary;
-    if (Storage.readFileToString("STORE", entry.dir + "/manifest.json", 8192, manifest) &&
-        parseManifestSummary(manifest, entry.name, entry.dir, summary) && summary.id == id) {
-      outDir = entry.dir;
-      return true;
-    }
-  }
-  return false;
+    return !named;
+  });
+  if (named) return true;
+  if (byManifest.empty()) return false;
+  outDir = byManifest;
+  return true;
 }
 
 // True when `root` holds a folder whose name equals `name` ignoring ASCII
@@ -493,26 +508,21 @@ bool removeInstalledDir(const std::string& dir, std::string& error) {
   return true;
 }
 
+void visitInstalledApps(const std::function<bool(InstalledApp&& app)>& visit) {
+  PluginLocations::visitPluginsOnDisk([&visit](PluginLocations::Entry& entry, HalFile& manifest) {
+    if (entry.installing || !entry.hasApp) return true;
+    InstalledApp app;
+    if (!parseManifestSummary(manifestText(manifest), entry.name, entry.dir, app)) app.title = entry.name;
+    return visit(std::move(app));
+  });
+}
+
 bool loadInstalledApps(std::vector<InstalledApp>& out) {
   out.clear();
-  const std::vector<PluginLocations::Entry> entries = PluginLocations::scanPluginsOnDisk();
-  for (const auto& entry : entries) {
-    if (Storage.exists((entry.dir + "/" + PluginLocations::INSTALL_MARKER).c_str())) continue;
-    if (!entry.hasApp) continue;
-    std::string manifest;
-    InstalledApp app;
-    if (entry.hasManifest &&
-        Storage.readFileToString("STORE", entry.dir + "/manifest.json", 8192, manifest) &&
-        parseManifestSummary(manifest, entry.name, entry.dir, app)) {
-      // parsed
-    } else {
-      app.id = entry.name;
-      app.folder = entry.name;
-      app.dir = entry.dir;
-      app.title = entry.name;
-    }
+  visitInstalledApps([&out](InstalledApp&& app) {
     out.push_back(std::move(app));
-  }
+    return true;
+  });
   return true;
 }
 

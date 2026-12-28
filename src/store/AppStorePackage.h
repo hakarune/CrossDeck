@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -41,5 +42,7 @@ bool removeInstalledDir(const std::string& dir, std::string& error);
 // Reads every app folder under the plugin roots that has a manifest or app.bin
 // and is not quarantined by an interrupted install. Order follows the roots.
 bool loadInstalledApps(std::vector<InstalledApp>& out);
+// The same, one app at a time. visit returns false to stop.
+void visitInstalledApps(const std::function<bool(InstalledApp&& app)>& visit);
 
 }  // namespace appstore
