@@ -22,6 +22,7 @@ Choose one in Settings, Display, Home Screen.
 <table>
   <tr>
     <td align="center"><a href="home-bookshelf-adventure.png"><img src="home-bookshelf-adventure.png" width="195" alt="Bookshelf, another shelf"></a><br><sub>Bookshelf, another shelf</sub></td>
+    <td align="center"><a href="home-widgets.png"><img src="home-widgets.png" width="195" alt="Widgets"></a><br><sub>Widgets</sub></td>
     <td align="center"><a href="home-bookshelf-menu.png"><img src="home-bookshelf-menu.png" width="195" alt="Bookshelf, the menu"></a><br><sub>Bookshelf, the menu</sub></td>
   </tr>
 </table>

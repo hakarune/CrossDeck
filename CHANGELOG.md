@@ -5,6 +5,13 @@ What changed in each version, newest first. The files are on the
 
 ## Not released yet
 
+- **A Home screen of widgets**, as a fourth choice: Settings, Display, Home Screen,
+  Widgets. The same layouts and widgets as on the sleep screen, and each opens what it
+  shows. [How it works](docs/crossdeck/widgets.md#on-home).
+- **A Shelf widget**, for Home and the sleep screen: the covers of your favorites or of
+  a collection you choose.
+- The sleep screen's widgets are now under Settings, Display, **Sleep Widgets**.
+- The Home key closes a menu that is open on Home.
 - **Apps open again on the X4 and X3.** The larger ones asked for more memory than
   those readers have, and apps that use Wi-Fi had none left for a secure connection.
   Update CrossDeck and the apps together.

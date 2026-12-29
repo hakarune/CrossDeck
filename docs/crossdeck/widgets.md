@@ -1,27 +1,51 @@
-# The widgets sleep screen
+# Widgets
 
-A sleep screen put together from up to three widgets. It is off until you turn it on,
-and while it is off nothing about sleep is different.
+Up to three widgets make a sleep screen, a Home screen, or both. Each has a layout and
+widgets of its own. Both are off until you turn them on, and while they are off nothing
+about sleep or Home is different.
 
-## Turning it on
+## On the sleep screen
 
-**Settings > Display > Widgets > Use as Sleep Screen**, or choose **Widgets** under
+**Settings > Display > Sleep Widgets > Use as Sleep Screen**, or choose **Widgets** under
 **Sleep Screen**. Turning it off brings back the sleep screen you had before.
 
 While it is on, cards from the Cards app and your wallpapers are not shown on the sleep
 screen. They stay on the card, and come back when you turn the widgets off.
+
+**Preview** shows the screen as it will be. Any button or a tap closes it.
+
+## On Home
+
+**Settings > Display > Home Screen > Widgets**, or **Home Widgets > Use as Home Screen**.
+Turning it off brings back the Home you had before.
+
+Each widget opens what it shows:
+
+| Widget | What it opens |
+| --- | --- |
+| Current Book, or any cover | the book |
+| Shelf, away from the covers | all of the shelf's books that fit a list |
+| This Month | your reading stats |
+| Medals | all medals |
+| Note | the note, to change it |
+| Clock, Picture | the Library |
+
+- **Hold a book** for its page, where you make it a favorite or put it into a
+  collection.
+- The button at the bottom is the menu. Its last entry, **Home Widgets**, changes this
+  screen.
+- With buttons, Up and Down move between the widgets and their covers, Select opens, and
+  Back opens the book you are reading.
 
 ## Layouts
 
 | | |
 | --- | --- |
 | **Three stacked** | three wide widgets, one under the other |
-| **Wide below** | two tall ones side by side, a wide one under them |
-| **Wide above** | a wide one, two tall ones under it |
+| **Two on top, one below** | two tall ones side by side, a wide one under them |
+| **One on top, two below** | a wide one, two tall ones under it |
 
-**Preview** shows the screen as it will be. Any button or a tap closes it.
-
-## Widgets
+## The widgets
 
 | Widget | What it shows |
 | --- | --- |
@@ -29,6 +53,7 @@ screen. They stay on the card, and come back when you turn the widgets off.
 | This Month | each day's reading as a heat map, hours read, books finished, days in a row |
 | Current Book | cover, title, how far you are, and today's reading |
 | Recent Books | the last books you opened |
+| Shelf | the covers of one collection, newest first. Favorites, or one you choose under **Books on the Shelf**; Home and the sleep screen share it |
 | Medals | your latest reading medals |
 | Picture | one BMP picture from `.sleep` or `sleep`, or a different one each time |
 | Note | a few words of your own, such as who to call if the reader is found |
@@ -36,6 +61,8 @@ screen. They stay on the card, and come back when you turn the widgets off.
 The note is kept in `/.sleep/note.txt`, so you can also write it on a computer: plain
 text, up to 300 bytes. The same place on the card holds your
 [wallpapers](wallpapers.md); a picture is cut to the shape of its widget.
+
+The picture, the note and the shelf's collection are the same on both screens.
 
 ## The clock
 

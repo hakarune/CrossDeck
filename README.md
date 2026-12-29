@@ -45,16 +45,17 @@ ask it to.
 - **It is yours.** No account. Your reading stats are counted on the reader and
   stay there, and the store goes online only when you open it.
 
-## Three home screens
+## Four home screens
 
 Choose one in Settings, Display, Home Screen. You can change it whenever you
 like. More in [docs/crossdeck/home-screens.md](docs/crossdeck/home-screens.md).
 
 <table align="center">
   <tr>
-    <td align="center"><a href="docs/screenshots/home-simple.png"><img src="docs/screenshots/home-simple.png" width="240" alt="The Simple home screen: current book and a list"></a><br><sub><b>Simple</b><br>Your book and a plain list</sub></td>
-    <td align="center"><a href="docs/screenshots/home-reading.png"><img src="docs/screenshots/home-reading.png" width="240" alt="The Reading home screen"></a><br><sub><b>Reading</b><br>Your book, your time, your medals</sub></td>
-    <td align="center"><a href="docs/screenshots/home-bookshelf-adventure.png"><img src="docs/screenshots/home-bookshelf-adventure.png" width="240" alt="The Bookshelf home screen"></a><br><sub><b>Bookshelf</b><br>Your whole library on shelves</sub></td>
+    <td align="center"><a href="docs/screenshots/home-simple.png"><img src="docs/screenshots/home-simple.png" width="195" alt="The Simple home screen: current book and a list"></a><br><sub><b>Simple</b><br>Your book and a plain list</sub></td>
+    <td align="center"><a href="docs/screenshots/home-reading.png"><img src="docs/screenshots/home-reading.png" width="195" alt="The Reading home screen"></a><br><sub><b>Reading</b><br>Your book, your time, your medals</sub></td>
+    <td align="center"><a href="docs/screenshots/home-bookshelf-adventure.png"><img src="docs/screenshots/home-bookshelf-adventure.png" width="195" alt="The Bookshelf home screen"></a><br><sub><b>Bookshelf</b><br>Your whole library on shelves</sub></td>
+    <td align="center"><a href="docs/screenshots/home-widgets.png"><img src="docs/screenshots/home-widgets.png" width="195" alt="The Widgets home screen: a clock, a shelf of favorites and this month's reading"></a><br><sub><b>Widgets</b><br>Put together by you</sub></td>
   </tr>
 </table>
 

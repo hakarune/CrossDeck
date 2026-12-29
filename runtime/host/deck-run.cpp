@@ -1130,12 +1130,24 @@ int main(int argc, char** argv) {
   // DECK_STATS=1 prints the work between two waits for input, in millions of
   // instructions, when it is over a million: the reader's owner sits it out.
   // So do the pages a paged app read from the card. It also prints the deepest
-  // the stack was at any call, each time it gets deeper.
+  // the stack was at any call, each time it gets deeper. With DECK_STACK, the
+  // bytes an app has for its stack, that many are marked first and what is
+  // touched between two calls counts too.
   const bool stats = env_u32("DECK_STATS", 0) != 0;
   uint32_t slices = 0;
   uint32_t page_reads = 0;
   uint32_t lowest = vm.x[2];
   const uint32_t top = lowest;
+  const uint32_t room = stats ? std::min(env_u32("DECK_STACK", 0), top) : 0;
+  constexpr uint8_t UNTOUCHED = 0xA5;
+  std::fill_n(block.data() + top - room, room, UNTOUCHED);
+  const auto noteStack = [&] {
+    uint32_t at = top - room;
+    while (at < lowest && block[at] == UNTOUCHED) ++at;
+    if (at >= lowest) return;
+    lowest = at;
+    std::fprintf(stderr, "stack: %u bytes\n", static_cast<unsigned>(top - lowest));
+  };
   for (;;) {
     const DeckRunResult result = deck_vm_run(&vm, DECK_VM_SLICE_INSTRUCTIONS);
     if (result == DECK_RUN_BUDGET) {
@@ -1143,6 +1155,7 @@ int main(int argc, char** argv) {
       continue;
     }
     if (result == DECK_RUN_FAULT) {
+      noteStack();
       std::printf("fault: %s pc=0x%08" PRIx32 " addr=0x%08" PRIx32 "\n", deck_vm_fault_string(vm.fault),
                   vm.fault_pc, vm.fault_addr);
       std::fflush(stdout);
@@ -1157,6 +1170,7 @@ int main(int argc, char** argv) {
     }
     // wait_event and wait_event_timeout (spec 4).
     if (call_no == 1u || call_no == 1027u) {
+      noteStack();
       const uint32_t millions = (uint32_t)((uint64_t)slices * DECK_VM_SLICE_INSTRUCTIONS / 1000000u);
       if (stats && millions > 0) std::fprintf(stderr, "work: %u million instructions\n", millions);
       if (stats && vm.page_reads != page_reads) std::fprintf(stderr, "read: %u pages\n", vm.page_reads - page_reads);

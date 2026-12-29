@@ -23,6 +23,8 @@ These have not been used on any real reader yet:
 | 1.4.0: Reading Guidelines, the footnote page and a second Bluetooth remote | built only |
 | 1.5.0: [the free dictionary](../dictionary.md) | the download and lookups in an emulator, as an X4 Pro and as an X4 |
 | 1.6.0: [the widgets sleep screen](widgets.md) | in an emulator, as an X4 Pro and as an X4; what the clock costs the battery is not measured |
+| Not released yet: [Home as widgets](widgets.md#on-home) | in an emulator, as an X4 Pro and as an X4 |
+| Not released yet: more free memory for apps on the X4 and X3 | in an emulator, as an X4; not with real Wi-Fi |
 | Gamepads, keyboards and remotes outside a book | which button does what, on a computer; not a real device |
 
 What to try, and how, is in [device-tests.md](device-tests.md).
@@ -31,9 +33,9 @@ What to try, and how, is in [device-tests.md](device-tests.md).
 
 | Part | Page |
 | --- | --- |
-| The app runtime, version 1.1 | [spec](../runtime/spec.md), [writing apps](../runtime/writing-apps.md) |
+| The app runtime, version 1.2 | [spec](../runtime/spec.md), [writing apps](../runtime/writing-apps.md) |
 | The store, catalogs and the Games, Apps and Kids shelves | [app-store.md](app-store.md) |
-| The Reading and Bookshelf homes, stats and achievements | [home-screens.md](home-screens.md) |
+| The Reading, Bookshelf and Widgets homes, stats and achievements | [home-screens.md](home-screens.md) |
 | Refresh modes, their shortcut, and Turbo on the X4 Pro | [refresh-modes.md](refresh-modes.md) |
 | Faster page turns and the timing log | [speed.md](speed.md) |
 | Wallpapers and their order | [wallpapers.md](wallpapers.md) |

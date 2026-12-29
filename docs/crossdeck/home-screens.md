@@ -7,6 +7,7 @@ Settings -> Display -> **Home Screen** picks what Home is:
 | **Simple** (the default) | CrossPoint's Home, in whichever UI theme is set |
 | **Reading** | the current book, how reading is going, and the medals |
 | **Bookshelf** | the current book on top, and the library as spines on shelves |
+| **Widgets** | up to three [widgets](widgets.md) of your choice, such as a shelf of your favorites |
 
 Kids Home (Settings -> System) replaces any of them while it is on. It is the
 Kids shelf with Settings after the apps, and Back does nothing there.

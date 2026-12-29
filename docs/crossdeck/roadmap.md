@@ -19,9 +19,9 @@ is finished is in the [changelog](../../CHANGELOG.md).
 | Phase | |
 | --- | --- |
 | Speed | [refresh modes](refresh-modes.md), Turbo, faster page turns |
-| The runtime | [specification](../runtime/spec.md), version 1.1 |
+| The runtime | [specification](../runtime/spec.md), version 1.2 |
 | The store | [catalogs, packages, icons](app-store.md) |
-| Shelves and Home | Games, Apps, Kids, Tools, and [three home screens](home-screens.md) |
+| Shelves and Home | Games, Apps, Kids, Tools, and [four home screens](home-screens.md) |
 | Apps | every app and game of CrossRetro's shelf except the emulators and the Z-machine, and three new ones |
 | Reading | time left in the chapter, *Last time you were here*, notes, the end of a book, and search inside one |
 | Books without a cable | [Bluetooth](bluetooth-transfer.md) and [LocalSend](localsend.md) |
@@ -75,35 +75,26 @@ In the order they are meant to be built.
    - StarDict stays the one format. MDict, Slob and ZIM are converted on a computer.
    - Hunspell files hold spelling, not meanings. They may help to find the base word in
      languages other than English.
-2. **A sleep screen of widgets.** In 1.6.0
+2. **Widgets**, on the sleep screen in 1.6.0 and on Home in the next version
    ([guide](widgets.md)). To measure on a real X4 Pro: what the clock costs the battery.
 3. **A Tasks app** for the store: lists with checkboxes, due dates and repeats, kept as
-   a `todo.txt` on the card, working with no account. Built, not yet in the store.
-   - Next: sync with a server of your own over CalDAV, which Vikunja, Nextcloud Tasks,
-     Radicale and Baikal all speak. Apps can only send GET, POST and PUT requests so
-     far, and CalDAV also needs PROPFIND, REPORT and DELETE, so the firmware comes first.
+   a `todo.txt` on the card, working with no account. Built. It syncs with a server of
+   your own over CalDAV, which Vikunja, Nextcloud Tasks, Radicale and Baikal all speak.
+   To try: each of those servers; so far it was tested against small ones of our own.
    - After that, perhaps: services such as Todoist.
    - Google Tasks cannot be signed in to from a device like this, so it would need a
      helper on a computer or phone.
-4. **A Read Later app**: one app, with the service of your choice. wallabag (your own
-   server or a hosted one) and Readwise Reader (with your own key) first, others such
-   as Instapaper after. Articles are saved as books, so they have your fonts,
-   highlights and notes.
-5. **Highlight review**, an app: a few of your old highlights each day, and *make this a
-   flashcard*. The words you looked up, already kept in `/vocabulary.jsonl`, can become
-   cards too.
-6. **MOBI and AZW3 books**, without copy protection. Each is made into an EPUB on the
+4. **A Read Later app.** Built: wallabag and Readeck on your own server, or Readwise
+   Reader with your own key. Articles are saved as books, so they have your fonts,
+   highlights and notes. To try: the real services.
+5. **MOBI and AZW3 books**, without copy protection. Each is made into an EPUB on the
    card once, so that search, notes and highlights work as in any book. libmobi
    (LGPL-3.0 or later) is the first candidate; whether it fits the X4's memory is the
    first thing to find out.
-7. **Offline maps**, an app that shows a map pack made on a computer, as Encyclopedia
+6. **Offline maps**, an app that shows a map pack made on a computer, as Encyclopedia
    does with Wikipedia. The packs come from OpenStreetMap's data, not from its tile
    servers, which do not allow offline downloads.
-
-8. **A home screen of widgets**, as a choice beside the three there are. It draws the
-   sleep screen's widgets, and each opens what it shows. A new one is a shelf: the
-   covers of one collection, such as Favorites.
-9. **Themes for the Bookshelf home screen**: Simple (as now), Dark Wood and Light Wood.
+7. **Themes for the Bookshelf home screen**: Simple (as now), Dark Wood and Light Wood.
    The screen has black, white and a few grays, so the wood is grain drawn in dots, our
    own art. It must not make Home slower on the X4 and X3.
 
