@@ -54,7 +54,7 @@ int main() {
     const std::string line = std::string(word) + " http://a/b\n";
     CHECK(parse(line, true, &req));
     CHECK(std::string(req.method_name()) == word);
-    CHECK(req.only_reads() == (line[0] == 'P' || line[0] == 'R'));
+    CHECK(req.only_reads() == (std::string(word) == "PROPFIND" || std::string(word) == "REPORT"));
     CHECK(!parse(line, false));
   }
   CHECK(!parse("DELET http://a/b\n"));
