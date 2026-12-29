@@ -3,6 +3,17 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
+## Not released yet
+
+- **Apps open again on the X4 and X3.** The larger ones asked for more memory than
+  those readers have, and apps that use Wi-Fi had none left for a secure connection.
+  Update CrossDeck and the apps together.
+
+**For app makers**
+
+- Runtime 1.2: `request_to_sd`, more request methods, and
+  [how much memory an app may take](docs/runtime/writing-apps.md#memory).
+
 ## 1.6.0 (2026-12-28)
 
 - **A sleep screen of widgets**, off until you turn it on: Settings, Display, Widgets.

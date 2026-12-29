@@ -90,3 +90,4 @@
 1029 sound(u16 hz, u16 ms) -> i32
 1030 touch() -> u32
 1031 fs_write_at(buf path, u32 offset, buf data) -> i32
+1032 request_to_sd(buf head, buf body, buf dest) -> i32

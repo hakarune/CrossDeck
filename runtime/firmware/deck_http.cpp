@@ -38,9 +38,23 @@ bool header_forbidden(const char* name, uint16_t len) {
   return false;
 }
 
+DeckHttpRequest::Method method_from(const char* word, uint32_t len) {
+  using Method = DeckHttpRequest::Method;
+  static const struct {
+    const char* word;
+    Method method;
+  } known[] = {{"GET", Method::Get},           {"POST", Method::Post},     {"PUT", Method::Put},
+               {"DELETE", Method::Delete},     {"PROPFIND", Method::Propfind}, {"REPORT", Method::Report},
+               {"MKCALENDAR", Method::Mkcalendar}, {"MOVE", Method::Move}};
+  for (const auto& k : known) {
+    if (std::strlen(k.word) == len && std::strncmp(k.word, word, len) == 0) return k.method;
+  }
+  return Method::Invalid;
+}
+
 }  // namespace
 
-bool deck_parse_http_request(const char* data, uint32_t len, bool allow_post_put, DeckHttpRequest& out) {
+bool deck_parse_http_request(const char* data, uint32_t len, bool any_method, DeckHttpRequest& out) {
   out = DeckHttpRequest{};
   if (!data || len == 0 || len > DeckHttpRequest::MAX_REQUEST_BYTES) return false;
   std::memcpy(out.storage, data, len);
@@ -71,15 +85,9 @@ bool deck_parse_http_request(const char* data, uint32_t len, bool allow_post_put
       const char* space = std::strchr(line, ' ');
       if (!space) return false;
       const uint32_t mlen = static_cast<uint32_t>(space - line);
-      if (mlen == 3 && std::strncmp(line, "GET", 3) == 0) {
-        out.method = DeckHttpRequest::Method::Get;
-      } else if (allow_post_put && mlen == 4 && std::strncmp(line, "POST", 4) == 0) {
-        out.method = DeckHttpRequest::Method::Post;
-      } else if (allow_post_put && mlen == 3 && std::strncmp(line, "PUT", 3) == 0) {
-        out.method = DeckHttpRequest::Method::Put;
-      } else {
-        return false;
-      }
+      out.method = method_from(line, mlen);
+      if (out.method == DeckHttpRequest::Method::Invalid) return false;
+      if (!any_method && out.method != DeckHttpRequest::Method::Get) return false;
       const char* url = space + 1;
       const uint32_t ulen = static_cast<uint32_t>(line_end - pos - mlen - 1);
       if (ulen == 0) return false;

@@ -16,6 +16,9 @@
 // of CrossPoint's renderer, input and storage. All drawing calls run with the
 // caller holding the render lock and never trust guest values before checking
 // them against the app's memory block.
+class DeckMemoryLoan;
+struct DeckHttpRequest;
+
 class DeckServices {
  public:
   DeckServices(DeckVM& vm, GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& appDir);
@@ -151,6 +154,8 @@ class DeckServices {
   int32_t call_net_request(uint32_t head_addr, uint32_t head_len, uint32_t body_addr, uint32_t body_len,
                            uint32_t resp_addr, uint32_t resp_len);
   int32_t call_fetch_to_sd(uint32_t request_addr, uint32_t request_len, uint32_t dest_addr, uint32_t dest_len);
+  int32_t call_request_to_sd(uint32_t head_addr, uint32_t head_len, uint32_t body_addr, uint32_t body_len,
+                             uint32_t dest_addr, uint32_t dest_len);
 
   // Crypto
   int32_t call_hash(uint32_t algo, uint32_t data_addr, uint32_t data_len, uint32_t digest_addr,
@@ -197,6 +202,18 @@ class DeckServices {
   int32_t call_touch();
 
  private:
+  // Wi-Fi takes about 40 KB. Where that leaves too little for the fonts it is
+  // turned off once the app waits for its owner, and on again by the next
+  // request. True when it was turned off now.
+  bool restWifi();
+  bool makeReadyForRequest();
+  void dropFontCaches();
+  bool wifiRests = false;
+  // Ends a loan of the app's memory; the app is closed when it did not come back.
+  bool endLoan(DeckMemoryLoan& loan);
+  int32_t requestToFile(const DeckHttpRequest& req, const std::string& body, const std::string& destPath, bool onlyGood,
+                        size_t& saved);
+
   DeckVM& vm;
   GfxRenderer& renderer;
   MappedInputManager& mappedInput;

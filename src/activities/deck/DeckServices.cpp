@@ -2,6 +2,8 @@
 
 #include "DeckServices.h"
 
+#include "DeckMemoryLoan.h"
+
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <BoardConfig.h>
@@ -11,6 +13,7 @@
 #include <EpdFontFamily.h>
 #include <Epub.h>
 #include <FetchOrigin.h>
+#include <FontCacheManager.h>
 #include <FsHelpers.h>
 #include <JpegToBmpConverter.h>
 #include <PngToBmpConverter.h>
@@ -59,6 +62,7 @@
 #include "deck_http.h"
 #include "util/TaskWatchdog.h"
 #include "util/BookProgress.h"
+#include "platform/WifiRadioGuard.h"
 #include "util/PluginLocations.h"
 #include "util/RefreshModePolicy.h"
 #include "deck_shelf.h"
@@ -220,8 +224,35 @@ int32_t DeckServices::call_wait_event() {
   followsTouch = false;
   uint32_t ev = 0;
   if (popEvent(ev)) return static_cast<int32_t>(ev);
+  // The frame just drawn may lack letters the fonts had no room for: event 0
+  // has the app draw it again.
+  if (restWifi()) return 0;
   waitKind = WaitKind::Event;
   return 0;
+}
+
+bool DeckServices::restWifi() {
+  constexpr uint32_t ENOUGH = 40 * 1024, ENOUGH_IN_ONE = 16 * 1024;
+  if (hasPsram || !wifiUsed || WiFi.getMode() == WIFI_OFF) return false;
+  if (ESP.getFreeHeap() >= ENOUGH && ESP.getMaxAllocHeap() >= ENOUGH_IN_ONE) return false;
+  LOG_DBG("DECK", "Wi-Fi rests, %u bytes free", (unsigned)ESP.getFreeHeap());
+  WiFi.disconnect(false);
+  WiFi.mode(WIFI_OFF);
+  wifiRests = true;
+  return true;
+}
+
+bool DeckServices::makeReadyForRequest() {
+  if (!hasPsram) dropFontCaches();
+  return !wifiRests || call_wifi_connect() == 0;
+}
+
+// The letters drawn so far, up to 20 KB. The next text reads them again.
+void DeckServices::dropFontCaches() {
+  FontCacheManager* fonts = renderer.getFontCacheManager();
+  if (!fonts) return;
+  fonts->clearCache();
+  fonts->releaseSdFontCaches();
 }
 
 int32_t DeckServices::call_wait_event_timeout(uint32_t ms) {
@@ -995,6 +1026,11 @@ bool DeckServices::pollCancel() {
   return false;
 }
 
+// Lends the app's memory to an encrypted connection where there is no PSRAM.
+static bool lendFor(DeckMemoryLoan& loan, DeckVM& vm, const char* url) {
+  return strncasecmp(url, "https:", 6) == 0 && loan.begin(vm);
+}
+
 int32_t DeckServices::call_net_request(uint32_t head_addr, uint32_t head_len, uint32_t body_addr, uint32_t body_len,
                                        uint32_t resp_addr, uint32_t resp_len) {
   if (!guest_ok(head_addr, head_len) || !guest_ok(body_addr, body_len) || !guest_ok(resp_addr, resp_len)) {
@@ -1008,15 +1044,25 @@ int32_t DeckServices::call_net_request(uint32_t head_addr, uint32_t head_len, ui
   if (!deck_parse_http_request(reinterpret_cast<const char*>(vm.mem + head_addr), head_len, true, *req)) {
     return DSN_ERR_INVALID;
   }
-  auto staged = makeUniqueNoThrow<uint8_t[]>(resp_len);
-  if (!staged) return DSN_ERR_IO;
   pluginhttp::Headers headers;
   headers.reserve(req->header_count);
   for (uint16_t i = 0; i < req->header_count; ++i) {
     headers.emplace_back(req->name(req->headers[i]), req->value(req->headers[i]));
   }
+  if (!makeReadyForRequest()) return DSN_ERR_IO;
   std::string body;
   if (body_len > 0) body.assign(reinterpret_cast<const char*>(vm.mem + body_addr), body_len);
+  // The answer waits on the card when the app's memory is lent out.
+  constexpr char ANSWER[] = "/.crosspoint/deck-answer.tmp";
+  DeckMemoryLoan loan;
+  std::unique_ptr<uint8_t[]> staged;
+  HalFile stagedFile;
+  if (lendFor(loan, vm, req->url())) {
+    if (!Storage.openFileForWrite("DECK", ANSWER, stagedFile)) return DSN_ERR_IO;
+  } else {
+    staged = makeUniqueNoThrow<uint8_t[]>(resp_len);
+    if (!staged) return DSN_ERR_IO;
+  }
   pollBackStart = 0;
   bool cancelled = false;
   bool aborted = false;
@@ -1044,53 +1090,71 @@ int32_t DeckServices::call_net_request(uint32_t head_addr, uint32_t head_len, ui
       overflow = true;
       return false;
     }
-    std::memcpy(staged.get() + 4 + bodyGot, data, len);
+    if (staged) {
+      std::memcpy(staged.get() + bodyGot, data, len);
+    } else if (stagedFile.write(data, len) != len) {
+      return false;
+    }
     bodyGot += len;
     return true;
   };
   const int result = pluginhttp::requestStream(nullptr, req->url(), req->method_name(), body, headers, onStart, onData,
                                                complete, shouldAbort);
+  if (!staged) stagedFile.close();
+  if (!endLoan(loan)) return DSN_ERR_IO;
   const bool byBack = cancelByBack;
+  int32_t answer = static_cast<int32_t>(4 + bodyGot);
   if (cancelled || aborted) {
     if (!exitRequested && byBack) pushEvent(DSN_EV_BACK);
-    return DSN_ERR_CANCELLED;
+    answer = DSN_ERR_CANCELLED;
+  } else if (overflow) {
+    answer = DSN_ERR_TOO_BIG;
+  } else if (result < 0 || !complete || status <= 0) {
+    answer = DSN_ERR_IO;
+  } else if (staged) {
+    if (bodyGot > 0) std::memcpy(vm.mem + resp_addr + 4, staged.get(), bodyGot);
+  } else if (bodyGot > 0) {
+    if (!Storage.openFileForRead("DECK", ANSWER, stagedFile) ||
+        stagedFile.read(vm.mem + resp_addr + 4, bodyGot) != static_cast<int>(bodyGot)) {
+      answer = DSN_ERR_IO;
+    }
+    stagedFile.close();
   }
-  if (overflow) return DSN_ERR_TOO_BIG;
-  if (result < 0 || !complete || status <= 0) return DSN_ERR_IO;
-  write_u32(resp_addr, static_cast<uint32_t>(status));
-  if (bodyGot > 0) std::memcpy(vm.mem + resp_addr + 4, staged.get() + 4, bodyGot);
-  return static_cast<int32_t>(4 + bodyGot);
+  if (!staged) Storage.remove(ANSWER);
+  if (answer > 0) write_u32(resp_addr, static_cast<uint32_t>(status));
+  return answer;
 }
 
-int32_t DeckServices::call_fetch_to_sd(uint32_t request_addr, uint32_t request_len, uint32_t dest_addr,
-                                       uint32_t dest_len) {
-  if (!guest_ok(request_addr, request_len) || !guest_ok(dest_addr, dest_len)) return DSN_ERR_INVALID;
-  auto req = makeUniqueNoThrow<DeckHttpRequest>();
-  if (!req) return DSN_ERR_IO;
-  if (!deck_parse_http_request(reinterpret_cast<const char*>(vm.mem + request_addr), request_len, false, *req)) {
-    return DSN_ERR_INVALID;
-  }
-  const int32_t pr = resolve_path(dest_addr, dest_len, DeckPathAccess::Write);
-  if (pr < 0) return pr;
-  const std::string destPath(pathBuf);
+bool DeckServices::endLoan(DeckMemoryLoan& loan) {
+  if (loan.end()) return true;
+  exitRequested = true;  // the app's memory is lost
+  return false;
+}
+
+// One request with its answer saved to destPath, whole or not at all. Answers
+// the site's status, with `saved` the length of its body, or an error. With
+// onlyGood, nothing is kept of an answer that is not a 2xx.
+int32_t DeckServices::requestToFile(const DeckHttpRequest& req, const std::string& body, const std::string& destPath,
+                                    const bool onlyGood, size_t& saved) {
   const std::string partPath = destPath + ".part";
   pluginhttp::Headers headers;
-  headers.reserve(req->header_count);
-  for (uint16_t i = 0; i < req->header_count; ++i) {
-    headers.emplace_back(req->name(req->headers[i]), req->value(req->headers[i]));
+  headers.reserve(req.header_count);
+  for (uint16_t i = 0; i < req.header_count; ++i) {
+    headers.emplace_back(req.name(req.headers[i]), req.value(req.headers[i]));
   }
+  saved = 0;
+  if (!makeReadyForRequest()) return DSN_ERR_IO;
+  DeckMemoryLoan loan;
+  lendFor(loan, vm, req.url());
   Storage.remove(partPath.c_str());
   HalFile part;
   if (!Storage.openFileForWrite("DECK", partPath, part)) return DSN_ERR_IO;
   pollBackStart = 0;
   bool cancelled = false;
   bool aborted = false;
-  bool denied = false;
-  bool badStatus = false;
   bool writeFailed = false;
   bool complete = false;
   int status = 0;
-  size_t saved = 0;
   auto shouldAbort = [&]() {
     if (pollCancel()) {
       aborted = true;
@@ -1106,21 +1170,14 @@ int32_t DeckServices::call_fetch_to_sd(uint32_t request_addr, uint32_t request_l
         if (strcasecmp(h.first.c_str(), "location") == 0) moved = h.second;
       }
     }
-    if (st == 401 || st == 403) {
-      denied = true;
-      return false;
-    }
-    if (st < 200 || st >= 300) {
-      badStatus = true;
-      return false;
-    }
-    return true;
+    return !onlyGood || (st >= 200 && st < 300);
   };
   auto onData = [&](const uint8_t* data, size_t len) {
     if (pollCancel()) {
       cancelled = true;
       return false;
     }
+    if (!moved.empty()) return true;  // the words of a redirect are not the answer
     if (part.write(data, len) != len) {
       writeFailed = true;
       return false;
@@ -1129,13 +1186,13 @@ int32_t DeckServices::call_fetch_to_sd(uint32_t request_addr, uint32_t request_l
     return true;
   };
   constexpr int MAX_MOVES = 5;
-  std::string url = req->url();
+  std::string url = req.url();
   for (int moves = 0;; ++moves) {
     status = 0;
-    badStatus = false;
     moved.clear();
-    pluginhttp::requestStream(nullptr, url, "GET", "", headers, onStart, onData, complete, shouldAbort);
-    if (moved.empty() || moves == MAX_MOVES || cancelled || aborted) break;
+    pluginhttp::requestStream(nullptr, url, req.method_name(), body, headers, onStart, onData, complete, shouldAbort);
+    // Only a request that changes nothing is sent again somewhere else.
+    if (moved.empty() || moves == MAX_MOVES || cancelled || aborted || !req.only_reads()) break;
     std::string next;
     if (!freeink::SecureHttpClient::resolveUrl(url, moved, next)) break;
     // Never from an encrypted page to an open one, and what the app told one
@@ -1145,25 +1202,61 @@ int32_t DeckServices::call_fetch_to_sd(uint32_t request_addr, uint32_t request_l
     url = std::move(next);
   }
   part.close();
-  const bool byBack = cancelByBack;
+  if (!endLoan(loan)) {
+    Storage.remove(partPath.c_str());
+    return DSN_ERR_IO;
+  }
+  int32_t answer = status;
   if (cancelled || aborted) {
-    Storage.remove(partPath.c_str());
-    if (!exitRequested && byBack) pushEvent(DSN_EV_BACK);
-    return DSN_ERR_CANCELLED;
+    if (!exitRequested && cancelByBack) pushEvent(DSN_EV_BACK);
+    answer = DSN_ERR_CANCELLED;
+  } else if (writeFailed || status <= 0) {
+    answer = DSN_ERR_IO;
+  } else if (onlyGood && (status < 200 || status >= 300)) {
+    answer = status == 401 || status == 403 ? DSN_ERR_DENIED : DSN_ERR_IO;
+  } else if (!complete || (onlyGood && saved == 0)) {
+    answer = DSN_ERR_IO;
   }
-  if (denied) {
-    Storage.remove(partPath.c_str());
-    return DSN_ERR_DENIED;
+  if (answer > 0 && !Storage.replaceFile(partPath.c_str(), destPath.c_str())) answer = DSN_ERR_IO;
+  if (answer < 0) Storage.remove(partPath.c_str());
+  return answer;
+}
+
+int32_t DeckServices::call_fetch_to_sd(uint32_t request_addr, uint32_t request_len, uint32_t dest_addr,
+                                       uint32_t dest_len) {
+  if (!guest_ok(request_addr, request_len) || !guest_ok(dest_addr, dest_len)) return DSN_ERR_INVALID;
+  auto req = makeUniqueNoThrow<DeckHttpRequest>();
+  if (!req) return DSN_ERR_IO;
+  if (!deck_parse_http_request(reinterpret_cast<const char*>(vm.mem + request_addr), request_len, false, *req)) {
+    return DSN_ERR_INVALID;
   }
-  if (writeFailed || badStatus || status <= 0 || !complete || saved == 0) {
-    Storage.remove(partPath.c_str());
-    return DSN_ERR_IO;
+  const int32_t pr = resolve_path(dest_addr, dest_len, DeckPathAccess::Write);
+  if (pr < 0) return pr;
+  size_t saved = 0;
+  const int32_t answer = requestToFile(*req, {}, std::string(pathBuf), true, saved);
+  return answer < 0 ? answer : static_cast<int32_t>(saved);
+}
+
+int32_t DeckServices::call_request_to_sd(uint32_t head_addr, uint32_t head_len, uint32_t body_addr, uint32_t body_len,
+                                         uint32_t dest_addr, uint32_t dest_len) {
+  if (!guest_ok(head_addr, head_len) || !guest_ok(body_addr, body_len) || !guest_ok(dest_addr, dest_len)) {
+    return DSN_ERR_INVALID;
   }
-  if (!Storage.replaceFile(partPath.c_str(), destPath.c_str())) {
-    Storage.remove(partPath.c_str());
-    return DSN_ERR_IO;
+  auto req = makeUniqueNoThrow<DeckHttpRequest>();
+  if (!req) return DSN_ERR_IO;
+  if (!deck_parse_http_request(reinterpret_cast<const char*>(vm.mem + head_addr), head_len, true, *req)) {
+    return DSN_ERR_INVALID;
   }
-  return static_cast<int32_t>(saved);
+  const int32_t pr = resolve_path(dest_addr, dest_len, DeckPathAccess::Write);
+  if (pr < 0) return pr;
+  if (!hasPsram) {
+    dropFontCaches();
+    if (ESP.getMaxAllocHeap() < body_len + 4096) return DSN_ERR_IO;
+  }
+  std::string body;
+  if (body_len > 0) body.assign(reinterpret_cast<const char*>(vm.mem + body_addr), body_len);
+  size_t saved = 0;
+  return requestToFile(*req, body, std::string(pathBuf), false, saved);
 }
 
 // ---- Crypto (RSA and PKCS#12 stay unavailable) ---------------------------
@@ -1484,7 +1577,10 @@ int32_t DeckServices::call_wifi_connect() {
   if (!cred) cred = WIFI_STORE.getCredentialAt(0);
   if (!cred) return DSN_ERR_IO;
   wifiUsed = true;
+  if (!hasPsram) dropFontCaches();
+  wifiUseSmallBuffers(!hasPsram);
   WiFi.mode(WIFI_STA);
+  wifiUseSmallBuffers(false);
   WiFi.persistent(false);
   WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
   WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
@@ -1515,6 +1611,7 @@ int32_t DeckServices::call_wifi_connect() {
   }
   WIFI_STORE.setLastConnectedSsid(cred->ssid);
   WiFi.setSleep(false);
+  wifiRests = false;
   return 0;
 }
 

@@ -7,7 +7,7 @@
 // so the firmware can include the types without the generated app wrappers.
 
 #define DSN_DECK_VERSION_MAJOR 1u
-#define DSN_DECK_VERSION_MINOR 1u
+#define DSN_DECK_VERSION_MINOR 2u
 #define DSN_DECK_VERSION ((DSN_DECK_VERSION_MAJOR << 16) | DSN_DECK_VERSION_MINOR)
 
 // Errors (spec 2.3)

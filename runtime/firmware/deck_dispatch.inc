@@ -412,6 +412,15 @@ static int32_t deck_dispatch_call(uint32_t call_no, const uint32_t* regs, Handle
       uint32_t data_len = regs[4];
       return handler.call_fs_write_at(path_addr, path_len, offset, data_addr, data_len);
     }
+    case 1032: {
+      uint32_t head_addr = regs[0];
+      uint32_t head_len = regs[1];
+      uint32_t body_addr = regs[2];
+      uint32_t body_len = regs[3];
+      uint32_t dest_addr = regs[4];
+      uint32_t dest_len = regs[5];
+      return handler.call_request_to_sd(head_addr, head_len, body_addr, body_len, dest_addr, dest_len);
+    }
     default:
       return -1;
   }

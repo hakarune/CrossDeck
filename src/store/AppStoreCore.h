@@ -23,7 +23,7 @@ constexpr const char* DEFAULT_CATALOG_URL =
 
 // Runtime version as dsn_deck_version() reports it (docs/runtime/spec.md):
 // major << 16 | minor. The catalog min_runtime strings compare against this.
-constexpr uint32_t RUNTIME_VERSION = (1u << 16) | 1u;
+constexpr uint32_t RUNTIME_VERSION = (1u << 16) | 2u;
 
 // Upper bound for a catalog JSON file. It is read one app at a time.
 constexpr size_t MAX_CATALOG_BYTES = 128 * 1024;

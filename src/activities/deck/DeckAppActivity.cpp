@@ -13,8 +13,10 @@
 #include <WiFi.h>
 #include <esp_heap_caps.h>
 
+#include <algorithm>
 #include <cstring>
 
+#include "DeckMemoryLoan.h"
 #include "DeckServices.h"
 #include "activities/ActivityManager.h"
 #include "activities/util/KeyboardEntryActivity.h"
@@ -120,8 +122,12 @@ void DeckAppActivity::onEnter() {
   constexpr uint32_t kMemCap = 128u * 1024u;
   constexpr uint32_t kMemCaps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
 #endif
+  // What an app can have on a reader without PSRAM and still leave the rest
+  // enough. A paged app has its code read a page at a time to stay below it.
+  constexpr uint32_t kComfortable = std::min<uint32_t>(kMemCap, 88u * 1024u);
   DeckImage plan;
-  const int err = deck_vm_plan(header, headerSize, fileSize, kMemCap, &plan);
+  int err = deck_vm_plan(header, headerSize, fileSize, kComfortable, &plan);
+  if (err == DECK_LOAD_ERR_TOO_BIG) err = deck_vm_plan(header, headerSize, fileSize, kMemCap, &plan);
   if (err != DECK_LOAD_OK) {
     LOG_ERR("DECK", "refused image: %s", deck_vm_load_error_string(err));
     showMessage(deck_vm_load_error_string(err));
@@ -199,6 +205,7 @@ void DeckAppActivity::onEnter() {
 }
 
 void DeckAppActivity::freeMemory() {
+  DeckMemoryLoan::forget();
   heap_caps_free(block);
   heap_caps_free(codeMem);
   block = nullptr;

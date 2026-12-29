@@ -14,6 +14,7 @@ constexpr uint32_t STOP_TIMEOUT_MS = 3000;
 constexpr uint32_t SETTLE_MS = 3000;
 std::atomic<bool> asked{false};
 std::atomic<uint32_t> askedAtMs{0};
+std::atomic<bool> smallBuffers{false};
 
 void stopRemote() {
   if (!bleturner::servesScreens()) return;
@@ -42,13 +43,21 @@ bool wifiStartedRecently() {
   return false;
 }
 
+void wifiUseSmallBuffers(const bool on) { smallBuffers.store(on); }
+
 extern "C" {
 esp_err_t __real_esp_wifi_init(const wifi_init_config_t* config);
 esp_err_t __real_esp_wifi_start(void);
 
 esp_err_t __wrap_esp_wifi_init(const wifi_init_config_t* config) {
   stopRemote();
-  return __real_esp_wifi_init(config);
+  if (!smallBuffers.load() || !config) return __real_esp_wifi_init(config);
+  wifi_init_config_t small = *config;
+  small.static_rx_buf_num = 4;
+  small.dynamic_rx_buf_num = 12;
+  small.dynamic_tx_buf_num = 12;
+  small.rx_ba_win = 4;
+  return __real_esp_wifi_init(&small);
 }
 esp_err_t __wrap_esp_wifi_start(void) {
   stopRemote();

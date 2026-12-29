@@ -128,6 +128,12 @@ int deck_vm_start(DeckVM* vm, const DeckImage* plan, uint8_t* block, uint8_t* co
   return DECK_LOAD_OK;
 }
 
+void deck_vm_forget_pages(DeckVM* vm) {
+  if (!vm->page_place) return;
+  memset(vm->page_held, 0, vm->page_count * 3u + whole_pages(vm->code_size));
+  vm->page_hand = 0;
+}
+
 // The bytes of one page of the paged part, read from the card when it is not
 // in memory. NULL when the card does not give them. A page stays where it is
 // until another one is read.

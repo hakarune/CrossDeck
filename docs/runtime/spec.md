@@ -68,6 +68,14 @@ An app that asks for more than the cap is refused at load. When the
 allocation itself fails (the heap is fragmented), the app is refused with
 "not enough memory" and nothing else changes.
 
+The X4 and X3 never have 128 KB free in one piece. What an app can count on
+there is **88 KB**, `mem_size` and a paged image's `cache_size` together, and
+**56 KB** if it uses Wi-Fi, which takes its own share. From CrossDeck 1.7.0 the
+runtime holds a paged image to 88 KB when it can. While such an app waits for an
+answer over `https`, its memory is lent to the encryption: the runtime saves the
+block to the card before and puts it back after, so the app notices nothing but
+the time.
+
 ### 1.4 How an app ends
 
 - It calls `exit` (call 0) with a code.
@@ -253,7 +261,7 @@ with calls Dessen adds later.
 | No. | Call | Returns | Does |
 | --- | --- | --- | --- |
 | 0 | `exit(i32 code)` | does not return | ends the app (1.4) |
-| 1 | `wait_event()` | `u32` event | parks until an event (3.1) |
+| 1 | `wait_event()` | `u32` event | parks until an event (3.1). **CrossDeck defines:** 0 asks the app to draw its screen again and wait once more: an X4 that had no room for all the letters has made some |
 | 2 | `refresh()` | nothing | sends the frame to the panel (3.2) |
 | 3 | `screen()` | `u32` | safe-area width in the high 16 bits, height in the low 16 |
 | 4 | `random()` | `u32` | a hardware random number |
@@ -332,7 +340,9 @@ read and write.
 
 #### Network (56 to 63), asynchronous
 
-A request is text: a line `GET <url>` (or `POST`, `PUT` for `net_request`),
+A request is text: a line `GET <url>` (or, for `net_request` and
+`request_to_sd`, `POST` or `PUT`, and from `deck_version` 1.2 `DELETE`,
+`PROPFIND`, `REPORT`, `MKCALENDAR` or `MOVE`),
 then one `Name: value` line per header, lines ended by `\n` or `\r\n`, at most
 1,024 bytes. Refused with `DSN_ERR_INVALID`, sending nothing: an unknown
 method; a URL that is not printable or has a space; a header name that is not a
@@ -499,6 +509,7 @@ call) and falls back, so it still runs on Dessen.
 | 1029 | `sound(u16 hz, u16 ms)` | later | a tone, where the board has a buzzer |
 | 1030 | `touch()` | 2 | where the finger is now, for drawing and dragging. Bit 0: a finger is down, with x and y as in a TAP event (3.1). Bit 1: the panel is still updating. 0 without a touch screen. From an app's first `touch` until its next `wait_event`, `refresh` and `refresh_full` return at once and the panel updates behind the app; `touch` and `wait_event_timeout` go on working meanwhile, and any other call waits for the panel, so draw when bit 1 is clear. Points outside the safe area are moved to its edge. A finger that `touch` has reported gives no events until it is lifted, so the app sees to taps and swipes itself. From `deck_version` 1.1 |
 | 1031 | `fs_write_at(buf path, u32 offset, buf data)` | 2 | writes `data` over the file from `offset`, leaving the rest as it is; returns its length. The file grows when `data` passes its end, so `offset` at the end appends. An `offset` past the end is `DSN_ERR_INVALID`. A missing file is made when `offset` is 0. From `deck_version` 1.1 |
+| 1032 | `request_to_sd(buf head, buf body, buf dest)` | 4 | one request with any of the methods in 4.3 (Network), its answer saved to `dest`; returns the status, whatever it is, or `DSN_ERR_IO` or `DSN_ERR_CANCELLED` with `dest` left alone. For answers of any length. Redirects are followed as in `fetch_to_sd`, but only for `GET`, `PROPFIND` and `REPORT`. From `deck_version` 1.2 |
 
 Add a call here first, with its number, before building it.
 

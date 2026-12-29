@@ -110,6 +110,11 @@ int deck_vm_plan(const uint8_t* header, uint32_t header_len, uint32_t image_len,
 int deck_vm_start(DeckVM* vm, const DeckImage* plan, uint8_t* block, uint8_t* code_mem, DeckReadImage read_image,
                   void* read_context);
 
+// Drops the pages kept in memory, so that vm->pages can be used for something
+// else until the next deck_vm_run. Does nothing when the whole image was read
+// at the start (page_place is NULL), or for a plain one.
+void deck_vm_forget_pages(DeckVM* vm);
+
 // Runs until an ecall, a fault, or max_instructions instructions.
 DeckRunResult deck_vm_run(DeckVM* vm, uint32_t max_instructions);
 

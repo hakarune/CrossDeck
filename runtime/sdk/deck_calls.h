@@ -611,3 +611,13 @@ static inline int32_t dsn_fs_write_at(const void* path, uint32_t path_len, uint3
   const uint32_t _r4 = ((uint32_t)data_len);
   return (int32_t)deck_ecall5(1031, _r0, _r1, _r2, _r3, _r4);
 }
+
+static inline int32_t dsn_request_to_sd(const void* head, uint32_t head_len, const void* body, uint32_t body_len, const void* dest, uint32_t dest_len) {
+  const uint32_t _r0 = ((uint32_t)(uintptr_t)DECK_IN(head, head_len));
+  const uint32_t _r1 = ((uint32_t)head_len);
+  const uint32_t _r2 = ((uint32_t)(uintptr_t)DECK_IN(body, body_len));
+  const uint32_t _r3 = ((uint32_t)body_len);
+  const uint32_t _r4 = ((uint32_t)(uintptr_t)DECK_IN(dest, dest_len));
+  const uint32_t _r5 = ((uint32_t)dest_len);
+  return (int32_t)deck_ecall6(1032, _r0, _r1, _r2, _r3, _r4, _r5);
+}

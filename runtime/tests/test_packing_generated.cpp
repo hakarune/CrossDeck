@@ -431,6 +431,15 @@ struct PackHandler {
     (void)push((uint64_t)(uint32_t)data_len);
     return 0;
   }
+  int32_t call_request_to_sd(uint32_t head_addr, uint32_t head_len, uint32_t body_addr, uint32_t body_len, uint32_t dest_addr, uint32_t dest_len) {
+    (void)push((uint64_t)(uint32_t)head_addr);
+    (void)push((uint64_t)(uint32_t)head_len);
+    (void)push((uint64_t)(uint32_t)body_addr);
+    (void)push((uint64_t)(uint32_t)body_len);
+    (void)push((uint64_t)(uint32_t)dest_addr);
+    (void)push((uint64_t)(uint32_t)dest_len);
+    return 0;
+  }
 };
 void deck_dispatch_call_test();
 #include "deck_dispatch.inc"
@@ -1595,6 +1604,28 @@ static void test_1031_fs_write_at() {
   check_call(1031, handler, expected, 5);
 }
 
+static void test_1032_request_to_sd() {
+  uint8_t head_storage[64] = {0};
+  const void* head = head_storage;
+  uint32_t head_len = 2u;
+  uint8_t body_storage[64] = {0};
+  const void* body = body_storage;
+  uint32_t body_len = 24u;
+  uint8_t dest_storage[64] = {0};
+  const void* dest = dest_storage;
+  uint32_t dest_len = 2u;
+  const uint32_t before = g_call_count;
+  dsn_request_to_sd(head, head_len, body, body_len, dest, dest_len);
+  if (g_call_count != before + 1 || g_call_no != 1032) {
+    std::printf("call 1032 request_to_sd: wrapper did not ecall\n");
+    ++g_failures;
+    return;
+  }
+  const uint64_t expected[] = {(uint64_t)(uint32_t)(uintptr_t)head, (uint64_t)head_len, (uint64_t)(uint32_t)(uintptr_t)body, (uint64_t)body_len, (uint64_t)(uint32_t)(uintptr_t)dest, (uint64_t)dest_len};
+  PackHandler handler;
+  check_call(1032, handler, expected, 6);
+}
+
 int main() {
   test_0_exit();
   test_1_wait_event();
@@ -1663,10 +1694,11 @@ int main() {
   test_1029_sound();
   test_1030_touch();
   test_1031_fs_write_at();
+  test_1032_request_to_sd();
   if (g_failures != 0) {
     std::printf("packing tests: %d failures\n", g_failures);
     return 1;
   }
-  std::printf("packing tests: 67 calls passed\n");
+  std::printf("packing tests: 68 calls passed\n");
   return 0;
 }

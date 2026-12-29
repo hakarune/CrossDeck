@@ -6,3 +6,7 @@
 
 // A Wi-Fi start has just been asked for, and the driver may not say yet that it is on.
 bool wifiStartedRecently();
+
+// The next start of Wi-Fi takes fewer buffers, about 10 KB less memory for a
+// slower download. For apps on a reader without PSRAM.
+void wifiUseSmallBuffers(bool on);

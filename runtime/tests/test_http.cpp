@@ -50,7 +50,16 @@ int main() {
   CHECK(!parse("PUT http://a/b\n", false));
 
   // Unknown methods.
-  CHECK(!parse("DELETE http://a/b\n"));
+  for (const char* word : {"DELETE", "PROPFIND", "REPORT", "MKCALENDAR", "MOVE"}) {
+    const std::string line = std::string(word) + " http://a/b\n";
+    CHECK(parse(line, true, &req));
+    CHECK(std::string(req.method_name()) == word);
+    CHECK(req.only_reads() == (line[0] == 'P' || line[0] == 'R'));
+    CHECK(!parse(line, false));
+  }
+  CHECK(!parse("DELET http://a/b\n"));
+  CHECK(!parse("delete http://a/b\n"));
+  CHECK(!parse("TRACE http://a/b\n"));
   CHECK(!parse("get http://a/b\n"));
   CHECK(!parse("GETX http://a/b\n"));
   CHECK(!parse("GET\n"));

@@ -165,6 +165,10 @@ An app has **one block of memory**, 64 KB unless `app.ld` asks for more (up to
 128 KB on the X4 and 4 MB on the X4 Pro). Code, data, the stack and anything
 you keep all share it.
 
+**Keep it to 88 KB for the X4, and to 56 KB if the app uses Wi-Fi.** More is
+accepted, but an X4 has no more to give, and the app does not open or its
+requests fail. In a paged image (below) `APP_CACHE` counts too.
+
 - There is no `malloc`. Use static arrays and the stack.
 - There is no C library: no `printf`, `strlen`, `memcpy` or 64-bit division
   unless you write it. `runtime/sdk/deck_util.h` has small ones (number to
@@ -180,9 +184,11 @@ compiler for `start.S` and your own files. Only data and the stack are then in
 the app's memory, and `APP_CACHE` sets how much more is used for the code being
 run (32 KB unless set). Such an app needs `"min_runtime": "1.1"` in its
 manifest. Reading a page takes about as long as thousands of instructions, so
-prefer a plain image when it fits. The desktop runner with `DECK_MEM_CAP=131072`
-has an X4's memory, and with `DECK_STATS=1` it prints how many pages were read
-between two waits for input.
+prefer a plain image when it fits. The desktop runner with `DECK_MEM_CAP=90112`
+has what an X4 can give, and with `DECK_STATS=1` it prints how many pages were
+read between two waits for input, and how deep the stack got. To test an app
+against a server of your own, `DECK_NET_RUN` names a program that answers its
+requests (see `runtime/host/deck-run.cpp`).
 
 ## Saving
 

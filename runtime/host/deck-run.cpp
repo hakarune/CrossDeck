@@ -12,6 +12,7 @@
 #include <iterator>
 #include <iostream>
 #include <memory>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -300,6 +301,45 @@ struct HostServices {
       }
     }
     return rest;
+  }
+
+  // DECK_NET_RUN: a program that answers instead of the fixtures. It is given
+  // two files: the request (its head as the app wrote it, an empty line and the
+  // body) and where to write the answer (the status, a new line, the body).
+  static bool ask_program(const DeckHttpRequest& req, const std::string& sent, int& status, std::vector<uint8_t>& body) {
+    const char* program = std::getenv("DECK_NET_RUN");
+    if (!program || !*program) return false;
+    status = 0;
+    body.clear();
+    const std::string base = (std::filesystem::temp_directory_path() / ("deck-net-" + std::to_string(std::random_device{}()))).string();
+    const std::string ask = base + ".ask", answer = base + ".answer";
+    {
+      std::ofstream out(ask, std::ios::binary | std::ios::trunc);
+      out << req.method_name() << ' ' << req.url() << '\n';
+      for (uint16_t i = 0; i < req.header_count; ++i) {
+        out << req.name(req.headers[i]) << ": " << req.value(req.headers[i]) << '\n';
+      }
+      out << '\n' << sent;
+    }
+    const std::string command = std::string(program) + " " + ask + " " + answer;
+    if (std::system(command.c_str()) == 0) {
+      std::ifstream in(answer, std::ios::binary);
+      if (in >> status) {
+        in.get();
+        body.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+      } else {
+        status = 0;
+      }
+    }
+    std::error_code ec;
+    std::filesystem::remove(ask, ec);
+    std::filesystem::remove(answer, ec);
+    return true;
+  }
+
+  void answer_request(const DeckHttpRequest& req, const std::string& sent, int& status,
+                      std::vector<uint8_t>& body) const {
+    if (!ask_program(req, sent, status, body)) read_fixture(req.url(), status, body);
   }
 
   bool read_fixture(const std::string& url, int& status, std::vector<uint8_t>& body) const {
@@ -786,7 +826,7 @@ struct HostServices {
     }
     int status = 0;
     std::vector<uint8_t> body;
-    read_fixture(req->url(), status, body);
+    answer_request(*req, std::string(reinterpret_cast<const char*>(vm->mem + body_addr), body_len), status, body);
     if (status == 0) return DSN_ERR_IO;
     if (4u + body.size() > resp_len) return DSN_ERR_TOO_BIG;
     vm->mem[resp_addr] = static_cast<uint8_t>(status);
@@ -808,29 +848,53 @@ struct HostServices {
     if (pr < 0) return pr;
     int status = 0;
     std::vector<uint8_t> body;
-    if (!read_fixture(req->url(), status, body)) return DSN_ERR_IO;
+    answer_request(*req, "", status, body);
     if (status == 401 || status == 403) return DSN_ERR_DENIED;
     if (status < 200 || status >= 300 || body.empty()) return DSN_ERR_IO;
+    if (!save_answer(path, body)) return DSN_ERR_IO;
+    return static_cast<int32_t>(body.size());
+  }
+
+  int32_t call_request_to_sd(uint32_t head_addr, uint32_t head_len, uint32_t body_addr, uint32_t body_len,
+                             uint32_t dest_addr, uint32_t dest_len) {
+    if (!range_ok(head_addr, head_len) || !range_ok(body_addr, body_len) || !range_ok(dest_addr, dest_len)) {
+      return DSN_ERR_INVALID;
+    }
+    auto req = std::make_unique<DeckHttpRequest>();
+    if (!deck_parse_http_request(reinterpret_cast<const char*>(vm->mem + head_addr), head_len, true, *req)) {
+      return DSN_ERR_INVALID;
+    }
+    std::string path;
+    const int32_t pr = resolve_guest_path(dest_addr, dest_len, DeckPathAccess::Write, path);
+    if (pr < 0) return pr;
+    int status = 0;
+    std::vector<uint8_t> body;
+    answer_request(*req, std::string(reinterpret_cast<const char*>(vm->mem + body_addr), body_len), status, body);
+    if (status == 0) return DSN_ERR_IO;
+    return save_answer(path, body) ? status : static_cast<int32_t>(DSN_ERR_IO);
+  }
+
+  bool save_answer(const std::string& path, const std::vector<uint8_t>& body) const {
     std::error_code ec;
     const std::string disk = map_path(path);
     std::filesystem::create_directories(std::filesystem::path(disk).parent_path(), ec);
     const std::string part = disk + ".part";
     {
       std::ofstream out(part, std::ios::binary | std::ios::trunc);
-      if (!out) return DSN_ERR_IO;
+      if (!out) return false;
       out.write(reinterpret_cast<const char*>(body.data()), static_cast<std::streamsize>(body.size()));
       if (!out) {
         out.close();
         std::filesystem::remove(part, ec);
-        return DSN_ERR_IO;
+        return false;
       }
     }
     std::filesystem::rename(part, disk, ec);
     if (ec) {
       std::filesystem::remove(part, ec);
-      return DSN_ERR_IO;
+      return false;
     }
-    return static_cast<int32_t>(body.size());
+    return true;
   }
 
   int32_t call_hash(uint32_t algo, uint32_t data_addr, uint32_t data_len, uint32_t digest_addr,
@@ -962,7 +1026,7 @@ struct HostServices {
     (void)path_len;
     return DSN_ERR_UNAVAILABLE;
   }
-  int32_t call_wifi_connect() { return net_root.empty() ? DSN_ERR_IO : 0; }
+  int32_t call_wifi_connect() { return net_root.empty() && !std::getenv("DECK_NET_RUN") ? DSN_ERR_IO : 0; }
   int32_t call_recent_shelf(uint32_t first, uint32_t count, uint32_t list_addr, uint32_t list_len) {
     (void)first;
     (void)count;
@@ -1065,10 +1129,13 @@ int main(int argc, char** argv) {
 
   // DECK_STATS=1 prints the work between two waits for input, in millions of
   // instructions, when it is over a million: the reader's owner sits it out.
-  // So do the pages a paged app read from the card.
+  // So do the pages a paged app read from the card. It also prints the deepest
+  // the stack was at any call, each time it gets deeper.
   const bool stats = env_u32("DECK_STATS", 0) != 0;
   uint32_t slices = 0;
   uint32_t page_reads = 0;
+  uint32_t lowest = vm.x[2];
+  const uint32_t top = lowest;
   for (;;) {
     const DeckRunResult result = deck_vm_run(&vm, DECK_VM_SLICE_INSTRUCTIONS);
     if (result == DECK_RUN_BUDGET) {
@@ -1084,6 +1151,10 @@ int main(int argc, char** argv) {
     uint32_t regs[7];
     for (int i = 0; i < 7; ++i) regs[i] = vm.x[10 + i];
     const uint32_t call_no = vm.x[17];
+    if (stats && vm.x[2] < lowest) {
+      lowest = vm.x[2];
+      std::fprintf(stderr, "stack: %u bytes\n", static_cast<unsigned>(top - lowest));
+    }
     // wait_event and wait_event_timeout (spec 4).
     if (call_no == 1u || call_no == 1027u) {
       const uint32_t millions = (uint32_t)((uint64_t)slices * DECK_VM_SLICE_INSTRUCTIONS / 1000000u);

@@ -166,6 +166,13 @@ static void test_running() {
       m.vm.x[1] = 0;
       CHECK(deck_vm_run(&m.vm, 100000) == DECK_RUN_ECALL);
       CHECK(m.vm.x[1] == 32 * 33 / 2);
+      // And when something else has used the memory of the pages meanwhile.
+      deck_vm_forget_pages(&m.vm);
+      std::memset(m.vm.pages, 0xEE, m.vm.page_count * PAGE);
+      m.vm.pc = BASE;
+      m.vm.x[1] = 0;
+      CHECK(deck_vm_run(&m.vm, 100000) == DECK_RUN_ECALL);
+      CHECK(m.vm.x[1] == 32 * 33 / 2);
     }
   }
   CHECK(sums[0][0] == sums[1][0] && sums[0][1] == sums[1][1]);
