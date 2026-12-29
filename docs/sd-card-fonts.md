@@ -19,18 +19,16 @@ converted. See [Direct TTF/OTF/TTC fonts](#direct-ttfotfttc-fonts).
 **X4 and X3**: they have less memory, so a font is first made into `.cpfont` files, one
 for each size. The easy way needs nothing installed:
 
-1. Open CrossPoint's [Font Builder](https://crosspointreader.com/fonts). If it asks for
-   your reader, choose it, then **Open the Font Builder**.
-2. Type a name for the font, and choose its Regular file. Bold, Italic and Bold Italic
-   are optional.
-3. Tick the scripts you read, if they are more than English and other Latin letters.
-4. Leave the sizes, or type your own. For the menus too, include 8, 10 and 12.
-5. Choose **Build .cpfont files** and download them.
-6. Put them in a folder with the font's name, such as `/fonts/Literata/Literata_14.cpfont`,
-   or send them from the **Fonts** tab of File Transfer.
-7. On the reader: **Settings > Reader > Font Family**.
+1. Open [Use your own font](https://hakarune.github.io/CrossDeck-apps/fonts/) and choose
+   the TTF or OTF files: the regular one, and bold and italic if you have them.
+2. Tick the alphabets you read, if they are more than English and other Latin letters.
+3. Leave the sizes, or choose others, up to 28 pt. For the menus too, add 8, 10 and 12.
+4. Choose **Make the files**. The page shows how the font looks on the reader.
+5. Download the zip and unzip it onto the card, or send the unzipped folder from the
+   **Fonts** tab of File Transfer.
+6. On the reader: **Settings > Reader > Font Family**.
 
-The font is converted in your browser. The page belongs to CrossPoint, not to CrossDeck.
+The font is converted in your browser and is not uploaded.
 To do it on your own computer instead, see
 [Converting Custom Fonts](#converting-custom-fonts).
 

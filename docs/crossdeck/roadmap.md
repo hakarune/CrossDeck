@@ -96,8 +96,7 @@ In the order they are meant to be built.
    does with Wikipedia. The packs come from OpenStreetMap's data, not from its tile
    servers, which do not allow offline downloads.
 
-Also: make adding your own TTF and OTF fonts easier to find, and offer them larger than
-18 pt.
+Also: offer TTF and OTF fonts larger than 18 pt on the X4 Pro.
 
 ## Later
 
