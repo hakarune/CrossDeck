@@ -78,9 +78,11 @@ In the order they are meant to be built.
 2. **A sleep screen of widgets.** In 1.6.0
    ([guide](widgets.md)). To measure on a real X4 Pro: what the clock costs the battery.
 3. **A Tasks app** for the store: lists with checkboxes, due dates and repeats, kept as
-   a plain text file on the card, working with no account.
-   - Sync, as a choice: Todoist (with your own key) and CalDAV (Nextcloud Tasks and
-     others) first, Microsoft To Do after.
+   a `todo.txt` on the card, working with no account. Built, not yet in the store.
+   - Next: sync with a server of your own over CalDAV, which Vikunja, Nextcloud Tasks,
+     Radicale and Baikal all speak. Apps can only send GET, POST and PUT requests so
+     far, and CalDAV also needs PROPFIND, REPORT and DELETE, so the firmware comes first.
+   - After that, perhaps: services such as Todoist.
    - Google Tasks cannot be signed in to from a device like this, so it would need a
      helper on a computer or phone.
 4. **A Read Later app**: one app, with the service of your choice. wallabag (your own
