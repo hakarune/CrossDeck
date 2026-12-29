@@ -3,7 +3,7 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
-## Not released yet
+## 1.7.0 (2026-12-29)
 
 - **A Home screen of widgets**, as a fourth choice: Settings, Display, Home Screen,
   Widgets. The same layouts and widgets as on the sleep screen, and each opens what it

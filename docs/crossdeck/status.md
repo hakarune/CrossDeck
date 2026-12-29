@@ -1,6 +1,6 @@
 # CrossDeck status
 
-Version 1.6.0, 2026-12-28. What changed in each version is in the
+Version 1.7.0, 2026-12-29. What changed in each version is in the
 [changelog](../../CHANGELOG.md).
 
 ## Where it stands
@@ -23,8 +23,8 @@ These have not been used on any real reader yet:
 | 1.4.0: Reading Guidelines, the footnote page and a second Bluetooth remote | built only |
 | 1.5.0: [the free dictionary](../dictionary.md) | the download and lookups in an emulator, as an X4 Pro and as an X4 |
 | 1.6.0: [the widgets sleep screen](widgets.md) | in an emulator, as an X4 Pro and as an X4; what the clock costs the battery is not measured |
-| Not released yet: [Home as widgets](widgets.md#on-home) | in an emulator, as an X4 Pro and as an X4 |
-| Not released yet: more free memory for apps on the X4 and X3 | in an emulator, as an X4; not with real Wi-Fi |
+| 1.7.0: [Home as widgets](widgets.md#on-home) | in an emulator, as an X4 Pro and as an X4 |
+| 1.7.0: more free memory for apps on the X4 and X3 | in an emulator, as an X4; not with real Wi-Fi |
 | Gamepads, keyboards and remotes outside a book | which button does what, on a computer; not a real device |
 
 What to try, and how, is in [device-tests.md](device-tests.md).
