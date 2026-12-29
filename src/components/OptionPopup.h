@@ -128,7 +128,9 @@ class OptionPopup {
     return handleButtons(input.wasPressed(MappedInputManager::Button::NavPrevious),
                          input.wasPressed(MappedInputManager::Button::NavNext),
                          input.wasReleased(MappedInputManager::Button::Confirm),
-                         input.wasReleased(MappedInputManager::Button::Back), requestUpdate);
+                         input.wasReleased(MappedInputManager::Button::Back) ||
+                             input.wasHomeGesture(),  // seen here only on a Home screen
+                         requestUpdate);
   }
 
   bool handleButtons(const bool previous, const bool next, const bool confirm, const bool back,

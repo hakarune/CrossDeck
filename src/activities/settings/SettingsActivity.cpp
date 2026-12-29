@@ -185,7 +185,7 @@ void SettingsActivity::rebuildSettings() {
     const bool isHomeScreen = setting.nameId == StrId::STR_HOME_SCREEN;
     settings.push_back(std::move(setting));
     if (isUiTheme) addAction(SettingsSection::Display, StrId::STR_UI_FONT, SettingAction::UiFont);
-    if (isSleepScreen) addAction(SettingsSection::Display, StrId::STR_WIDGETS, SettingAction::Widgets);
+    if (isSleepScreen) addAction(SettingsSection::Display, StrId::STR_SLEEP_WIDGETS, SettingAction::Widgets);
     if (isHomeScreen) addAction(SettingsSection::Display, StrId::STR_HOME_WIDGETS, SettingAction::HomeWidgets);
   }
 

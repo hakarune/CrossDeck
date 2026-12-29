@@ -87,7 +87,7 @@ WidgetSettingsActivity::WidgetSettingsActivity(GfxRenderer& renderer, MappedInpu
                                                const bool justChosen, const bool home)
     : UiListActivity("WidgetSettings", renderer, mappedInput), home(home), noticeDue(justChosen) {}
 
-const char* WidgetSettingsActivity::headerTitle() const { return home ? tr(STR_HOME_WIDGETS) : tr(STR_WIDGETS); }
+const char* WidgetSettingsActivity::headerTitle() const { return home ? tr(STR_HOME_WIDGETS) : tr(STR_SLEEP_WIDGETS); }
 
 StrId WidgetSettingsActivity::slotLabel(const int slot) const {
   static constexpr StrId NAMES[][sleepwidgets::SLOTS] = {
@@ -109,7 +109,7 @@ bool WidgetSettingsActivity::handleCustomInput() {
 
 void WidgetSettingsActivity::showNotice() {
   const char* const ok[] = {tr(STR_OK_BUTTON)};
-  optionPopup.showMessage(tr(STR_WIDGETS), tr(STR_WIDGETS_NOTICE), ok, 1, 0, [](int) {});
+  optionPopup.showMessage(tr(STR_SLEEP_WIDGETS), tr(STR_WIDGETS_NOTICE), ok, 1, 0, [](int) {});
 }
 
 void WidgetSettingsActivity::activateIndex(const int index) {
