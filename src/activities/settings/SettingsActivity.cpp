@@ -182,9 +182,11 @@ void SettingsActivity::rebuildSettings() {
     }
     const bool isUiTheme = setting.nameId == StrId::STR_UI_THEME;
     const bool isSleepScreen = setting.nameId == StrId::STR_SLEEP_SCREEN;
+    const bool isHomeScreen = setting.nameId == StrId::STR_HOME_SCREEN;
     settings.push_back(std::move(setting));
     if (isUiTheme) addAction(SettingsSection::Display, StrId::STR_UI_FONT, SettingAction::UiFont);
     if (isSleepScreen) addAction(SettingsSection::Display, StrId::STR_WIDGETS, SettingAction::Widgets);
+    if (isHomeScreen) addAction(SettingsSection::Display, StrId::STR_HOME_WIDGETS, SettingAction::HomeWidgets);
   }
 
   if (section == SettingsSection::Controls && controlsGroup == ControlsGroup::Front) {
@@ -377,6 +379,11 @@ void SettingsActivity::toggleSelectedSetting() {
                            SETTINGS.sleepScreenBeforeWidgets = before;
                            openWidgets(/*justChosen=*/true);
                          }
+                         if (valuePtr == &CrossPointSettings::homeScreen && idx == CrossPointSettings::HOME_WIDGETS &&
+                             before != idx) {
+                           SETTINGS.homeBeforeWidgets = before;
+                           openWidgets(/*justChosen=*/false, /*home=*/true);
+                         }
                        });
       requestUpdate();
       return;
@@ -554,6 +561,9 @@ void SettingsActivity::toggleSelectedSetting() {
       case SettingAction::Widgets:
         openWidgets(/*justChosen=*/false);
         break;
+      case SettingAction::HomeWidgets:
+        openWidgets(/*justChosen=*/false, /*home=*/true);
+        break;
       case SettingAction::TextSettings:
         startActivityForResult(std::make_unique<TextSettingsActivity>(renderer, mappedInput, &sdFontSystem.registry(),
                                                                       TextSettingsActivity::Tab::Family),
@@ -707,8 +717,8 @@ void SettingsActivity::syncQuickResumeTimeoutForSleepScreen(bool sleepScreenChan
   }
 }
 
-void SettingsActivity::openWidgets(const bool justChosen) {
-  auto activity = makeUniqueNoThrow<WidgetSettingsActivity>(renderer, mappedInput, justChosen);
+void SettingsActivity::openWidgets(const bool justChosen, const bool home) {
+  auto activity = makeUniqueNoThrow<WidgetSettingsActivity>(renderer, mappedInput, justChosen, home);
   if (!activity) {
     LOG_ERR("SET", "OOM: widget settings");
     return;

@@ -54,6 +54,11 @@ Model model(const ReadingStats& stats, const Layout layout, const Widget a, cons
              {"Dracula", "Bram Stoker"}};
   m.currentBook = BOOK;
   m.progress = 42;
+  m.shelf = {{"Emma", "Jane Austen"}, {"The Strange Case of Dr Jekyll and Mr Hyde", "R. L. Stevenson"}, {"Dracula", "Bram Stoker"},
+             {"Middlemarch", "George Eliot"}, {"Walden", "Henry David Thoreau"}, {"Kim", "Rudyard Kipling"},
+             {"Persuasion", "Jane Austen"}, {"Ulysses", "James Joyce"}};
+  m.shelfName = "Favorites";
+  m.shelfTotal = 23;
   m.note = "If found, please call the number on the back.\n\nThank you!";
   return m;
 }
@@ -61,7 +66,7 @@ Model model(const ReadingStats& stats, const Layout layout, const Widget a, cons
 // Text stays inside a widget's own box, and off other text.
 void expectClean(const GfxRenderer& gfx, const Model& m, const std::string& name) {
   EXPECT_EQ(gfx.outside, 0) << name;
-  const auto places = boxes(gfx.width, gfx.height, m.layout);
+  const auto places = m.area.w > 0 ? boxes(m.area, m.layout) : boxes(gfx.width, gfx.height, m.layout);
   for (size_t i = 0; i < gfx.texts.size(); ++i) {
     const auto& a = gfx.texts[i];
     bool inside = false;
@@ -104,7 +109,10 @@ TEST(SleepWidgets, EveryWidgetFitsEveryPlace) {
                                 {Widget::Book, Widget::Clock, Widget::Month},
                                 {Widget::Medals, Widget::Note, Widget::Recent},
                                 {Widget::Month, Widget::Recent, Widget::Clock},
-                                {Widget::Note, Widget::Book, Widget::Medals}};
+                                {Widget::Note, Widget::Book, Widget::Medals},
+                                {Widget::Shelf, Widget::Recent, Widget::Book},
+                                {Widget::Book, Widget::Shelf, Widget::Month},
+                                {Widget::Recent, Widget::Medals, Widget::Shelf}};
   for (const Screen& screen : SCREENS) {
     for (int layout = 0; layout < static_cast<int>(Layout::Count); ++layout) {
       for (size_t set = 0; set < std::size(SETS); ++set) {
@@ -112,16 +120,41 @@ TEST(SleepWidgets, EveryWidgetFitsEveryPlace) {
         Model m = model(full, static_cast<Layout>(layout), SETS[set][0], SETS[set][1], SETS[set][2]);
         m.clock.twelveHour = set % 2 == 0;
         GfxRenderer gfx(screen.width, screen.height);
-        draw(gfx, m, [&gfx](const Box& box, int) {
-          gfx.fillRectDither(box.x, box.y, box.w, box.h, LightGray);
-          return true;
-        });
+        const auto art = [](GfxRenderer& to) {
+          return [&to](const Box& box, int) {
+            to.fillRectDither(box.x, box.y, box.w, box.h, LightGray);
+            return true;
+          };
+        };
+        draw(gfx, m, art(gfx));
         expectClean(gfx, m, name);
+
+        // As Home, between the header and the menu, with something chosen.
+        GfxRenderer home(screen.width, screen.height);
+        m.area = Box{0, 50, screen.width, screen.height - 150};
+        const auto spots = draw(home, m, art(home));
+        ASSERT_FALSE(spots.empty());
+        for (const Spot& spot : spots) {
+          EXPECT_GE(spot.box.x, 0) << name;
+          EXPECT_LE(spot.box.right(), screen.width) << name;
+          EXPECT_LE(spot.box.bottom(), m.area.bottom()) << name;
+          for (const Spot& other : spots) {
+            if (&other == &spot || other.art == PICTURE || spot.art == PICTURE) continue;
+            EXPECT_TRUE(spot.box.right() <= other.box.x || other.box.right() <= spot.box.x ||
+                        spot.box.bottom() <= other.box.y || other.box.bottom() <= spot.box.y)
+                << name;
+          }
+        }
+        drawSelection(home, spots[set % spots.size()]);
+        expectClean(home, m, name + " home");
+        save(home, "home" + name.substr(5));
+        m.area = Box{};
         save(gfx, name);
 
         // A new reader: no book, no medals, no note, no clock, no pictures.
         m.stats = &empty;
         m.books.clear();
+        m.shelf.clear();
         m.note.clear();
         m.progress = -1;
         m.clock.known = set % 2 == 0;

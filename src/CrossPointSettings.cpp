@@ -121,6 +121,10 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   doc["widgetLayout"] = widgetLayout;
   for (const uint8_t widget : widgetSlots) doc["widgetSlots"].add(widget);
   if (widgetPicture[0] != '\0') doc["widgetPicture"] = widgetPicture;
+  doc["homeBeforeWidgets"] = homeBeforeWidgets;
+  doc["homeWidgetLayout"] = homeWidgetLayout;
+  for (const uint8_t widget : homeWidgetSlots) doc["homeWidgetSlots"].add(widget);
+  if (widgetShelf[0] != '\0') doc["widgetShelf"] = widgetShelf;
   // The displayed option list varies by board, so this setting uses a dynamic
   // display-index mapping and is skipped by the generic persistence loop.
   doc["longPressMenuFunction"] = longPressMenuFunction;
@@ -371,6 +375,13 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   widgetLayout = doc["widgetLayout"] | static_cast<uint8_t>(0);
   for (size_t i = 0; i < sizeof(widgetSlots); ++i) widgetSlots[i] = doc["widgetSlots"][i] | widgetSlots[i];
   copyToField(widgetPicture, doc["widgetPicture"] | "", sizeof(widgetPicture));
+  homeBeforeWidgets = doc["homeBeforeWidgets"] | static_cast<uint8_t>(HOME_SIMPLE);
+  if (homeBeforeWidgets >= HOME_WIDGETS) homeBeforeWidgets = HOME_SIMPLE;
+  homeWidgetLayout = doc["homeWidgetLayout"] | static_cast<uint8_t>(0);
+  for (size_t i = 0; i < sizeof(homeWidgetSlots); ++i) {
+    homeWidgetSlots[i] = doc["homeWidgetSlots"][i] | homeWidgetSlots[i];
+  }
+  copyToField(widgetShelf, doc["widgetShelf"] | "", sizeof(widgetShelf));
   // Language -- stored as code string for stability across enum reorders.
   if (doc["language"].is<const char*>()) {
     language = static_cast<uint8_t>(I18n::languageFromCode(doc["language"].as<const char*>()));

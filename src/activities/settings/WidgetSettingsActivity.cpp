@@ -12,8 +12,10 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "activities/boot_sleep/WidgetSleepScreen.h"
+#include "activities/home/WidgetContent.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
+#include "shelf/Collections.h"
 
 namespace fui = freeink::ui;
 using sleepwidgets::Layout;
@@ -40,10 +42,14 @@ StrId widgetName(const Widget widget) {
       return StrId::STR_WIDGET_PICTURE;
     case Widget::Note:
       return StrId::STR_NOTE;
+    case Widget::Shelf:
+      return StrId::STR_WIDGET_SHELF;
     default:
       return StrId::STR_NONE_OPT;
   }
 }
+
+widgetcontent::Setup setup(const bool home) { return home ? widgetcontent::forHome() : widgetcontent::forSleep(); }
 
 std::string fileName(const std::string& path) { return path.substr(path.find_last_of('/') + 1); }
 
@@ -78,17 +84,17 @@ class WidgetPreviewActivity final : public Activity {
 }  // namespace
 
 WidgetSettingsActivity::WidgetSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                               const bool justChosen)
-    : UiListActivity("WidgetSettings", renderer, mappedInput), noticeDue(justChosen) {}
+                                               const bool justChosen, const bool home)
+    : UiListActivity("WidgetSettings", renderer, mappedInput), home(home), noticeDue(justChosen) {}
 
-const char* WidgetSettingsActivity::headerTitle() const { return tr(STR_WIDGETS); }
+const char* WidgetSettingsActivity::headerTitle() const { return home ? tr(STR_HOME_WIDGETS) : tr(STR_WIDGETS); }
 
 StrId WidgetSettingsActivity::slotLabel(const int slot) const {
   static constexpr StrId NAMES[][sleepwidgets::SLOTS] = {
       {StrId::STR_WIDGET_TOP, StrId::STR_WIDGET_MIDDLE, StrId::STR_WIDGET_BOTTOM},
       {StrId::STR_WIDGET_LEFT, StrId::STR_WIDGET_RIGHT, StrId::STR_WIDGET_BOTTOM},
       {StrId::STR_WIDGET_TOP, StrId::STR_WIDGET_LEFT, StrId::STR_WIDGET_RIGHT}};
-  return NAMES[static_cast<int>(widgetsleep::layout())][slot];
+  return NAMES[static_cast<int>(setup(home).layout)][slot];
 }
 
 bool WidgetSettingsActivity::handleCustomInput() {
@@ -112,7 +118,14 @@ void WidgetSettingsActivity::activateIndex(const int index) {
   app.clearTapFlash();
   switch (index) {
     case Use:
-      if (SETTINGS.sleepScreen == CrossPointSettings::WIDGETS) {
+      if (home) {
+        if (SETTINGS.homeScreen == CrossPointSettings::HOME_WIDGETS) {
+          SETTINGS.homeScreen = SETTINGS.homeBeforeWidgets;
+        } else {
+          SETTINGS.homeBeforeWidgets = SETTINGS.homeScreen;
+          SETTINGS.homeScreen = CrossPointSettings::HOME_WIDGETS;
+        }
+      } else if (SETTINGS.sleepScreen == CrossPointSettings::WIDGETS) {
         SETTINGS.sleepScreen = SETTINGS.sleepScreenBeforeWidgets;
       } else {
         SETTINGS.sleepScreenBeforeWidgets = SETTINGS.sleepScreen;
@@ -122,11 +135,14 @@ void WidgetSettingsActivity::activateIndex(const int index) {
       SETTINGS.saveToFile();
       break;
     case LayoutRow:
-      optionPopup.show(StrId::STR_LAYOUT, LAYOUT_NAMES, std::size(LAYOUT_NAMES), static_cast<int>(widgetsleep::layout()),
-                       [](const int chosen) {
-                         SETTINGS.widgetLayout = static_cast<uint8_t>(chosen);
+      optionPopup.show(StrId::STR_LAYOUT, LAYOUT_NAMES, std::size(LAYOUT_NAMES), static_cast<int>(setup(home).layout),
+                       [this](const int chosen) {
+                         (home ? SETTINGS.homeWidgetLayout : SETTINGS.widgetLayout) = static_cast<uint8_t>(chosen);
                          SETTINGS.saveToFile();
                        });
+      break;
+    case Shelf:
+      chooseShelf();
       break;
     case Picture:
       choosePicture();
@@ -156,12 +172,29 @@ void WidgetSettingsActivity::chooseWidget(const int slot) {
   for (uint8_t i = 0; i < static_cast<uint8_t>(Widget::Count); ++i) {
     const auto widget = static_cast<Widget>(i);
     if (widget == Widget::Clock && !widgetsleep::clockSupported()) continue;
-    if (widget == widgetsleep::widgetAt(slot)) current = static_cast<int>(offered.size());
+    if (widget == setup(home).slots[slot]) current = static_cast<int>(offered.size());
     offered.push_back(widget);
     names.emplace_back(I18N.get(widgetName(widget)));
   }
   optionPopup.show(slotLabel(slot), std::move(names), current, [this, slot](const int chosen) {
-    SETTINGS.widgetSlots[slot] = static_cast<uint8_t>(offered[chosen]);
+    (home ? SETTINGS.homeWidgetSlots : SETTINGS.widgetSlots)[slot] = static_cast<uint8_t>(offered[chosen]);
+    SETTINGS.saveToFile();
+  });
+}
+
+void WidgetSettingsActivity::chooseShelf() {
+  shelf::Collections collections;
+  collections.load();
+  shelves = {""};
+  std::vector<std::string> names{tr(STR_SHELF_FAVORITES)};
+  int current = 0;
+  for (int i = 1; i < collections.count(); ++i) {
+    if (collections.at(i).name == SETTINGS.widgetShelf) current = i;
+    shelves.push_back(collections.at(i).name);
+    names.push_back(collections.at(i).name);
+  }
+  optionPopup.show(StrId::STR_WIDGET_SHELF_BOOKS, std::move(names), current, [this](const int chosen) {
+    snprintf(SETTINGS.widgetShelf, sizeof(SETTINGS.widgetShelf), "%s", shelves[chosen].c_str());
     SETTINGS.saveToFile();
   });
 }
@@ -201,15 +234,20 @@ void WidgetSettingsActivity::editNote() {
 
 void WidgetSettingsActivity::buildScreen(UiScreen& screen) {
   screen.setContentMarginFromScreen(fullWidthContentMargin());
-  for (int i = 0; i < ROW_COUNT; ++i) {
-    StrId label = StrId::STR_WIDGETS_USE;
+  const auto now = setup(home);
+  for (int i = 0; i < listCount(); ++i) {
+    StrId label = home ? StrId::STR_WIDGETS_USE_HOME : StrId::STR_WIDGETS_USE;
     values[i].clear();
     switch (i) {
       case Use:
         break;
       case LayoutRow:
         label = StrId::STR_LAYOUT;
-        values[i] = I18N.get(LAYOUT_NAMES[static_cast<int>(widgetsleep::layout())]);
+        values[i] = I18N.get(LAYOUT_NAMES[static_cast<int>(now.layout)]);
+        break;
+      case Shelf:
+        label = StrId::STR_WIDGET_SHELF_BOOKS;
+        values[i] = SETTINGS.widgetShelf[0] ? SETTINGS.widgetShelf : tr(STR_SHELF_FAVORITES);
         break;
       case Picture:
         label = StrId::STR_WIDGET_PICTURE;
@@ -223,18 +261,19 @@ void WidgetSettingsActivity::buildScreen(UiScreen& screen) {
         break;
       default:
         label = slotLabel(i - FirstSlot);
-        values[i] = I18N.get(widgetName(widgetsleep::widgetAt(i - FirstSlot)));
+        values[i] = I18N.get(widgetName(now.slots[i - FirstSlot]));
         break;
     }
     items[i].label = I18N.get(label);
     items[i].actionValue = static_cast<int16_t>(i);
     items[i].value = values[i].empty() ? nullptr : values[i].c_str();
   }
-  GUI.setCheckboxRow(items[Use], SETTINGS.sleepScreen == CrossPointSettings::WIDGETS);
+  GUI.setCheckboxRow(items[Use], home ? SETTINGS.homeScreen == CrossPointSettings::HOME_WIDGETS
+                                    : SETTINGS.sleepScreen == CrossPointSettings::WIDGETS);
 
   fui::ListProps props = makeListProps();
   props.items = items;
-  props.count = ROW_COUNT;
+  props.count = listCount();
   props.action = ACTION_ROW;
   props.valueInset = 8;
   props.labelText = screen.theme().smallText;

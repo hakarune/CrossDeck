@@ -11,18 +11,20 @@
 
 class GfxRenderer;
 
-// The sleep screen made of widgets: layout and drawing only, from plain values,
-// so host tests can draw it too.
+// The screens made of widgets, asleep and as Home: layout and drawing only, from
+// plain values, so host tests can draw them too.
 namespace sleepwidgets {
 
 using readingviews::Box;
 
 // Saved in the settings: add new ones at the end.
-enum class Widget : uint8_t { None, Clock, Month, Book, Recent, Medals, Picture, Note, Count };
+enum class Widget : uint8_t { None, Clock, Month, Book, Recent, Medals, Picture, Note, Shelf, Count };
 enum class Layout : uint8_t { Stacked, WideBelow, WideAbove, Count };
 constexpr int SLOTS = 3;
 constexpr int MAX_RECENT = 4;
-constexpr int PICTURE = -1;
+constexpr int MAX_SHELF = 8;   // books that can stand on the shelf
+constexpr int PICTURE = -1;    // what DrawArt is asked for besides books[index]
+constexpr int SHELF_ART = 100;  // and shelf[index - SHELF_ART]
 
 struct Book {
   std::string title;
@@ -50,13 +52,28 @@ struct Model {
   uint32_t currentBook = 0;
   int progress = -1;  // of the latest, in percent
   std::string note;
+  std::vector<Book> shelf;  // the first MAX_SHELF of a collection
+  std::string shelfName;
+  int shelfTotal = 0;  // books in it
+  Box area{};          // for the widgets; the whole screen when it has no width
+};
+
+// Something on Home that can be chosen.
+struct Spot {
+  Box box;
+  Widget widget = Widget::None;
+  int art = PICTURE;  // the book, as DrawArt counts them; PICTURE for the widget itself
 };
 
 // Draws the cover of books[index], or the picture for PICTURE. False when there is none.
 using DrawArt = std::function<bool(const Box&, int index)>;
 
 std::array<Box, SLOTS> boxes(int width, int height, Layout layout);
-void draw(const GfxRenderer& renderer, const Model& model, const DrawArt& art);
+std::array<Box, SLOTS> boxes(const Box& area, Layout layout);
+// Returns what can be chosen, in reading order.
+std::vector<Spot> draw(const GfxRenderer& renderer, const Model& model, const DrawArt& art);
+// The frame around the chosen spot.
+void drawSelection(const GfxRenderer& renderer, const Spot& spot);
 void drawClock(const GfxRenderer& renderer, const Box& box, const Clock& clock);
 
 }  // namespace sleepwidgets

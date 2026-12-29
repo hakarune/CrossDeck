@@ -18,9 +18,6 @@ constexpr size_t NOTE_MAX = 300;
 // Only the X4 Pro has a clock chip and stays powered enough to wake itself:
 // asleep, the X4 and X3 are switched off.
 bool clockSupported();
-// What a place shows on this reader, whatever is saved for it.
-sleepwidgets::Widget widgetAt(int slot);
-sleepwidgets::Layout layout();
 
 std::string readNote();
 bool writeNote(const std::string& note);

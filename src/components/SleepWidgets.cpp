@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "MedalArt.h"
+#include "ShelfViews.h"
 #include "ViewParts.h"
 
 // Only the X4 Pro can wake itself to keep a clock going, so the others do not carry its digits.
@@ -80,8 +81,8 @@ void cover(const GfxRenderer& renderer, const Box& box, const Model& model, cons
   if (!art(box, index)) {
     const Box inner{box.x + 6, box.y + 12, box.w - 12, box.h - 24};
     const int lines = std::max(1, inner.h / renderer.getLineHeight(SMALL_FONT_ID));
-    wrapped(renderer, SMALL_FONT_ID, inner, inner.y, model.books[index].title, std::min(lines, 5),
-            EpdFontFamily::REGULAR, true);
+    const Book& book = index >= SHELF_ART ? model.shelf[index - SHELF_ART] : model.books[index];
+    wrapped(renderer, SMALL_FONT_ID, inner, inner.y, book.title, std::min(lines, 5), EpdFontFamily::REGULAR, true);
   }
   renderer.drawRect(box.x, box.y, box.w, box.h);
 }
@@ -170,10 +171,11 @@ void drawMonth(const GfxRenderer& renderer, const Box& box, const Model& model) 
     numbers = Box{box.x, below, box.w, box.bottom() - below};
   }
   const int font = numberFont(renderer, values[0].c_str(), numbers.w, wide ? 1 : 0);
-  const int step = numbers.h / 3;
+  const int step = std::max(numbers.h / 3, captionHeight);
   for (int i = 0; i < 3; ++i) {
     const int height = numberHeight(renderer, font) + captionHeight;
     if (step < height) {  // a low screen: number and caption share a line
+      if (i * step + captionHeight > numbers.h) break;
       line(renderer, UI_10_FONT_ID, numbers.x, numbers.y + i * step, numbers.w,
            (values[i] + " " + captions[i]).c_str());
       continue;
@@ -201,13 +203,17 @@ void drawBook(const GfxRenderer& renderer, const Box& box, const Model& model, c
   const bool wide = box.w > box.h;
   const uint32_t left = model.stats ? model.stats->secondsLeft(model.currentBook, model.progress) : 0;
   const bool today = model.stats && model.today != NO_DAY;
-  const int factsHeight = BAR_HEIGHT + 6 + 3 * smallHeight;
+  // The fewer facts are known, the more of a long title fits.
+  const int facts = (model.progress >= 0) + (left > 0) + today;
+  int factsHeight = BAR_HEIGHT + 6 + facts * smallHeight;
 
   Box text;
   if (wide) {
     const Box art_{box.x, box.y, box.h * 3 / 5, box.h};
     cover(renderer, art_, model, 0, art);
     text = Box{art_.right() + 18, box.y, box.right() - art_.right() - 18, box.h};
+    // A low place, as on a small Home, has room for the share alone.
+    if (facts > 1 && text.h < titleHeight + smallHeight + 8 + factsHeight) factsHeight = BAR_HEIGHT + 6 + smallHeight;
   } else {
     const int height = std::min(box.w * 5 / 3, box.h - factsHeight - 2 * titleHeight - smallHeight - 24);
     const Box art_{box.x + (box.w - height * 3 / 5) / 2, box.y, height * 3 / 5, height};
@@ -225,7 +231,8 @@ void drawBook(const GfxRenderer& renderer, const Box& box, const Model& model, c
     line(renderer, UI_10_FONT_ID, text.x, factsY, text.w, (std::to_string(model.progress) + "%").c_str(),
          EpdFontFamily::BOLD);
   }
-  factsY += smallHeight;
+  if (model.progress >= 0) factsY += smallHeight;
+  if (factsY + (facts - 1) * smallHeight > text.bottom()) return;
   if (left > 0) {
     line(renderer, UI_10_FONT_ID, text.x, factsY, text.w,
          (medalart::duration(left) + " " + tr(STR_STATS_LEFT_IN_BOOK)).c_str());
@@ -237,7 +244,8 @@ void drawBook(const GfxRenderer& renderer, const Box& box, const Model& model, c
   }
 }
 
-void drawRecent(const GfxRenderer& renderer, const Box& box, const Model& model, const DrawArt& art) {
+void drawRecent(const GfxRenderer& renderer, const Box& box, const Model& model, const DrawArt& art,
+                std::vector<Spot>& spots) {
   if (model.books.empty()) {
     message(renderer, box, tr(STR_NO_OPEN_BOOK));
     return;
@@ -249,6 +257,7 @@ void drawRecent(const GfxRenderer& renderer, const Box& box, const Model& model,
     const int height = std::min(box.w * 5 / 3, box.h - 3 * titleHeight - smallHeight - 12);
     const Box spot{box.x + (box.w - height * 3 / 5) / 2, box.y, height * 3 / 5, height};
     cover(renderer, spot, model, 0, art);
+    spots.push_back(Spot{spot, Widget::Recent, 0});
     const int y = wrapped(renderer, UI_12_FONT_ID, box, spot.bottom() + 12, model.books[0].title, 3,
                           EpdFontFamily::BOLD, true);
     centered(renderer, UI_10_FONT_ID, box, y, model.books[0].author.c_str());
@@ -263,8 +272,61 @@ void drawRecent(const GfxRenderer& renderer, const Box& box, const Model& model,
   int x = box.x + (box.w - count * width - (count - 1) * SPACE) / 2;
   for (int i = 0; i < count; ++i, x += width + SPACE) {
     cover(renderer, Box{x, top, width, height}, model, i, art);
+    spots.push_back(Spot{Box{x, top, width, height}, Widget::Recent, i});
     wrapped(renderer, SMALL_FONT_ID, Box{x, 0, width, 0}, top + height + 8, model.books[i].title, 2,
             EpdFontFamily::REGULAR, true);
+  }
+}
+
+// Covers on a board, or on two or more boards in a tall place.
+void drawShelf(const GfxRenderer& renderer, const Box& box, const Model& model, const DrawArt& art,
+               std::vector<Spot>& spots) {
+  constexpr int SPACE = 10;
+  constexpr int BOARD = 7;
+  const int label = renderer.getLineHeight(UI_10_FONT_ID) + 6;
+  const int count = std::min<int>(MAX_SHELF, model.shelf.size());
+  if (count == 0) {
+    shelfviews::drawPlank(renderer, Box{box.x, box.y, box.w, label + BOARD}, model.shelfName, 0);
+    message(renderer, Box{box.x, box.y + label + BOARD, box.w, box.h - label - BOARD}, tr(STR_WIDGET_SHELF_EMPTY));
+    return;
+  }
+  const bool wide = box.w > box.h;
+  int height = box.h - label - BOARD;
+  int width = height * 3 / 5;
+  int boards = 1;
+  if (!wide) {
+    width = std::min(width, (box.w - SPACE) / 2);
+    height = width * 5 / 3;
+    boards = std::max(1, (box.h - label + SPACE) / (height + BOARD + SPACE));
+    boards = std::min(boards, (count + 1) / 2);
+  }
+  int perBoard = 2;
+  if (wide) {
+    perBoard = std::max(1, (box.w + SPACE) / (width + SPACE));
+    // One more when a little less height makes room for it.
+    const int narrower = (box.w - perBoard * SPACE) / (perBoard + 1);
+    if (narrower >= width * 4 / 5) {
+      ++perBoard;
+      width = narrower;
+      height = width * 5 / 3;
+    }
+  }
+  const int boardHeight = wide ? box.h : height + BOARD + SPACE;
+  int next = 0;
+  for (int b = 0; b < boards; ++b) {
+    // The name stands above the first board, and the board under its covers.
+    const Box plank = b == 0 ? Box{box.x, box.y, box.w, label + height + BOARD}
+                             : Box{box.x, box.y + label + b * boardHeight, box.w, height + BOARD};
+    shelfviews::drawPlank(renderer, plank, b == 0 ? model.shelfName : "", b == 0 ? model.shelfTotal : 0);
+    const int here = std::min(perBoard, count - next);
+    // A full board spreads its covers; the others stand together on the left.
+    const int space = here == perBoard && here > 1 ? (box.w - here * width) / (here - 1) : SPACE;
+    int x = perBoard == 1 ? box.x + (box.w - width) / 2 : box.x;
+    for (int i = 0; i < here; ++i, ++next, x += width + space) {
+      const Box spot{x, plank.bottom() - BOARD - height, width, height};
+      cover(renderer, spot, model, SHELF_ART + next, art);
+      spots.push_back(Spot{spot, Widget::Shelf, SHELF_ART + next});
+    }
   }
 }
 
@@ -346,6 +408,15 @@ void drawNote(const GfxRenderer& renderer, const Box& box, const std::string& no
 }
 }  // namespace
 
+std::array<Box, SLOTS> boxes(const Box& area, const Layout layout) {
+  auto places = boxes(area.w, area.h, layout);
+  for (Box& box : places) {
+    box.x += area.x;
+    box.y += area.y;
+  }
+  return places;
+}
+
 std::array<Box, SLOTS> boxes(const int width, const int height, const Layout layout) {
   const int innerWidth = width - 2 * MARGIN;
   const int wideHeight = (height - 2 * MARGIN - 2 * GAP) / 3;
@@ -388,7 +459,8 @@ void drawClock(const GfxRenderer& renderer, const Box& outer, const Clock& clock
       constexpr int COLON = 34;
       const int width = 2 * PAIR + COLON;
       const int halfWidth = clock.twelveHour ? renderer.getTextWidth(UI_12_FONT_ID, half, EpdFontFamily::BOLD) + 8 : 0;
-      const int height = CLOCK_DIGIT_HEIGHT + 22 + dateHeight;
+      const bool dated = CLOCK_DIGIT_HEIGHT + 22 + dateHeight <= box.h;
+      const int height = CLOCK_DIGIT_HEIGHT + (dated ? 22 + dateHeight : 0);
       const int y = box.y + (box.h - height) / 2;
       const int x = box.x + std::max(0, (box.w - width - halfWidth) / 2);
       twoDigits(renderer, x, y, hour, !clock.twelveHour);
@@ -401,11 +473,13 @@ void drawClock(const GfxRenderer& renderer, const Box& outer, const Clock& clock
                           y + CLOCK_DIGIT_HEIGHT - renderer.getLineHeight(UI_12_FONT_ID) + 4, half, true,
                           EpdFontFamily::BOLD);
       }
-      centeredNumber(renderer, box, y + CLOCK_DIGIT_HEIGHT + 22, dateFont, date.c_str());
+      if (dated) centeredNumber(renderer, box, y + CLOCK_DIGIT_HEIGHT + 22, dateFont, date.c_str());
       return;
     }
     const int halfHeight = clock.twelveHour ? renderer.getLineHeight(UI_12_FONT_ID) + 6 : 0;
-    const int height = 2 * CLOCK_DIGIT_HEIGHT + 18 + halfHeight + 30 + numberHeight(renderer, weekdayFont) + 8 + dateHeight;
+    int height = 2 * CLOCK_DIGIT_HEIGHT + 18 + halfHeight + 30 + numberHeight(renderer, weekdayFont) + 8 + dateHeight;
+    const bool dated = height <= box.h;
+    if (!dated) height = 2 * CLOCK_DIGIT_HEIGHT + 18 + halfHeight;
     const int x = box.x + (box.w - PAIR) / 2;
     int y = box.y + (box.h - height) / 2;
     twoDigits(renderer, x, y, hour, true);
@@ -413,6 +487,7 @@ void drawClock(const GfxRenderer& renderer, const Box& outer, const Clock& clock
     twoDigits(renderer, x, y, clock.minute, true);
     y += CLOCK_DIGIT_HEIGHT;
     if (clock.twelveHour) centered(renderer, UI_12_FONT_ID, box, y + 6, half, EpdFontFamily::BOLD);
+    if (!dated) return;
     y += halfHeight + 30;
     centeredNumber(renderer, box, y, weekdayFont, weekday.c_str());
     centeredNumber(renderer, box, y + numberHeight(renderer, weekdayFont) + 8, dateFont, date.c_str());
@@ -425,8 +500,20 @@ void drawClock(const GfxRenderer& renderer, const Box& outer, const Clock& clock
   centeredNumber(renderer, box, y + numberHeight(renderer, weekdayFont) + 10, dateFont, monthDay(clock).c_str());
 }
 
-void draw(const GfxRenderer& renderer, const Model& model, const DrawArt& art) {
-  const auto places = boxes(renderer.getScreenWidth(), renderer.getScreenHeight(), model.layout);
+void drawSelection(const GfxRenderer& renderer, const Spot& spot) {
+  if (spot.art == PICTURE) {  // a whole widget: its frame, thicker
+    renderer.drawRoundedRect(spot.box.x, spot.box.y, spot.box.w, spot.box.h, 6, CORNER, true);
+    return;
+  }
+  for (int i = 1; i <= 5; ++i) {
+    renderer.drawRect(spot.box.x - i, spot.box.y - i, spot.box.w + 2 * i, spot.box.h + 2 * i, i > 1);
+  }
+}
+
+std::vector<Spot> draw(const GfxRenderer& renderer, const Model& model, const DrawArt& art) {
+  std::vector<Spot> spots;
+  const auto places = model.area.w > 0 ? boxes(model.area, model.layout)
+                                       : boxes(renderer.getScreenWidth(), renderer.getScreenHeight(), model.layout);
   for (int i = 0; i < SLOTS; ++i) {
     const Box& outer = places[i];
     const Widget widget = model.slots[i];
@@ -438,6 +525,10 @@ void draw(const GfxRenderer& renderer, const Model& model, const DrawArt& art) {
     if (widget == Widget::Picture && art(outer, PICTURE)) continue;
     renderer.drawRoundedRect(outer.x, outer.y, outer.w, outer.h, 2, CORNER, true);
     const Box box{outer.x + PADDING, outer.y + PADDING, outer.w - 2 * PADDING, outer.h - 2 * PADDING};
+    // The recent books are chosen one by one, and the shelf's before the shelf itself.
+    if (widget != Widget::Picture && widget != Widget::Shelf && (widget != Widget::Recent || model.books.empty())) {
+      spots.push_back(Spot{outer, widget, PICTURE});
+    }
     switch (widget) {
       case Widget::Month:
         drawMonth(renderer, box, model);
@@ -446,7 +537,11 @@ void draw(const GfxRenderer& renderer, const Model& model, const DrawArt& art) {
         drawBook(renderer, box, model, art);
         break;
       case Widget::Recent:
-        drawRecent(renderer, box, model, art);
+        drawRecent(renderer, box, model, art, spots);
+        break;
+      case Widget::Shelf:
+        drawShelf(renderer, box, model, art, spots);
+        spots.push_back(Spot{outer, widget, PICTURE});
         break;
       case Widget::Medals:
         drawMedals(renderer, box, model);
@@ -461,6 +556,7 @@ void draw(const GfxRenderer& renderer, const Model& model, const DrawArt& art) {
         break;
     }
   }
+  return spots;
 }
 
 }  // namespace sleepwidgets

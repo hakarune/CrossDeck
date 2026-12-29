@@ -212,7 +212,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 
   // UI Theme
   // Which screen Home is: the theme's own, the current book with reading stats, or the library on shelves.
-  enum HOME_SCREEN { HOME_SIMPLE = 0, HOME_READING = 1, HOME_BOOKSHELF = 2, HOME_SCREEN_COUNT };
+  enum HOME_SCREEN { HOME_SIMPLE = 0, HOME_READING = 1, HOME_BOOKSHELF = 2, HOME_WIDGETS = 3, HOME_SCREEN_COUNT };
   // What a shelf of the Bookshelf holds; the same values as shelf::GroupBy.
   enum SHELF_ORDER { SHELF_BY_AUTHOR = 0, SHELF_BY_SERIES = 1, SHELF_BY_FOLDER = 2, SHELF_ORDER_COUNT };
   enum UI_THEME { CLASSIC = 0, LYRA = 1, LYRA_3_COVERS = 2, ROUNDEDRAFF = 3, COVER_GRID = 4 };
@@ -266,6 +266,12 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t widgetLayout = 0;
   uint8_t widgetSlots[3] = {1, 2, 3};
   char widgetPicture[96] = "";
+  // The same for the Home screen of widgets, and the collection its shelf (or
+  // the sleep screen's) shows; empty for the favorites.
+  uint8_t homeBeforeWidgets = 0;
+  uint8_t homeWidgetLayout = 0;
+  uint8_t homeWidgetSlots[3] = {3, 8, 2};
+  char widgetShelf[41] = "";
   // Status bar settings
   uint8_t statusBarChapterPageCount = 1;
   uint8_t statusBarBookProgressPercentage = 1;

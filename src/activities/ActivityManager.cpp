@@ -28,6 +28,7 @@
 #include "home/FileBrowserActivity.h"
 #include "home/HomeActivity.h"
 #include "home/ReadingHomeActivity.h"
+#include "home/WidgetHomeActivity.h"
 #include "library/LibraryListActivity.h"
 #include "network/BluetoothReceiveActivity.h"
 #include "network/CrossPointWebServerActivity.h"
@@ -543,6 +544,10 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
   if (SETTINGS.homeScreen == CrossPointSettings::HOME_BOOKSHELF) {
     replaceActivity(
         std::make_unique<BookshelfHomeActivity>(renderer, mappedInput, initialMenuItem, cleanInitialRefresh));
+    return;
+  }
+  if (SETTINGS.homeScreen == CrossPointSettings::HOME_WIDGETS) {
+    replaceActivity(std::make_unique<WidgetHomeActivity>(renderer, mappedInput, initialMenuItem, cleanInitialRefresh));
     return;
   }
   replaceActivity(std::make_unique<HomeActivity>(renderer, mappedInput, initialMenuItem, cleanInitialRefresh));
