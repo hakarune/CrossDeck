@@ -75,7 +75,7 @@ In the order they are meant to be built.
    - StarDict stays the one format. MDict, Slob and ZIM are converted on a computer.
    - Hunspell files hold spelling, not meanings. They may help to find the base word in
      languages other than English.
-2. **A sleep screen of widgets.** Built, and in the next version
+2. **A sleep screen of widgets.** In 1.6.0
    ([guide](widgets.md)). To measure on a real X4 Pro: what the clock costs the battery.
 3. **A Tasks app** for the store: lists with checkboxes, due dates and repeats, kept as
    a plain text file on the card, working with no account.

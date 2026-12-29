@@ -3,7 +3,7 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
-## Next
+## 1.6.0 (2026-12-28)
 
 - **A sleep screen of widgets**, off until you turn it on: Settings, Display, Widgets.
   Three places, in three layouts, for this month's reading as a heat map, the book you
