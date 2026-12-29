@@ -44,7 +44,7 @@ DeckHttpRequest::Method method_from(const char* word, uint32_t len) {
     const char* word;
     Method method;
   } known[] = {{"GET", Method::Get},           {"POST", Method::Post},     {"PUT", Method::Put},
-               {"DELETE", Method::Delete},     {"PROPFIND", Method::Propfind}, {"REPORT", Method::Report},
+               {"PATCH", Method::Patch},   {"DELETE", Method::Delete},     {"PROPFIND", Method::Propfind}, {"REPORT", Method::Report},
                {"MKCALENDAR", Method::Mkcalendar}, {"MOVE", Method::Move}};
   for (const auto& k : known) {
     if (std::strlen(k.word) == len && std::strncmp(k.word, word, len) == 0) return k.method;

@@ -341,7 +341,7 @@ read and write.
 #### Network (56 to 63), asynchronous
 
 A request is text: a line `GET <url>` (or, for `net_request` and
-`request_to_sd`, `POST` or `PUT`, and from `deck_version` 1.2 `DELETE`,
+`request_to_sd`, `POST` or `PUT`, and from `deck_version` 1.2 `PATCH`, `DELETE`,
 `PROPFIND`, `REPORT`, `MKCALENDAR` or `MOVE`),
 then one `Name: value` line per header, lines ended by `\n` or `\r\n`, at most
 1,024 bytes. Refused with `DSN_ERR_INVALID`, sending nothing: an unknown

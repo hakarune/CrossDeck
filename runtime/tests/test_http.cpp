@@ -50,7 +50,7 @@ int main() {
   CHECK(!parse("PUT http://a/b\n", false));
 
   // Unknown methods.
-  for (const char* word : {"DELETE", "PROPFIND", "REPORT", "MKCALENDAR", "MOVE"}) {
+  for (const char* word : {"PATCH", "DELETE", "PROPFIND", "REPORT", "MKCALENDAR", "MOVE"}) {
     const std::string line = std::string(word) + " http://a/b\n";
     CHECK(parse(line, true, &req));
     CHECK(std::string(req.method_name()) == word);

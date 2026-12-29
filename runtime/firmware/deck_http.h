@@ -6,7 +6,7 @@
 // URL and headers. Portable so the firmware and host tests share the checks.
 
 struct DeckHttpRequest {
-  enum class Method : uint8_t { Invalid, Get, Post, Put, Delete, Propfind, Report, Mkcalendar, Move };
+  enum class Method : uint8_t { Invalid, Get, Post, Put, Patch, Delete, Propfind, Report, Mkcalendar, Move };
   struct Header {
     uint16_t name_off;
     uint16_t name_len;
@@ -28,6 +28,7 @@ struct DeckHttpRequest {
       case Method::Get: return "GET";
       case Method::Post: return "POST";
       case Method::Put: return "PUT";
+      case Method::Patch: return "PATCH";
       case Method::Delete: return "DELETE";
       case Method::Propfind: return "PROPFIND";
       case Method::Report: return "REPORT";
