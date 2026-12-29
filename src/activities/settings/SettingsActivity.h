@@ -29,6 +29,7 @@ enum class SettingAction {
   SdFirmwareUpdate,
   Language,
   DownloadFonts,
+  DownloadDictionaries,
   TextSettings,
   Plugins,
   KeyboardLayouts,

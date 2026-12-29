@@ -2,6 +2,20 @@
 
 Look up words and phrases while reading an EPUB using an offline StarDict dictionary stored on the SD card.
 
+## The Quick Way
+
+Look a word up. If there is no dictionary on the card, CrossDeck offers to download a
+free one over Wi-Fi, prepares it, and brings you back to your page. The same list is
+under **Settings → Reader → Get Dictionaries**, where an installed dictionary can also
+be deleted.
+
+| Dictionary | Language | Size | Licence |
+|---|---|---|---|
+| [Open English WordNet](https://en-word.net/) 2026 | English, 136,000 words | 23 MB | CC BY 4.0, from Princeton WordNet |
+
+It is saved to `/dictionaries/Open English WordNet/`, with its licence, and works
+offline from then on. For another language, or a dictionary of your own, read on.
+
 ## Supported Format
 
 The reader supports **StarDict** dictionaries. When searching for dictionaries online, look for "StarDict format" or files with `.dict`, `.idx`, and `.ifo` extensions.
@@ -22,7 +36,9 @@ Not supported: dictionaries with 64-bit index offsets (`idxoffsetbits=64` in the
 
 1. Copy your dictionary folder(s) to `/dictionaries/` on the SD card — one dictionary per folder, e.g. `/dictionaries/webster/webster.idx` + `webster.dict.dz`. A hidden `/.dictionaries/` folder (dot-prefixed) works the same way, for keeping it out of the file browser.
 2. Open **Settings → Reader → Dictionary** on the device.
-3. Select a dictionary from the list, or **None** to disable lookups.
+3. Select a dictionary from the list.
+
+If no dictionary is chosen when you look a word up, the first one on the card is used.
 
 The Dictionary setting only appears when at least one usable dictionary folder exists. Folders containing more than one dictionary (multiple `.idx` stems) are skipped as ambiguous.
 

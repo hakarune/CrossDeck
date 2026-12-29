@@ -54,8 +54,6 @@ class EpubReaderActivity final : public ReaderActivity {
   static constexpr uint8_t MAX_PAGE_LOAD_RETRIES = 3;
   bool automaticPageTurnActive = false;
   bool showBookmarkMessage = false;
-  bool showDictionaryMessage = false;
-  unsigned long dictionaryMessageTime = 0UL;
   bool showFontDamagedMessage = false;
   unsigned long fontDamagedMessageTime = 0UL;
   bool showClippingMessage = false;
@@ -289,6 +287,8 @@ class EpubReaderActivity final : public ReaderActivity {
   void activateMoreRow(int row);
   void openFootnoteSelect(bool reopenMenuOnCancel);
   void openDictionaryWordSelect();
+  // False when the card has no dictionary; the offer to download one is then on screen.
+  bool ensureDictionary();
   // Selection to restore when returning from a dictionary lookup.
   ClipSelectionActivity::Selection pendingLookupSelection;
   ClipSelectionActivity::Selection lookupReturnSelection;

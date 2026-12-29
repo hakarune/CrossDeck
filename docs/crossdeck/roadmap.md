@@ -65,34 +65,43 @@ not for a library. It would also need a Google project registered for CrossDeck.
 
 In the order they are meant to be built.
 
-1. **A dictionary in one tap.** The first time a word is looked up with no dictionary
-   on the card, CrossDeck offers to fetch a free one to `/dictionaries/`. Your own go
-   in the same folder, as now.
+1. **A dictionary in one tap.** Built, for the next version: the first time a word is
+   looked up with no dictionary on the card, CrossDeck offers to download Open English
+   WordNet to `/dictionaries/` ([guide](../dictionary.md)). Your own go in the same
+   folder, as before.
+   - Next: free dictionaries for other languages, on the same list.
    - Not inside the firmware: the X4 Pro has under 1 MB left, a good free dictionary
      is many times that, and every update would carry it.
-   - To choose: which one. Open English WordNet (CC BY 4.0) is the first candidate; it
-     would have to be made into StarDict files.
    - StarDict stays the one format. MDict, Slob and ZIM are converted on a computer.
    - Hunspell files hold spelling, not meanings. They may help to find the base word in
      languages other than English.
-2. **A Tasks app** for the store: lists with checkboxes, due dates and repeats, kept as
+2. **A sleep screen of widgets**, off unless you turn it on. Two layouts: three wide
+   widgets stacked, or two tall ones side by side with a wide one above or below.
+   - Widgets: clock, this month's reading as a heat map, the book you are reading with
+     its numbers, your last book, latest medals, your own picture, a note or sign. Each
+     is offered only in the shapes it fits.
+   - Only the clock has to wake the reader: about every 5 minutes, or every minute
+     while charging. To measure first: what that costs the battery, and how well the X4
+     and X3 keep time asleep.
+   - While it is on, Cards cannot set the sleep screen, and the setting says so.
+3. **A Tasks app** for the store: lists with checkboxes, due dates and repeats, kept as
    a plain text file on the card, working with no account.
    - Sync, as a choice: Todoist (with your own key) and CalDAV (Nextcloud Tasks and
      others) first, Microsoft To Do after.
    - Google Tasks cannot be signed in to from a device like this, so it would need a
      helper on a computer or phone.
-3. **A Read Later app**: one app, with the service of your choice. wallabag (your own
+4. **A Read Later app**: one app, with the service of your choice. wallabag (your own
    server or a hosted one) and Readwise Reader (with your own key) first, others such
    as Instapaper after. Articles are saved as books, so they have your fonts,
    highlights and notes.
-4. **Highlight review**, an app: a few of your old highlights each day, and *make this a
+5. **Highlight review**, an app: a few of your old highlights each day, and *make this a
    flashcard*. The words you looked up, already kept in `/vocabulary.jsonl`, can become
    cards too.
-5. **MOBI and AZW3 books**, without copy protection. Each is made into an EPUB on the
+6. **MOBI and AZW3 books**, without copy protection. Each is made into an EPUB on the
    card once, so that search, notes and highlights work as in any book. libmobi
    (LGPL-3.0 or later) is the first candidate; whether it fits the X4's memory is the
    first thing to find out.
-6. **Offline maps**, an app that shows a map pack made on a computer, as Encyclopedia
+7. **Offline maps**, an app that shows a map pack made on a computer, as Encyclopedia
    does with Wikipedia. The packs come from OpenStreetMap's data, not from its tile
    servers, which do not allow offline downloads.
 

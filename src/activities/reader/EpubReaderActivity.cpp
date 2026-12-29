@@ -55,6 +55,7 @@
 #include "ReaderLineSpacing.h"
 #include "ReaderToolbarUi.h"
 #include "ReaderUtils.h"
+#include "util/DictionaryRegistry.h"
 #include "util/RefreshModePolicy.h"
 #include "RecentBooksStore.h"
 #include "SdCardFont.h"
@@ -62,7 +63,9 @@
 #include "SettingLabels.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "activities/settings/DictionaryDownloadActivity.h"
 #include "activities/settings/TextSettingsActivity.h"
+#include "activities/util/ConfirmationActivity.h"
 #include "clippings/ClippingText.h"
 #include "clippings/ClippingNotes.h"
 #include "clippings/ClippingsManager.h"
@@ -634,14 +637,48 @@ void EpubReaderActivity::idlePrewarmTick() {
 }
 
 void EpubReaderActivity::openDictionaryWordSelect() {
-  if (SETTINGS.dictionaryName[0] == '\0') {
+  if (!ensureDictionary()) {
     pendingLookupSelection = {};
-    showDictionaryMessage = true;
-    dictionaryMessageTime = millis();
-    requestUpdate();
     return;
   }
   startClipSelection(-1, -1, ClipSelectionActivity::Mode::Lookup);
+}
+
+bool EpubReaderActivity::ensureDictionary() {
+  std::string path;
+  if (DictionaryRegistry::resolveBasePath(SETTINGS.dictionaryName, path)) return true;
+
+  // None chosen, or the chosen one is gone: take one that is on the card.
+  std::vector<DictionaryEntry> onCard;
+  DictionaryRegistry::discover(onCard);
+  if (!onCard.empty()) {
+    snprintf(SETTINGS.dictionaryName, sizeof(SETTINGS.dictionaryName), "%s", onCard.front().name.c_str());
+    SETTINGS.saveToFile();
+    return true;
+  }
+
+  auto offer = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_DICT_NO_DICT_SET),
+                                                       tr(STR_DICT_GET_OFFER), "", tr(STR_DOWNLOAD));
+  if (!offer) {
+    LOG_ERR("ERS", "OOM: dictionary offer");
+    requestUpdate();
+    return false;
+  }
+  startActivityForResult(std::move(offer), [this](const ActivityResult& result) {
+    if (result.isCancelled || !epub) {
+      requestUpdate();
+      return;
+    }
+    // Replacing the reader frees the book, which leaves room for Wi-Fi.
+    auto download = makeUniqueNoThrow<DictionaryDownloadActivity>(renderer, mappedInput, epub->getPath());
+    if (!download) {
+      LOG_ERR("ERS", "OOM: dictionary download");
+      requestUpdate();
+      return;
+    }
+    activityManager.replaceActivity(std::move(download));
+  });
+  return false;
 }
 
 void EpubReaderActivity::startClipSelection(const int initialX, const int initialY,
@@ -739,6 +776,7 @@ void EpubReaderActivity::startClipSelection(const int initialX, const int initia
       return;
     }
     if (clipping.action == ClippingResult::Action::Lookup) {
+      if (!ensureDictionary()) return;
       auto page = section ? section->loadPage(section->currentPage) : nullptr;
       if (!page) {
         LOG_ERR("CLIP", "Failed to load lookup page");
@@ -1030,11 +1068,6 @@ void EpubReaderActivity::loop() {
     requestUpdate();
   }
 
-  if (showDictionaryMessage && (millis() - dictionaryMessageTime) >= ReaderUtils::BOOKMARK_MESSAGE_DURATION_MS) {
-    showDictionaryMessage = false;
-    requestUpdate();
-  }
-
   if (showClippingMessage && (millis() - clippingMessageTime) >= ReaderUtils::BOOKMARK_MESSAGE_DURATION_MS) {
     showClippingMessage = false;
     requestUpdate();
@@ -1196,7 +1229,7 @@ void EpubReaderActivity::loop() {
         launchKOReaderSync();
         return;
       case HomeButtonAction::Dictionary:
-        if (!showDictionaryMessage) openDictionaryWordSelect();
+        openDictionaryWordSelect();
         return;
       case HomeButtonAction::CreateClipping:
         startClipSelection();
@@ -2334,10 +2367,6 @@ void EpubReaderActivity::renderBook() {
 
   if (showBookmarkMessage) {
     GUI.drawPopup(renderer, bookmarkRemoved ? tr(STR_BOOKMARK_REMOVED) : tr(STR_BOOKMARK_ADDED));
-  }
-
-  if (showDictionaryMessage) {
-    GUI.drawPopup(renderer, tr(STR_DICT_NO_DICT_SET));
   }
 
   // Glyphs of a damaged .cpfont draw as blanks; say why, once per loaded font.

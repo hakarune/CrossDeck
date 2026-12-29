@@ -59,7 +59,8 @@ own.
 | `lib/PngToBmpConverter/PngToBmpConverter.cpp`, `test/png_to_bmp/PngToBmpTest.cpp` | see-through parts of a PNG are white |
 | `src/activities/reader/ReaderActivity.cpp`, `src/activities/reader/ReaderActivity.h`, `src/activities/reader/ReaderUtils.h`, `src/activities/reader/XtcReaderActivity.cpp` | refresh modes; the end-of-book hook; page turns stay a remote's job in a book; looks for a book that was moved; what the end of a book shows |
 | `src/activities/browser/OpdsBookBrowserActivity.cpp`, `src/activities/settings/OpdsServerListActivity.cpp`, `src/activities/settings/OpdsServerListActivity.h` | OPDS downloads go to `opds` in the Books folder unless another folder was chosen |
-| `src/activities/settings/SettingsActivity.cpp` | the Turbo warning and switch |
+| `src/activities/settings/SettingsActivity.cpp`, `src/activities/settings/SettingsActivity.h` | the Turbo warning and switch; the row for dictionaries |
+| `docs/dictionary.md` | the free dictionary; Look Up is always there and offers it |
 | `src/activities/settings/AboutActivity.cpp`, `src/activities/settings/SettingsListActivity.cpp`, `src/activities/settings/OtaUpdateActivity.cpp`, `src/activities/boot_sleep/BootActivity.cpp`, `lib/hal/HalSystem.cpp` | show CrossDeck's version; the boot screen has its name and logo |
 | `src/activities/boot_sleep/SleepActivity.cpp` | CrossDeck's name and logo; a `sleep.bmp` inside `.sleep` or `sleep` is shown before the pictures beside it |
 | `src/network/HttpDownloader.cpp`, `src/network/HttpDownloader.h`, `src/activities/CatalogActivity.cpp`, `src/activities/settings/FontDownloadActivity.cpp` | the memory check before a download counts PSRAM |
@@ -128,6 +129,7 @@ No feature of CrossPoint's is removed.
 | `src/stats/`, `src/components/ReadingViews.cpp`, `src/components/ReadingViews.h`, `src/components/MedalArt.cpp`, `src/components/MedalArt.h` | reading stats and medals |
 | `src/activities/home/BookPageActivity.cpp`, `src/activities/home/BookPageActivity.h`, `src/activities/home/BookshelfHomeActivity.cpp`, `src/activities/home/BookshelfHomeActivity.h`, `src/activities/home/HomeCover.cpp`, `src/activities/home/HomeCover.h`, `src/activities/home/HomeMenu.cpp`, `src/activities/home/HomeMenu.h`, `src/activities/home/ReadingHomeActivity.cpp`, `src/activities/home/ReadingHomeActivity.h`, `src/activities/home/ReadingStatsActivity.cpp`, `src/activities/home/ReadingStatsActivity.h` | the Reading and Bookshelf Homes and their screens |
 | `src/components/BookMoments.cpp`, `src/components/BookMoments.h` | the recap and the end of a book, as they are drawn |
+| `src/activities/settings/DictionaryDownloadActivity.cpp`, `src/activities/settings/DictionaryDownloadActivity.h` | the free dictionary: the list, the download and the way back to the book |
 | `src/clippings/ClippingNotes.cpp`, `src/clippings/ClippingNotes.h`, `src/activities/reader/BookNotesActivity.cpp`, `src/activities/reader/BookNotesActivity.h`, `src/activities/reader/ReaderJump.h`, `src/activities/home/AllNotesActivity.cpp`, `src/activities/home/AllNotesActivity.h` | notes: where they are kept, those of a book, and those of all books |
 | `src/util/LibraryIndexing.cpp`, `src/util/LibraryIndexing.h` | the Library's index as the settings ask for it; finds a moved book |
 | `src/activities/reader/BookSearchActivity.cpp`, `src/activities/reader/BookSearchActivity.h`, `src/util/ChapterTextSearch.cpp`, `src/util/ChapterTextSearch.h`, `src/util/TextMatcher.cpp`, `src/util/TextMatcher.h` | search in a book |
