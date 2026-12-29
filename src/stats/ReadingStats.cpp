@@ -81,9 +81,11 @@ ReadingStats::Book& ReadingStats::bookFor(const Session& session, const int32_t 
 
 void ReadingStats::moveToDay(const int32_t day) {
   if (currentDay != NO_DAY && day > currentDay) {
-    const int64_t steps = std::min<int64_t>(static_cast<int64_t>(day) - currentDay, CHART_DAYS);
-    std::memmove(chart + steps, chart, (CHART_DAYS - steps) * sizeof(chart[0]));
-    std::fill_n(chart, steps, 0U);
+    const int steps = static_cast<int>(std::min<int64_t>(static_cast<int64_t>(day) - currentDay, KEPT_DAYS));
+    for (int i = KEPT_DAYS - 1; i >= 0; --i) {
+      daySeconds(i) = i >= steps ? daySeconds(i - steps) : 0;
+      finishedOn[i] = i >= steps ? finishedOn[i - steps] : 0;
+    }
   }
   currentDay = day;
 }
@@ -134,6 +136,7 @@ void ReadingStats::finish(const Book& book, const int32_t day) {
   if (std::find(finished, finished + known, book.id) != finished + known) return;
   finished[finishedCount % MAX_FINISHED] = book.id;
   ++finishedCount;
+  if (finishedOn[0] < UINT8_MAX) ++finishedOn[0];
   award(MedalKind::Books, finishedCount, day);
   if (book.fromStart && day - book.firstDay < 7) award(MedalKind::PageTurner, 7, day);
 
@@ -173,8 +176,19 @@ int ReadingStats::streak(const int32_t today) const {
 }
 
 uint32_t ReadingStats::secondsOn(const int32_t day) const {
-  if (currentDay == NO_DAY || day > currentDay || day <= currentDay - CHART_DAYS) return 0;
-  return chart[currentDay - day];
+  if (currentDay == NO_DAY || day > currentDay || day <= currentDay - KEPT_DAYS) return 0;
+  const int ago = currentDay - day;
+  return ago < CHART_DAYS ? chart[ago] : olderDays[ago - CHART_DAYS];
+}
+
+uint32_t ReadingStats::booksFinishedInLastDays(const int32_t today, const int days) const {
+  if (currentDay == NO_DAY) return 0;
+  uint32_t sum = 0;
+  for (int ago = 0; ago < KEPT_DAYS; ++ago) {
+    const int32_t day = currentDay - ago;
+    if (day <= today && day > today - days) sum += finishedOn[ago];
+  }
+  return sum;
 }
 
 uint32_t ReadingStats::secondsInLastDays(const int32_t today, const int days) const {

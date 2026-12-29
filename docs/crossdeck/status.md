@@ -22,6 +22,7 @@ These have not been used on any real reader yet:
 | 1.4.0: Tap Zones and the new Kids Home | in an emulator |
 | 1.4.0: Reading Guidelines, the footnote page and a second Bluetooth remote | built only |
 | 1.5.0: [the free dictionary](../dictionary.md) | the download and lookups in an emulator, as an X4 Pro and as an X4 |
+| Next version: [the widgets sleep screen](widgets.md) | in an emulator, as an X4 Pro and as an X4; what the clock costs the battery is not measured |
 | Gamepads, keyboards and remotes outside a book | which button does what, on a computer; not a real device |
 
 What to try, and how, is in [device-tests.md](device-tests.md).

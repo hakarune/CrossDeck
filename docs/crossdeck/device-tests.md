@@ -74,6 +74,10 @@ features are at the top. What is known to be wrong is in [status.md](status.md).
   them named `sleep.bmp`, sleep three times: that one shows each time. In Cards,
   Show it while asleep: the card shows instead. Return wallpapers: `sleep.bmp`
   from `.sleep` is back. Rename it: the pictures take turns.
+- Widgets, on an X4 Pro: with the clock on the sleep screen, sleep for an hour off the
+  charger and ten minutes on it. The time stays right, only the clock changes, and the
+  power button wakes the reader each time. Then a night: write down the battery before
+  and after, with the clock and without. On an X4 or X3 the clock is not offered.
 - Updates: About and the boot screen show the version you installed. Settings ->
   Check for updates with Wi-Fi says there is no newer version (or offers a
   newer CrossDeck release), never a CrossPoint one.

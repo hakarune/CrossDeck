@@ -62,7 +62,7 @@ own.
 | `src/activities/settings/SettingsActivity.cpp`, `src/activities/settings/SettingsActivity.h` | the Turbo warning and switch; the row for dictionaries |
 | `docs/dictionary.md` | the free dictionary; Look Up is always there and offers it |
 | `src/activities/settings/AboutActivity.cpp`, `src/activities/settings/SettingsListActivity.cpp`, `src/activities/settings/OtaUpdateActivity.cpp`, `src/activities/boot_sleep/BootActivity.cpp`, `lib/hal/HalSystem.cpp` | show CrossDeck's version; the boot screen has its name and logo |
-| `src/activities/boot_sleep/SleepActivity.cpp` | CrossDeck's name and logo; a `sleep.bmp` inside `.sleep` or `sleep` is shown before the pictures beside it |
+| `src/activities/boot_sleep/SleepActivity.cpp` | CrossDeck's name and logo; a `sleep.bmp` inside `.sleep` or `sleep` is shown before the pictures beside it; the [widgets](widgets.md) |
 | `src/network/HttpDownloader.cpp`, `src/network/HttpDownloader.h`, `src/activities/CatalogActivity.cpp`, `src/activities/settings/FontDownloadActivity.cpp` | the memory check before a download counts PSRAM |
 | `src/network/OtaUpdater.cpp` | updates come from CrossDeck's releases, never CrossPoint's |
 | `src/network/CrossPointWebServer.cpp`, `src/network/CrossPointWebServer.h` | the store's web page: catalog links and installing a package from a computer |
@@ -78,8 +78,9 @@ own.
 | `src/util/PluginEvents.cpp`, `src/util/PluginEvents.h` | events can start apps; the `reader.end` event |
 | `src/util/PluginLocations.cpp`, `src/util/PluginLocations.h` | notices apps in plugin folders, and keeps them off the Plugins screen |
 | `src/MappedInputManager.cpp`, `src/MappedInputManager.h` | input times for the timing log (only with `CROSSDECK_TIMING`); a Bluetooth remote's buttons outside a book |
-| `src/main.cpp` | the refresh mode, its shortcut (hold Left and Right) and Turbo off at every start; the restart into the Bluetooth transfer; hands a Bluetooth remote's buttons and keys to the screen in front |
+| `src/main.cpp` | the refresh mode, its shortcut (hold Left and Right) and Turbo off at every start; the restart into the Bluetooth transfer; hands a Bluetooth remote's buttons and keys to the screen in front; the wake that moves the widgets' clock on |
 | `lib/GfxRenderer/GfxRenderer.cpp`, `lib/GfxRenderer/GfxRenderer.h` | refresh modes; the paired gray pass on every board |
+| `lib/hal/HalPowerManager.cpp`, `lib/hal/HalPowerManager.h` | sleep that also ends after a set time, for the widgets' clock |
 | `lib/hal/HalDisplay.cpp`, `lib/hal/HalDisplay.h` | Turbo; the timing log |
 | `lib/I18n/translations/english.yaml` | CrossDeck's texts |
 | `platformio.ini` | `[crossdeck] version` and the `CROSSDECK_*` flags; NimBLE keeps its peripheral half, for the Bluetooth transfer. CrossPoint's own version stays, as plugin catalogs read it. Wi-Fi's start is wrapped (`src/platform/WifiRadioGuard.cpp`) |
@@ -128,6 +129,7 @@ No feature of CrossPoint's is removed.
 | `src/shelf/`, `src/components/ShelfViews.cpp`, `src/components/ShelfViews.h` | the Bookshelf's books, spines and collections |
 | `src/stats/`, `src/components/ReadingViews.cpp`, `src/components/ReadingViews.h`, `src/components/MedalArt.cpp`, `src/components/MedalArt.h` | reading stats and medals |
 | `src/activities/home/BookPageActivity.cpp`, `src/activities/home/BookPageActivity.h`, `src/activities/home/BookshelfHomeActivity.cpp`, `src/activities/home/BookshelfHomeActivity.h`, `src/activities/home/HomeCover.cpp`, `src/activities/home/HomeCover.h`, `src/activities/home/HomeMenu.cpp`, `src/activities/home/HomeMenu.h`, `src/activities/home/ReadingHomeActivity.cpp`, `src/activities/home/ReadingHomeActivity.h`, `src/activities/home/ReadingStatsActivity.cpp`, `src/activities/home/ReadingStatsActivity.h` | the Reading and Bookshelf Homes and their screens |
+| `src/components/SleepWidgets.cpp`, `src/components/SleepWidgets.h`, `src/components/ViewParts.h`, `src/activities/boot_sleep/WidgetSleepScreen.cpp`, `src/activities/boot_sleep/WidgetSleepScreen.h`, `src/activities/settings/WidgetSettingsActivity.cpp`, `src/activities/settings/WidgetSettingsActivity.h`, `src/images/ClockDigits.h`, `scripts/gen_clock_digits.py` | the [widgets](widgets.md) sleep screen, its settings, its clock and the large digits |
 | `src/components/BookMoments.cpp`, `src/components/BookMoments.h` | the recap and the end of a book, as they are drawn |
 | `src/activities/settings/DictionaryDownloadActivity.cpp`, `src/activities/settings/DictionaryDownloadActivity.h` | the free dictionary: the list, the download and the way back to the book |
 | `src/clippings/ClippingNotes.cpp`, `src/clippings/ClippingNotes.h`, `src/activities/reader/BookNotesActivity.cpp`, `src/activities/reader/BookNotesActivity.h`, `src/activities/reader/ReaderJump.h`, `src/activities/home/AllNotesActivity.cpp`, `src/activities/home/AllNotesActivity.h` | notes: where they are kept, those of a book, and those of all books |

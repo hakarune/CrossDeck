@@ -117,6 +117,10 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   if (dictionaryName[0] != '\0') {
     doc["dictionaryName"] = dictionaryName;
   }
+  doc["sleepScreenBeforeWidgets"] = sleepScreenBeforeWidgets;
+  doc["widgetLayout"] = widgetLayout;
+  for (const uint8_t widget : widgetSlots) doc["widgetSlots"].add(widget);
+  if (widgetPicture[0] != '\0') doc["widgetPicture"] = widgetPicture;
   // The displayed option list varies by board, so this setting uses a dynamic
   // display-index mapping and is skipped by the generic persistence loop.
   doc["longPressMenuFunction"] = longPressMenuFunction;
@@ -362,6 +366,11 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   if (storedFontFamily != STORED_NOTOSANS) needsResave = true;
   // Dictionary folder name — uses dynamic getter/setter in SettingsList, load manually
   copyToField(dictionaryName, doc["dictionaryName"] | "", sizeof(dictionaryName));
+  sleepScreenBeforeWidgets = doc["sleepScreenBeforeWidgets"] | static_cast<uint8_t>(DARK);
+  if (sleepScreenBeforeWidgets >= WIDGETS) sleepScreenBeforeWidgets = DARK;
+  widgetLayout = doc["widgetLayout"] | static_cast<uint8_t>(0);
+  for (size_t i = 0; i < sizeof(widgetSlots); ++i) widgetSlots[i] = doc["widgetSlots"][i] | widgetSlots[i];
+  copyToField(widgetPicture, doc["widgetPicture"] | "", sizeof(widgetPicture));
   // Language -- stored as code string for stability across enum reorders.
   if (doc["language"].is<const char*>()) {
     language = static_cast<uint8_t>(I18n::languageFromCode(doc["language"].as<const char*>()));

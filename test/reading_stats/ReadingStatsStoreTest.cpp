@@ -116,6 +116,34 @@ TEST_F(ReadingStatsStoreTest, DamagedStateIsCountedAgain) {
   EXPECT_EQ(load().stats->totalSeconds(), 4000u);
 }
 
+// As 1.5.0 saved it: without the days before the last two weeks.
+static void makeOlder() {
+  std::string& state = Storage.files[STATE];
+  state.resize(24 + SIZE_BEFORE_MONTH);
+  uint32_t h = 2166136261u;
+  for (size_t i = 24; i < state.size(); ++i) h = (h ^ static_cast<uint8_t>(state[i])) * 16777619u;
+  const uint32_t size = SIZE_BEFORE_MONTH;
+  state.replace(8, 4, reinterpret_cast<const char*>(&size), 4);
+  state.replace(20, 4, reinterpret_cast<const char*>(&h), 4);
+}
+
+TEST_F(ReadingStatsStoreTest, StatsFromBeforeTheMonthWereKept) {
+  onDay(25);
+  log() = line(1, 4000, 0, 10000, "a") + line(24, 300, 0, 10, "b");
+  load();
+  makeOlder();
+  const auto counted = load();
+  EXPECT_EQ(counted.stats->totalSeconds(), 4300u);
+  EXPECT_EQ(counted.stats->secondsInLastDays(counted.today, 31), 4300u);
+  EXPECT_EQ(counted.stats->finishedBooks(), 1u);
+
+  makeOlder();
+  Storage.files.erase(LOG);  // nothing to count again: what was saved stands
+  const auto kept = load();
+  EXPECT_EQ(kept.stats->totalSeconds(), 4300u);
+  EXPECT_EQ(kept.stats->finishedBooks(), 1u);
+}
+
 TEST_F(ReadingStatsStoreTest, NoClockShowsWhatWasCounted) {
   log() = line(1, 100, 0, 10, "a");
   load();

@@ -304,6 +304,8 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
   - "Quick resume" - The text of the last page read will be displayed on the sleep screen and a moon icon is shown on the edge of the screen. Waking up the device will return to the same page of the opened book. This is useful for quickly resuming reading without waiting for the device to fully wake up and load the book.
   - "Transparent" - A transparent overlay image drawn over the current screen; see [Sleep Screen](#37-sleep-screen) below for more information
   - "Cover + Transparent" - The transparent overlay image drawn over the cover of the last opened book, falls back to "Transparent" behavior if there is no book cover
+  - "Widgets" - Up to three widgets, such as this month's reading, the current book or a note; see [Widgets](docs/crossdeck/widgets.md)
+- **Widgets**: Puts the "Widgets" sleep screen together: its layout, what is in each place, your picture and your note, with a preview
 - **Sleep Screen Cover Mode**: How to display the book cover or custom sleep image:
   
   - "Fit" (default) - Scale the image to fit centered on the screen, padding with white borders as necessary
@@ -697,6 +699,7 @@ The **Sleep Screen** setting controls what is displayed when the device goes to 
 | **Transparent**    | A BMP or PNG overlay drawn over the current screen. Supports PNG and 32-bit BGRA alpha transparency, and treats white as transparent in regular BMPs. Falls back to **Dark** if no valid overlay image is found. |
 | **Cover + Transparent** | The **Transparent** overlay drawn over the cover of the last opened book, from any screen. Falls back to **Transparent** behavior if there is no book cover, and to the plain cover if no valid overlay image is found. |
 | **None**           | A blank screen.                                                                                                              |
+| **Widgets**        | Up to three widgets: this month's reading, the current book, recent books, medals, a picture, a note and, on the X4 Pro, a clock. Wallpapers and cards are not shown meanwhile. See [Widgets](docs/crossdeck/widgets.md). |
 
 #### Cover settings
 

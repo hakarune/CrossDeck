@@ -75,15 +75,8 @@ In the order they are meant to be built.
    - StarDict stays the one format. MDict, Slob and ZIM are converted on a computer.
    - Hunspell files hold spelling, not meanings. They may help to find the base word in
      languages other than English.
-2. **A sleep screen of widgets**, off unless you turn it on. Two layouts: three wide
-   widgets stacked, or two tall ones side by side with a wide one above or below.
-   - Widgets: clock, this month's reading as a heat map, the book you are reading with
-     its numbers, your last book, latest medals, your own picture, a note or sign. Each
-     is offered only in the shapes it fits.
-   - Only the clock has to wake the reader: about every 5 minutes, or every minute
-     while charging. To measure first: what that costs the battery, and how well the X4
-     and X3 keep time asleep.
-   - While it is on, Cards cannot set the sleep screen, and the setting says so.
+2. **A sleep screen of widgets.** Built, and in the next version
+   ([guide](widgets.md)). To measure on a real X4 Pro: what the clock costs the battery.
 3. **A Tasks app** for the store: lists with checkboxes, due dates and repeats, kept as
    a plain text file on the card, working with no account.
    - Sync, as a choice: Todoist (with your own key) and CalDAV (Nextcloud Tasks and
@@ -104,6 +97,13 @@ In the order they are meant to be built.
 7. **Offline maps**, an app that shows a map pack made on a computer, as Encyclopedia
    does with Wikipedia. The packs come from OpenStreetMap's data, not from its tile
    servers, which do not allow offline downloads.
+
+8. **A home screen of widgets**, as a choice beside the three there are. It draws the
+   sleep screen's widgets, and each opens what it shows. A new one is a shelf: the
+   covers of one collection, such as Favorites.
+9. **Themes for the Bookshelf home screen**: Simple (as now), Dark Wood and Light Wood.
+   The screen has black, white and a few grays, so the wood is grain drawn in dots, our
+   own art. It must not make Home slower on the X4 and X3.
 
 Also: offer TTF and OTF fonts larger than 18 pt on the X4 Pro.
 

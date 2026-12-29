@@ -112,16 +112,30 @@ TEST_F(ReadingStatsTest, EarlierDayCountsOnTheDayInProgress) {
   EXPECT_EQ(stats.streak(FIRST + 3), 1);
 }
 
-TEST_F(ReadingStatsTest, ChartKeepsTwoWeeks) {
-  for (int day = 0; day < 20; ++day) stats.add(at(day, 12, 100 + day));
-  EXPECT_EQ(stats.secondsOn(FIRST + 19), 119u);
-  EXPECT_EQ(stats.secondsOn(FIRST + 6), 106u);
-  EXPECT_EQ(stats.secondsOn(FIRST + 5), 0u);
-  EXPECT_EQ(stats.secondsOn(FIRST + 20), 0u);
-  EXPECT_EQ(stats.secondsInLastDays(FIRST + 19, 2), 119u + 118u);
+TEST_F(ReadingStatsTest, KeepsAMonthOfDays) {
+  for (int day = 0; day < 40; ++day) stats.add(at(day, 12, 100 + day));
+  EXPECT_EQ(stats.secondsOn(FIRST + 39), 139u);
+  EXPECT_EQ(stats.secondsOn(FIRST + 26), 126u);
+  EXPECT_EQ(stats.secondsOn(FIRST + 25), 125u);
+  EXPECT_EQ(stats.secondsOn(FIRST + 9), 109u);
+  EXPECT_EQ(stats.secondsOn(FIRST + 8), 0u);
+  EXPECT_EQ(stats.secondsOn(FIRST + 40), 0u);
+  EXPECT_EQ(stats.secondsInLastDays(FIRST + 39, 2), 139u + 138u);
   stats.add(at(200, 12, 77));  // a long pause empties it
   EXPECT_EQ(stats.secondsOn(FIRST + 200), 77u);
   EXPECT_EQ(stats.secondsInLastDays(FIRST + 200, 14), 77u);
+}
+
+TEST_F(ReadingStatsTest, CountsTheBooksOfAMonth) {
+  for (int i = 0; i < 4; ++i) {
+    Session session = at(i * 10, 12, 7200, 0, 10000);
+    session.book = 100 + i;
+    stats.add(session);
+  }
+  EXPECT_EQ(stats.booksFinishedInLastDays(FIRST + 30, 31), 4u);
+  EXPECT_EQ(stats.booksFinishedInLastDays(FIRST + 30, 30), 3u);
+  EXPECT_EQ(stats.booksFinishedInLastDays(FIRST + 35, 5), 0u);
+  EXPECT_EQ(stats.booksFinishedInLastDays(FIRST + 35, 6), 1u);
 }
 
 TEST_F(ReadingStatsTest, ABookIsFinishedOnce) {

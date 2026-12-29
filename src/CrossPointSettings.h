@@ -32,6 +32,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     QUICK_RESUME = 6,
     TRANSPARENT_CUSTOM = 7,
     COVER_TRANSPARENT = 8,
+    WIDGETS = 9,
     SLEEP_SCREEN_MODE_COUNT
   };
   enum SLEEP_SCREEN_COVER_MODE { FIT = 0, CROP = 1, SLEEP_SCREEN_COVER_MODE_COUNT };
@@ -259,6 +260,12 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t sleepScreenCoverMode = FIT;
   // Sleep screen cover filter
   uint8_t sleepScreenCoverFilter = NO_FILTER;
+  // The widgets sleep screen (sleepwidgets::Layout and ::Widget), what it took
+  // the place of, and its picture; an empty path shuffles.
+  uint8_t sleepScreenBeforeWidgets = DARK;
+  uint8_t widgetLayout = 0;
+  uint8_t widgetSlots[3] = {1, 2, 3};
+  char widgetPicture[96] = "";
   // Status bar settings
   uint8_t statusBarChapterPageCount = 1;
   uint8_t statusBarBookProgressPercentage = 1;

@@ -51,14 +51,18 @@ uint32_t tailHash(HalFile& log, const uint32_t offset) {
   return hash(tail, length);
 }
 
-bool loadState(Header& header, ReadingStats& stats) {
+// Stats saved before the month was kept are the start of today's: `older` says so.
+bool loadState(Header& header, ReadingStats& stats, bool& older) {
   HalFile file;
   if (!Storage.exists(STATE_PATH) || !Storage.openFileForRead("STATS", STATE_PATH, file)) return false;
   Header saved;
   const bool ok = file.read(&saved, sizeof(saved)) == sizeof(saved) && saved.magic == MAGIC &&
-                  saved.version == VERSION && saved.statsSize == sizeof(stats) &&
-                  file.read(&stats, sizeof(stats)) == sizeof(stats) && saved.statsHash == hash(&stats, sizeof(stats));
+                  saved.version == VERSION &&
+                  (saved.statsSize == sizeof(stats) || saved.statsSize == readingstats::SIZE_BEFORE_MONTH) &&
+                  file.read(&stats, saved.statsSize) == static_cast<int>(saved.statsSize) &&
+                  saved.statsHash == hash(&stats, saved.statsSize);
   file.close();
+  older = ok && saved.statsSize != sizeof(stats);
   if (ok) {
     header = saved;
   } else {
@@ -68,6 +72,7 @@ bool loadState(Header& header, ReadingStats& stats) {
 }
 
 void saveState(Header header, const ReadingStats& stats) {
+  header.statsSize = sizeof(stats);
   header.statsHash = hash(&stats, sizeof(stats));
   HalFile file;
   if (!Storage.openFileForWrite("STATS", TEMP_PATH, file)) return;
@@ -156,7 +161,8 @@ readingStatsStore::Loaded readingStatsStore::load() {
     return loaded;
   }
   Header header;
-  const bool saved = loadState(header, *loaded.stats);
+  bool older = false;
+  const bool saved = loadState(header, *loaded.stats, older);
 
   const int64_t now = readingSessionLog::clockNow();
   if (now <= 0) return loaded;  // no date to judge new sessions by: show what was counted
@@ -172,7 +178,7 @@ readingStatsStore::Loaded readingStatsStore::load() {
   const bool clockWasAhead = loaded.stats->lastDay() != NO_DAY && loaded.stats->lastDay() > loaded.today + 1;
   const bool sameLog = size >= header.offset && tailHash(log, header.offset) == header.tailHash;
   std::unique_ptr<ReadingStats> earlier;
-  if (saved && (clockWasAhead || !sameLog)) {
+  if (saved && (clockWasAhead || !sameLog || older)) {
     LOG_INF("STATS", "Counting the reading log from the start");
     earlier = std::move(loaded.stats);
     loaded.stats = makeUniqueNoThrow<ReadingStats>();

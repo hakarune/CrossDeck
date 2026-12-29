@@ -3,6 +3,13 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
+## Next
+
+- **A sleep screen of widgets**, off until you turn it on: Settings, Display, Widgets.
+  Three places, in three layouts, for this month's reading as a heat map, the book you
+  are reading, recent books, medals, a picture or a note. On the X4 Pro also a clock
+  that keeps going while the reader sleeps. [How it works](docs/crossdeck/widgets.md).
+
 ## 1.5.0 (2026-12-28)
 
 - **A free dictionary in one tap.** Look a word up with no dictionary on the card, and

@@ -1,5 +1,8 @@
 # Wallpapers and the sleep screen
 
+For reading numbers, a clock or a note instead of a picture, see
+[widgets](widgets.md).
+
 Set **Settings > Display > Sleep Screen** to **Custom** and put your pictures in
 a folder named `.sleep` at the top of the SD card. A folder named `sleep` works
 too, and is easier to see on a computer.

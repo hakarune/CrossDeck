@@ -11,6 +11,7 @@
 | [Home screens, stats and medals](crossdeck/home-screens.md) | Simple, Reading and Bookshelf |
 | [Guide to the apps](https://hakarune.github.io/CrossDeck-apps/guide.html) | how each app and game works |
 | [Wallpapers](crossdeck/wallpapers.md) | which picture the sleep screen shows |
+| [Widgets](crossdeck/widgets.md) | the sleep screen of reading numbers, a clock or a note |
 | [Refresh modes](crossdeck/refresh-modes.md) | Super, Fast, Normal, Pristine, and Turbo |
 | [Controls](controls.md) | buttons, taps and gestures |
 | [Fonts](sd-card-fonts.md), [dictionaries](dictionary.md), [focus reading](focus-reading.md) | reading extras |

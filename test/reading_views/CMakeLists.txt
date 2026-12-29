@@ -22,6 +22,7 @@ add_library(ReadingScreens STATIC
   ${REPO_ROOT}/src/components/MedalArt.cpp
   ${REPO_ROOT}/src/components/ReadingViews.cpp
   ${REPO_ROOT}/src/components/ShelfViews.cpp
+  ${REPO_ROOT}/src/components/SleepWidgets.cpp
   ${REPO_ROOT}/src/shelf/ShelfFile.cpp
   ${REPO_ROOT}/src/stats/ReadingStats.cpp
   ${REPO_ROOT}/lib/EpdFont/EpdFont.cpp
@@ -45,7 +46,7 @@ target_include_directories(ReadingScreens PUBLIC
 )
 target_link_libraries(ReadingScreens PUBLIC crosspoint_test_common)
 
-foreach(SCREEN_TEST BookMomentsTest ReadingViewsTest ShelfViewsTest)
+foreach(SCREEN_TEST BookMomentsTest ReadingViewsTest ShelfViewsTest SleepWidgetsTest)
   add_executable(${SCREEN_TEST} ${SCREEN_TEST}.cpp)
   target_link_libraries(${SCREEN_TEST} PRIVATE ReadingScreens GTest::gtest_main)
   gtest_discover_tests(${SCREEN_TEST})

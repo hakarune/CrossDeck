@@ -30,6 +30,7 @@ enum class SettingAction {
   Language,
   DownloadFonts,
   DownloadDictionaries,
+  Widgets,
   TextSettings,
   Plugins,
   KeyboardLayouts,
@@ -145,6 +146,7 @@ class SettingsActivity final : public UiListActivity {
   void rebuildRowItems();
   void toggleSelectedSetting();
   void openSleepTimeoutPicker();
+  void openWidgets(bool justChosen);
   void applyUiSettingChange(uint8_t CrossPointSettings::* valuePtr);
   void syncQuickResumeTimeoutForSleepScreen(bool sleepScreenChanged, bool quickResumeTimeoutChanged);
   static std::string settingValueText(const SettingInfo& setting);

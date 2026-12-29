@@ -54,6 +54,7 @@
 #include "WifiCredentialStore.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#include "activities/boot_sleep/WidgetSleepScreen.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -701,7 +702,7 @@ void enterDeepSleep(bool fromTimeout = false) {
   Storage.prepareForDeepSleep();
   LOG_DBG("MAIN", "Entering deep sleep");
 
-  powerManager.startDeepSleep(gpio, wakeOnHeldButton);
+  powerManager.startDeepSleep(gpio, wakeOnHeldButton, widgetsleep::microsUntilTick());
 }
 
 void setupDisplayAndFonts(bool seamless = false) {
@@ -794,13 +795,23 @@ void setup() {
     WiFi.onEvent(applyTxCap, ARDUINO_EVENT_WIFI_AP_START);
   }
 
-  const auto wakeupReason = gpio.getWakeupReason();
+  auto wakeupReason = gpio.getWakeupReason();
+  // Woken only to move the sleep screen's clock on. A press meanwhile would be
+  // lost to the sleep that follows, so it is noted from here on.
+  const bool clockTick = widgetsleep::wokeForTick();
+  const int8_t powerPin = BoardConfig::ACTIVE.input.power;
+  const int powerPressed = BoardConfig::ACTIVE.input.powerActiveHigh ? HIGH : LOW;
+  static volatile bool pressedDuringTick;
+  if (clockTick) {
+    pressedDuringTick = digitalRead(powerPin) == powerPressed;
+    attachInterrupt(powerPin, [] { pressedDuringTick = true; }, powerPressed == HIGH ? RISING : FALLING);
+  }
   // Sample the wake hold now — a click wake is released within milliseconds of
   // boot — but defer the sleep-or-boot decision until SETTINGS is loaded below:
   // click-to-wake is a setting, and an X4 battery power-off cuts all power, so
   // only SD state survives to the next boot.
   constexpr unsigned long WAKE_HOLD_MS = PowerButtonInput::LONG_PRESS_MS;
-  const bool wakeHoldVerified =
+  bool wakeHoldVerified =
       wakeupReason != HalGPIO::WakeupReason::PowerButton || gpio.verifyPowerButtonWakeup(WAKE_HOLD_MS);
 
   // X4 Pro and X4 Classic both map BTN_UP to GPIO0 — an ESP32-S3 boot strap — so
@@ -824,6 +835,8 @@ void setup() {
   // We need 6 open files concurrently when parsing a new chapter
   if (!Storage.begin()) {
     LOG_ERR("MAIN", "SD card initialization failed");
+    // No card, no clock: sleep on until the power button instead of waiting here awake.
+    if (clockTick && !pressedDuringTick) powerManager.startDeepSleep(gpio);
     setupDisplayAndFonts(isSilentReboot);
     activityManager.goToFullScreenMessage("SD card error", EpdFontFamily::BOLD);
     return;
@@ -832,8 +845,6 @@ void setup() {
   HalSystem::checkPanic();
 
   APP_STATE.loadFromFile();
-  const bool isSleepWake = wakeupReason == HalGPIO::WakeupReason::PowerButton;
-  const bool isPersistedSleepWake = isSleepWake && !APP_STATE.showBootScreen;
 
   if (recoveryFirmwareMode) {
     LOG_INF("MAIN", "Recovery firmware mode (%s + POWER held at boot)",
@@ -882,6 +893,20 @@ void setup() {
   // Restore the monotonic clock floor before anything reads time() (event
   // timestamps, loan-expiry checks).
   trustedtime::init();
+  if (clockTick) {
+    setupDisplayAndFonts(/*seamless=*/true);
+    widgetsleep::tick(renderer);
+    detachInterrupt(powerPin);
+    if (!pressedDuringTick) {
+      display.deepSleep();
+      Storage.prepareForDeepSleep();
+      powerManager.startDeepSleep(gpio, /*wakeOnHeldButton=*/false, widgetsleep::microsUntilTick());
+    }
+    wakeupReason = HalGPIO::WakeupReason::PowerButton;
+    wakeHoldVerified = digitalRead(powerPin) == powerPressed;
+  }
+  const bool isPersistedSleepWake =
+      wakeupReason == HalGPIO::WakeupReason::PowerButton && !APP_STATE.showBootScreen;
   bleturner::begin(pageturner::host, SETTINGS.ble);
 
   switch (wakeupReason) {
@@ -892,8 +917,9 @@ void setup() {
       if (!wakeHoldVerified && SETTINGS.shortPwrBtn != CrossPointSettings::SHORT_PWRBTN::SLEEP &&
           !(FREEINK_DEVICE_PICCO && gpio.isUsbConnected())) {
         LOG_DBG("MAIN", "Power-button wake not held for %lu ms, sleeping", WAKE_HOLD_MS);
+        if (clockTick) display.deepSleep();
         Storage.prepareForDeepSleep();
-        powerManager.startDeepSleep(gpio);
+        powerManager.startDeepSleep(gpio, /*wakeOnHeldButton=*/false, widgetsleep::microsUntilTick());
       }
       break;
     case HalGPIO::WakeupReason::AfterUSBPower:
@@ -922,6 +948,8 @@ void setup() {
     default:
       break;
   }
+
+  widgetsleep::stopTicking();
 
   // Restore the light only after accepting the wake, so rejected wakes stay dark.
   // Brightness and warmth are always restored. A normal wake starts with the
@@ -957,7 +985,7 @@ void setup() {
   bool allowFastInitialReaderRefresh = false;
   bool cleanInitialHome = false;
 
-  setupDisplayAndFonts(resume != BootResume::Splash);
+  if (!clockTick) setupDisplayAndFonts(resume != BootResume::Splash);
 
   switch (resume) {
     case BootResume::Silent:

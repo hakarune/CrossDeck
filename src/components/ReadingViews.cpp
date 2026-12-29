@@ -7,12 +7,14 @@
 #include <cstdio>
 
 #include "MedalArt.h"
+#include "ViewParts.h"
 #include "fontIds.h"
 
 using readingstats::MEDAL_COUNT;
 using readingstats::MEDALS;
 using readingstats::NO_DAY;
 using readingstats::ReadingStats;
+using namespace viewparts;
 
 namespace readingviews {
 namespace {
@@ -23,48 +25,6 @@ constexpr int MEDAL_SIZE = 64;
 constexpr int STRIP_PADDING = 10;
 constexpr int CORNER = 8;
 constexpr char UNKNOWN[] = "-";
-
-// Fonts for the big numbers, largest first. The reader fonts leave a lot of
-// room above their digits, which numberTrim() takes back.
-constexpr int NUMBER_FONTS[] = {NOTOSANS_18_FONT_ID, NOTOSANS_14_FONT_ID, UI_12_FONT_ID, UI_10_FONT_ID};
-
-int numberTrim(const GfxRenderer& renderer, const int font) {
-  return font == NOTOSANS_18_FONT_ID || font == NOTOSANS_14_FONT_ID ? renderer.getFontAscenderSize(font) / 4 : 0;
-}
-
-int numberHeight(const GfxRenderer& renderer, const int font) {
-  const int trim = numberTrim(renderer, font);
-  return trim > 0 ? renderer.getFontAscenderSize(font) - trim + 4 : renderer.getLineHeight(font);
-}
-
-int numberFont(const GfxRenderer& renderer, const char* text, const int width, const size_t from = 0) {
-  for (size_t i = from; i < std::size(NUMBER_FONTS); ++i) {
-    if (renderer.getTextWidth(NUMBER_FONTS[i], text, EpdFontFamily::BOLD) <= width) return NUMBER_FONTS[i];
-  }
-  return UI_10_FONT_ID;
-}
-
-void number(const GfxRenderer& renderer, const int font, const int x, const int y, const char* text) {
-  renderer.drawText(font, x, y - numberTrim(renderer, font), text, true, EpdFontFamily::BOLD);
-}
-
-void line(const GfxRenderer& renderer, const int font, const int x, const int y, const int width, const char* text,
-          const EpdFontFamily::Style style = EpdFontFamily::REGULAR, const bool black = true) {
-  renderer.drawText(font, x, y, renderer.truncatedText(font, text, width, style).c_str(), black, style);
-}
-
-void centered(const GfxRenderer& renderer, const int font, const Box& box, const int y, const char* text,
-              const EpdFontFamily::Style style = EpdFontFamily::REGULAR, const bool black = true) {
-  const std::string fitted = renderer.truncatedText(font, text, box.w, style);
-  renderer.drawText(font, box.x + (box.w - renderer.getTextWidth(font, fitted.c_str(), style)) / 2, y, fitted.c_str(),
-                    black, style);
-}
-
-void bar(const GfxRenderer& renderer, const Box& box, const uint32_t value, const uint32_t of) {
-  renderer.drawRect(box.x, box.y, box.w, box.h);
-  const int fill = static_cast<int>(static_cast<uint64_t>(box.w - 4) * std::min(value, of) / std::max<uint32_t>(1, of));
-  if (fill > 0) renderer.fillRect(box.x + 2, box.y + 2, fill, box.h - 4);
-}
 
 // A number with its caption under it, centered in its column.
 void statColumn(const GfxRenderer& renderer, const Box& box, const int font, const char* value, const char* caption) {

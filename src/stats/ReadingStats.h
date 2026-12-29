@@ -14,6 +14,7 @@ constexpr int32_t NO_DAY = INT32_MIN;
 constexpr uint32_t SECONDS_PER_DAY = 86400;
 
 constexpr int CHART_DAYS = 14;
+constexpr int KEPT_DAYS = 31;  // a whole month, for the sleep screen's calendar
 constexpr uint16_t FINISHED_BP = 9900;       // the last page of most books is not quite 100%
 constexpr uint32_t COUNTED_DAY_SECONDS = 60;  // a day counts once it holds a minute
 
@@ -82,8 +83,9 @@ class ReadingStats {
   int longestStreak() const { return bestRun; }
   // Days in a row ending today, or yesterday while today has not been read yet.
   int streak(int32_t today) const;
-  uint32_t secondsOn(int32_t day) const;  // the last CHART_DAYS up to lastDay()
+  uint32_t secondsOn(int32_t day) const;  // the last KEPT_DAYS up to lastDay()
   uint32_t secondsInLastDays(int32_t today, int days) const;
+  uint32_t booksFinishedInLastDays(int32_t today, int days) const;
   uint32_t averageSecondsPerDay(int32_t today) const;  // since the first session
   uint32_t booksPerMonthTenths(int32_t today) const;
   // What is remembered of a book; false when it was never read, or long ago.
@@ -127,6 +129,7 @@ class ReadingStats {
   Book* findBook(uint32_t id);
   Book& bookFor(const Session& session, int32_t day);
   void moveToDay(int32_t day);
+  uint32_t& daySeconds(int ago) { return ago < CHART_DAYS ? chart[ago] : olderDays[ago - CHART_DAYS]; }
   void finish(const Book& book, int32_t day);
   void award(MedalKind kind, uint32_t value, int32_t day);
 
@@ -145,6 +148,10 @@ class ReadingStats {
   int32_t bookCount = 0;
   Book books[MAX_BOOKS];
   uint32_t finished[MAX_FINISHED] = {};
+  // Added after 1.5.0. What was saved before ends here (SIZE_BEFORE_MONTH), so
+  // new fields go below.
+  uint32_t olderDays[KEPT_DAYS - CHART_DAYS] = {};  // carries on where chart ends
+  uint8_t finishedOn[KEPT_DAYS + 1] = {};           // books; [0] is currentDay
 
  public:
   ReadingStats() {
@@ -152,5 +159,7 @@ class ReadingStats {
   }
 };
 static_assert(MEDAL_COUNT <= 32);
+constexpr size_t SIZE_BEFORE_MONTH =
+    sizeof(ReadingStats) - (KEPT_DAYS - CHART_DAYS) * sizeof(uint32_t) - (KEPT_DAYS + 1);
 
 }  // namespace readingstats

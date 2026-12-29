@@ -35,6 +35,7 @@
 #include "StatusBarSettingsActivity.h"
 #include "TapZonesSettingsActivity.h"
 #include "TextSettingsActivity.h"
+#include "WidgetSettingsActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/IntervalSelectionActivity.h"
@@ -180,8 +181,10 @@ void SettingsActivity::rebuildSettings() {
       setting.nameId = StrId::STR_PAGE_TURN_LONG_PRESS;
     }
     const bool isUiTheme = setting.nameId == StrId::STR_UI_THEME;
+    const bool isSleepScreen = setting.nameId == StrId::STR_SLEEP_SCREEN;
     settings.push_back(std::move(setting));
     if (isUiTheme) addAction(SettingsSection::Display, StrId::STR_UI_FONT, SettingAction::UiFont);
+    if (isSleepScreen) addAction(SettingsSection::Display, StrId::STR_WIDGETS, SettingAction::Widgets);
   }
 
   if (section == SettingsSection::Controls && controlsGroup == ControlsGroup::Front) {
@@ -364,11 +367,16 @@ void SettingsActivity::toggleSelectedSetting() {
       const auto valuePtr = setting.valuePtr;
       optionPopup.show(setting.nameId, enumLabels.data(), static_cast<int>(enumLabels.size()), currentValue,
                        [this, valuePtr, sleepScreenChanged, quickResumeTimeoutChanged](int idx) {
+                         const uint8_t before = SETTINGS.*valuePtr;
                          SETTINGS.*valuePtr = idx;
                          syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged);
                          SETTINGS.saveToFile();
                          rebuildSettings();
                          applyUiSettingChange(valuePtr);
+                         if (sleepScreenChanged && idx == CrossPointSettings::WIDGETS && before != idx) {
+                           SETTINGS.sleepScreenBeforeWidgets = before;
+                           openWidgets(/*justChosen=*/true);
+                         }
                        });
       requestUpdate();
       return;
@@ -543,6 +551,9 @@ void SettingsActivity::toggleSelectedSetting() {
         startActivityForResult(std::make_unique<DictionaryDownloadActivity>(renderer, mappedInput),
                                [this](const ActivityResult&) { rebuildSettings(); });
         break;
+      case SettingAction::Widgets:
+        openWidgets(/*justChosen=*/false);
+        break;
       case SettingAction::TextSettings:
         startActivityForResult(std::make_unique<TextSettingsActivity>(renderer, mappedInput, &sdFontSystem.registry(),
                                                                       TextSettingsActivity::Tab::Family),
@@ -694,6 +705,19 @@ void SettingsActivity::syncQuickResumeTimeoutForSleepScreen(bool sleepScreenChan
     SETTINGS.quickResumeSleepScreen = CrossPointSettings::QUICK_RESUME_SLEEP_SCREEN::QUICK_RESUME_NEVER;
     quickResumeTimeoutAutoEnabled = false;
   }
+}
+
+void SettingsActivity::openWidgets(const bool justChosen) {
+  auto activity = makeUniqueNoThrow<WidgetSettingsActivity>(renderer, mappedInput, justChosen);
+  if (!activity) {
+    LOG_ERR("SET", "OOM: widget settings");
+    return;
+  }
+  startActivityForResult(std::move(activity), [this](const ActivityResult&) {
+    SETTINGS.saveToFile();
+    rebuildSettings();
+    requestUpdate();
+  });
 }
 
 void SettingsActivity::openSleepTimeoutPicker() {

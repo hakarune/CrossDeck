@@ -175,6 +175,7 @@ file works on every supported reader.
 - **Wallpapers.** Keep pictures in `.sleep` on the card and they take turns on the
   sleep screen, or name one `sleep.bmp` to always show it. A loyalty card or badge
   can wait there too. See [docs/crossdeck/wallpapers.md](docs/crossdeck/wallpapers.md).
+  Or show your reading in [widgets](docs/crossdeck/widgets.md) instead.
 - **Books without a cable.** Over Wi-Fi, from Calibre, from an OPDS library,
   from the [LocalSend](docs/crossdeck/localsend.md) app, or
   [over Bluetooth](docs/crossdeck/bluetooth-transfer.md). They land in your `Books`

@@ -1,0 +1,250 @@
+#include "WidgetSettingsActivity.h"
+
+#include <GfxRenderer.h>
+#include <I18n.h>
+#include <Logging.h>
+#include <Memory.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <variant>
+
+#include "CrossPointSettings.h"
+#include "MappedInputManager.h"
+#include "activities/boot_sleep/WidgetSleepScreen.h"
+#include "activities/util/KeyboardEntryActivity.h"
+#include "components/UITheme.h"
+
+namespace fui = freeink::ui;
+using sleepwidgets::Layout;
+using sleepwidgets::Widget;
+
+namespace {
+constexpr StrId LAYOUT_NAMES[] = {StrId::STR_WIDGETS_STACKED, StrId::STR_WIDGETS_WIDE_BELOW,
+                                  StrId::STR_WIDGETS_WIDE_ABOVE};
+static_assert(std::size(LAYOUT_NAMES) == static_cast<size_t>(Layout::Count));
+
+StrId widgetName(const Widget widget) {
+  switch (widget) {
+    case Widget::Clock:
+      return StrId::STR_CLOCK;
+    case Widget::Month:
+      return StrId::STR_WIDGET_MONTH;
+    case Widget::Book:
+      return StrId::STR_WIDGET_BOOK;
+    case Widget::Recent:
+      return StrId::STR_MENU_RECENT_BOOKS;
+    case Widget::Medals:
+      return StrId::STR_WIDGET_MEDALS;
+    case Widget::Picture:
+      return StrId::STR_WIDGET_PICTURE;
+    case Widget::Note:
+      return StrId::STR_NOTE;
+    default:
+      return StrId::STR_NONE_OPT;
+  }
+}
+
+std::string fileName(const std::string& path) { return path.substr(path.find_last_of('/') + 1); }
+
+// The whole screen as it will be asleep, until any button or tap.
+class WidgetPreviewActivity final : public Activity {
+ public:
+  WidgetPreviewActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
+      : Activity("WidgetPreview", renderer, mappedInput) {}
+  void onEnter() override {
+    Activity::onEnter();
+    requestUpdate();
+  }
+  void loop() override {
+    using Button = MappedInputManager::Button;
+    bool done = mappedInput.wasScreenTouchReleased();
+    for (const Button button : {Button::Back, Button::Confirm, Button::NavPrevious, Button::NavNext}) {
+      done = done || mappedInput.wasReleased(button);
+    }
+    if (done) finish();
+  }
+  void render(RenderLock&&) override {
+    if (drawn) return;
+    drawn = true;
+    GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));  // covers may have to be made first
+    widgetsleep::draw(renderer);
+    renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+  }
+
+ private:
+  bool drawn = false;
+};
+}  // namespace
+
+WidgetSettingsActivity::WidgetSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
+                                               const bool justChosen)
+    : UiListActivity("WidgetSettings", renderer, mappedInput), noticeDue(justChosen) {}
+
+const char* WidgetSettingsActivity::headerTitle() const { return tr(STR_WIDGETS); }
+
+StrId WidgetSettingsActivity::slotLabel(const int slot) const {
+  static constexpr StrId NAMES[][sleepwidgets::SLOTS] = {
+      {StrId::STR_WIDGET_TOP, StrId::STR_WIDGET_MIDDLE, StrId::STR_WIDGET_BOTTOM},
+      {StrId::STR_WIDGET_LEFT, StrId::STR_WIDGET_RIGHT, StrId::STR_WIDGET_BOTTOM},
+      {StrId::STR_WIDGET_TOP, StrId::STR_WIDGET_LEFT, StrId::STR_WIDGET_RIGHT}};
+  return NAMES[static_cast<int>(widgetsleep::layout())][slot];
+}
+
+bool WidgetSettingsActivity::handleCustomInput() {
+  if (noticeDue && drawn) {
+    noticeDue = false;
+    showNotice();
+    requestUpdate();
+    return true;
+  }
+  return optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
+}
+
+void WidgetSettingsActivity::showNotice() {
+  const char* const ok[] = {tr(STR_OK_BUTTON)};
+  optionPopup.showMessage(tr(STR_WIDGETS), tr(STR_WIDGETS_NOTICE), ok, 1, 0, [](int) {});
+}
+
+void WidgetSettingsActivity::activateIndex(const int index) {
+  if (optionPopup.isActive()) return;
+  nav.selected = index;
+  app.clearTapFlash();
+  switch (index) {
+    case Use:
+      if (SETTINGS.sleepScreen == CrossPointSettings::WIDGETS) {
+        SETTINGS.sleepScreen = SETTINGS.sleepScreenBeforeWidgets;
+      } else {
+        SETTINGS.sleepScreenBeforeWidgets = SETTINGS.sleepScreen;
+        SETTINGS.sleepScreen = CrossPointSettings::WIDGETS;
+        showNotice();
+      }
+      SETTINGS.saveToFile();
+      break;
+    case LayoutRow:
+      optionPopup.show(StrId::STR_LAYOUT, LAYOUT_NAMES, std::size(LAYOUT_NAMES), static_cast<int>(widgetsleep::layout()),
+                       [](const int chosen) {
+                         SETTINGS.widgetLayout = static_cast<uint8_t>(chosen);
+                         SETTINGS.saveToFile();
+                       });
+      break;
+    case Picture:
+      choosePicture();
+      break;
+    case Note:
+      editNote();
+      return;
+    case Preview:
+      if (auto preview = makeUniqueNoThrow<WidgetPreviewActivity>(renderer, mappedInput)) {
+        startActivityForResult(std::move(preview), [this](const ActivityResult&) {
+          renderer.promoteNextRefresh(HalDisplay::HALF_REFRESH);
+          requestUpdate();
+        });
+      }
+      return;
+    default:
+      chooseWidget(index - FirstSlot);
+      break;
+  }
+  requestUpdate();
+}
+
+void WidgetSettingsActivity::chooseWidget(const int slot) {
+  offered.clear();
+  std::vector<std::string> names;
+  int current = 0;
+  for (uint8_t i = 0; i < static_cast<uint8_t>(Widget::Count); ++i) {
+    const auto widget = static_cast<Widget>(i);
+    if (widget == Widget::Clock && !widgetsleep::clockSupported()) continue;
+    if (widget == widgetsleep::widgetAt(slot)) current = static_cast<int>(offered.size());
+    offered.push_back(widget);
+    names.emplace_back(I18N.get(widgetName(widget)));
+  }
+  optionPopup.show(slotLabel(slot), std::move(names), current, [this, slot](const int chosen) {
+    SETTINGS.widgetSlots[slot] = static_cast<uint8_t>(offered[chosen]);
+    SETTINGS.saveToFile();
+  });
+}
+
+void WidgetSettingsActivity::choosePicture() {
+  pictures = widgetsleep::pictures();
+  if (pictures.empty()) {
+    const char* const ok[] = {tr(STR_OK_BUTTON)};
+    optionPopup.showMessage(tr(STR_WIDGET_PICTURE), tr(STR_WIDGET_NO_PICTURE), ok, 1, 0, [](int) {});
+    return;
+  }
+  std::vector<std::string> names{tr(STR_WIDGET_SHUFFLE)};
+  int current = 0;
+  for (const auto& path : pictures) {
+    names.push_back(fileName(path));
+    if (path == SETTINGS.widgetPicture) current = static_cast<int>(names.size()) - 1;
+  }
+  optionPopup.show(StrId::STR_WIDGET_PICTURE, std::move(names), current, [this](const int chosen) {
+    snprintf(SETTINGS.widgetPicture, sizeof(SETTINGS.widgetPicture), "%s",
+             chosen > 0 ? pictures[chosen - 1].c_str() : "");
+    SETTINGS.saveToFile();
+  });
+}
+
+void WidgetSettingsActivity::editNote() {
+  auto keyboard = makeUniqueNoThrow<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_NOTE), widgetsleep::readNote(),
+                                                           widgetsleep::NOTE_MAX);
+  if (!keyboard) {
+    LOG_ERR("SET", "OOM: note keyboard");
+    return;
+  }
+  startActivityForResult(std::move(keyboard), [this](const ActivityResult& result) {
+    if (!result.isCancelled) widgetsleep::writeNote(std::get<KeyboardResult>(result.data).text);
+    requestUpdate();
+  });
+}
+
+void WidgetSettingsActivity::buildScreen(UiScreen& screen) {
+  screen.setContentMarginFromScreen(fullWidthContentMargin());
+  for (int i = 0; i < ROW_COUNT; ++i) {
+    StrId label = StrId::STR_WIDGETS_USE;
+    values[i].clear();
+    switch (i) {
+      case Use:
+        break;
+      case LayoutRow:
+        label = StrId::STR_LAYOUT;
+        values[i] = I18N.get(LAYOUT_NAMES[static_cast<int>(widgetsleep::layout())]);
+        break;
+      case Picture:
+        label = StrId::STR_WIDGET_PICTURE;
+        values[i] = SETTINGS.widgetPicture[0] ? fileName(SETTINGS.widgetPicture) : tr(STR_WIDGET_SHUFFLE);
+        break;
+      case Note:
+        label = StrId::STR_NOTE;
+        break;
+      case Preview:
+        label = StrId::STR_PREVIEW;
+        break;
+      default:
+        label = slotLabel(i - FirstSlot);
+        values[i] = I18N.get(widgetName(widgetsleep::widgetAt(i - FirstSlot)));
+        break;
+    }
+    items[i].label = I18N.get(label);
+    items[i].actionValue = static_cast<int16_t>(i);
+    items[i].value = values[i].empty() ? nullptr : values[i].c_str();
+  }
+  GUI.setCheckboxRow(items[Use], SETTINGS.sleepScreen == CrossPointSettings::WIDGETS);
+
+  fui::ListProps props = makeListProps();
+  props.items = items;
+  props.count = ROW_COUNT;
+  props.action = ACTION_ROW;
+  props.valueInset = 8;
+  props.labelText = screen.theme().smallText;
+  props.labelText.maxLines = 2;
+  syncListViewport(screen, props);
+  screen.list(props);
+}
+
+void WidgetSettingsActivity::render(RenderLock&& lock) {
+  if (optionPopup.processRender(renderer, mappedInput)) return;
+  UiListActivity::render(std::move(lock));
+  drawn = true;
+}
