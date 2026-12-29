@@ -3,7 +3,7 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
-## Not released yet
+## 1.8.0 (2026-12-29)
 
 - **Themes for the Bookshelf**: Simple, Dark Wood and Light Wood, under Settings,
   Display, Bookshelf Theme. In the wood ones the books stand in a bookcase, with the
