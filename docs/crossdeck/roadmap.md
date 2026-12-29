@@ -65,7 +65,7 @@ not for a library. It would also need a Google project registered for CrossDeck.
 
 In the order they are meant to be built.
 
-1. **A dictionary in one tap.** Built, for the next version: the first time a word is
+1. **A dictionary in one tap.** In 1.5.0: the first time a word is
    looked up with no dictionary on the card, CrossDeck offers to download Open English
    WordNet to `/dictionaries/` ([guide](../dictionary.md)). Your own go in the same
    folder, as before.

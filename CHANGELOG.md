@@ -3,12 +3,15 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
-## Next
+## 1.5.0 (2026-12-28)
 
 - **A free dictionary in one tap.** Look a word up with no dictionary on the card, and
   CrossDeck offers to download Open English WordNet: 136,000 words, 23 MB, offline
   from then on. It is also under Settings, Reader, Get Dictionaries. Your own StarDict
   dictionaries work as before.
+- **Look Up** is always in the reader menu.
+- **[A page for your own font](https://hakarune.github.io/CrossDeck-apps/fonts/)** makes
+  a TTF or OTF into the files the X4 and X3 need, in your browser.
 
 ## 1.4.0 (2026-12-28)
 
