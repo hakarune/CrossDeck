@@ -92,8 +92,8 @@ void expectClean(const GfxRenderer& gfx, const Screen& screen, const std::string
   }
 }
 
-Layout layoutFor(const GfxRenderer& gfx, const Screen& screen) {
-  return layout(gfx, Box{0, screen.top, screen.width, screen.height - screen.top - screen.bottom});
+Layout layoutFor(const GfxRenderer& gfx, const Screen& screen, const Look look = Look::Simple) {
+  return layout(gfx, Box{0, screen.top, screen.width, screen.height - screen.top - screen.bottom}, look);
 }
 
 Card card() {
@@ -128,18 +128,23 @@ std::vector<Book> fill(const GfxRenderer& gfx, const Layout& l, const bool facin
       gaps.push_back(gap);
       ++next;
     }
-    drawPlank(gfx, plank, board == 0 ? "Terry Pratchett" : "Jane Austen to Mary Wollstonecraft Shelley", 23);
+    drawPlank(gfx, l, board, board == 0 ? "Terry Pratchett" : "Jane Austen to Mary Wollstonecraft Shelley", 23);
     place(l, plank, books, first, gaps);
   }
   return books;
 }
 }  // namespace
 
-TEST(ShelfViews, HomeFitsEveryScreen) {
+class ShelfLooks : public testing::TestWithParam<Look> {};
+INSTANTIATE_TEST_SUITE_P(ShelfViews, ShelfLooks, testing::Values(Look::Simple, Look::DarkWood, Look::LightWood));
+
+TEST_P(ShelfLooks, HomeFitsEveryScreen) {
   for (const Screen& screen : SCREENS) {
     for (const bool facing : {false, true}) {
       GfxRenderer gfx(screen.width, screen.height);
-      const Layout l = layoutFor(gfx, screen);
+      const Layout l = layoutFor(gfx, screen, GetParam());
+      EXPECT_EQ(l.look, GetParam());
+      drawWood(gfx, l, false);
       gfx.fillRectDither(l.cardCover.x, l.cardCover.y, l.cardCover.w, l.cardCover.h, LightGray);
       drawTop(gfx, l, card(), facing ? Tab::Recent : Tab::Home, facing ? Spot::Menu : Spot::Books);
       auto books = fill(gfx, l, facing);
@@ -157,11 +162,54 @@ TEST(ShelfViews, HomeFitsEveryScreen) {
       }
       drawSelection(gfx, books[2]);
       drawPager(gfx, l, 1, 23, "Equal Rites  \xC2\xB7  Terry Pratchett and Somebody Else");
-      const std::string name = std::string("shelf-") + screen.name + (facing ? "-facing" : "-spines");
+      const std::string name = std::string("shelf-") + screen.name + (facing ? "-facing-" : "-spines-") +
+                               std::to_string(static_cast<int>(GetParam()));
       expectClean(gfx, screen, name);
       save(gfx, name);
     }
   }
+}
+
+// The wood keeps to its place, meets the books at the board, and does not
+// depend on where on the screen it starts.
+TEST(ShelfViews, WoodFitsAnyHeight) {
+  for (const int width : {480, 528, 540, 758}) {
+    std::vector<uint8_t> first;
+    for (int top = 40; top < 90; ++top) {
+      GfxRenderer gfx(width, 800);
+      const Layout l = layout(gfx, Box{0, top, width, 700}, Look::DarkWood);
+      drawWood(gfx, l, false);
+      EXPECT_EQ(gfx.outside, 0);
+      const auto row = [&](const int y) { return gfx.canvas.begin() + y * width; };
+      const auto inked = [&](const int y) { return std::count(row(y), row(y + 1), 1); };
+      EXPECT_EQ(inked(l.shelves.y - 1), 0) << width << " " << top;
+      EXPECT_EQ(inked(l.shelves.bottom()), 0) << width << " " << top;
+      for (int i = 0; i < l.planks; ++i) {
+        // The dark line the books stand on, and the light edge of the board below it.
+        const int floor = l.plank(i).bottom() - l.boardHeight;
+        EXPECT_GT(inked(floor), width * 9 / 10) << width << " " << top;
+        EXPECT_LT(inked(floor + 1), width / 5) << width << " " << top;
+      }
+      const std::vector<uint8_t> wood(row(l.shelves.y), row(l.shelves.y + 150));
+      if (first.empty()) first = wood;
+      EXPECT_EQ(first, wood) << width << " " << top;
+    }
+  }
+  GfxRenderer narrow(400, 640);
+  EXPECT_EQ(layout(narrow, Box{0, 56, 400, 584}, Look::DarkWood).look, Look::Simple);
+}
+
+TEST(ShelfViews, WoodAtNight) {
+  // The screen turns black and white around; the wood does not change with it.
+  GfxRenderer day(480, 800), night(480, 800);
+  night.night = true;
+  const Layout l = layoutFor(day, SCREENS[2], Look::LightWood);
+  Layout dark = l;
+  dark.look = Look::DarkWood;
+  drawWood(day, dark, false);
+  drawWood(night, l, true);
+  for (int y = l.shelves.y; y < l.shelves.bottom(); ++y)
+    for (int x = 0; x < 480; ++x) ASSERT_NE(day.canvas[y * 480 + x], night.canvas[y * 480 + x]);
 }
 
 TEST(ShelfViews, EverySpineKeepsItsTextInside) {
@@ -209,15 +257,16 @@ TEST(ShelfViews, SpotsAreApartAndEasyToTap) {
   }
 }
 
-TEST(ShelfViews, EmptyShelves) {
+TEST_P(ShelfLooks, EmptyShelves) {
   for (const Screen& screen : SCREENS) {
     GfxRenderer gfx(screen.width, screen.height);
-    const Layout l = layoutFor(gfx, screen);
+    const Layout l = layoutFor(gfx, screen, GetParam());
+    drawWood(gfx, l, false);
     drawTop(gfx, l, Card(), Tab::Collections, Spot::Card);
     drawMessage(gfx, l, tr(STR_SHELF_NO_COLLECTIONS));
     drawPager(gfx, l, 0, 1, "");
     expectClean(gfx, screen, screen.name);
-    save(gfx, std::string("shelf-empty-") + screen.name);
+    save(gfx, std::string("shelf-empty-") + screen.name + std::to_string(static_cast<int>(GetParam())));
   }
 }
 

@@ -83,8 +83,14 @@ bool drawPicture(const GfxRenderer& renderer, const Box& box, const std::string&
 
 std::string pictureToShow() {
   if (SETTINGS.widgetPicture[0] != '\0' && Storage.exists(SETTINGS.widgetPicture)) return SETTINGS.widgetPicture;
-  const auto all = widgetsleep::pictures();
-  return all.empty() ? "" : all[esp_random() % all.size()];
+  // Each one replaces the pick so far with a chance of one in those seen: all are equally likely.
+  std::string pick;
+  uint32_t seen = 0;
+  widgetsleep::forEachPicture([&](const char* folder, const char* name) {
+    if (esp_random() % ++seen == 0) pick = std::string(folder) + "/" + name;
+    return true;
+  });
+  return pick;
 }
 
 widgetcontent::Setup setupOf(const uint8_t layout, const uint8_t* slots) {

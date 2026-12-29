@@ -215,6 +215,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   enum HOME_SCREEN { HOME_SIMPLE = 0, HOME_READING = 1, HOME_BOOKSHELF = 2, HOME_WIDGETS = 3, HOME_SCREEN_COUNT };
   // What a shelf of the Bookshelf holds; the same values as shelf::GroupBy.
   enum SHELF_ORDER { SHELF_BY_AUTHOR = 0, SHELF_BY_SERIES = 1, SHELF_BY_FOLDER = 2, SHELF_ORDER_COUNT };
+  // What the Bookshelf's books stand on; the same values as shelfviews::Look.
+  enum SHELF_LOOK { SHELF_SIMPLE = 0, SHELF_DARK_WOOD = 1, SHELF_LIGHT_WOOD = 2, SHELF_LOOK_COUNT };
   enum UI_THEME { CLASSIC = 0, LYRA = 1, LYRA_3_COVERS = 2, ROUNDEDRAFF = 3, COVER_GRID = 4 };
 
   // Image rendering in EPUB reader. IMAGES_DISPLAY_BW lays images out like
@@ -265,7 +267,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t sleepScreenBeforeWidgets = DARK;
   uint8_t widgetLayout = 0;
   uint8_t widgetSlots[3] = {1, 2, 3};
-  char widgetPicture[96] = "";
+  char widgetPicture[280] = "";  // the folder and the longest name a card allows
   // The same for the Home screen of widgets, and the collection its shelf (or
   // the sleep screen's) shows; empty for the favorites.
   uint8_t homeBeforeWidgets = 0;
@@ -375,6 +377,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t homeScreen = HOME_SIMPLE;
   // Bookshelf shelves (SHELF_ORDER)
   uint8_t shelfOrder = SHELF_BY_AUTHOR;
+  // Bookshelf theme (SHELF_LOOK)
+  uint8_t shelfLook = SHELF_SIMPLE;
   // Games, Apps, Kids and the store as pictures or rows (APP_VIEW)
   uint8_t appView = APP_VIEW_ICONS;
   // Library as rows or book covers (LIBRARY_VIEW)

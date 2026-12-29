@@ -5,9 +5,11 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 #include "MedalArt.h"
 #include "fontIds.h"
+#include "images/ShelfWoodArt.h"
 
 namespace shelfviews {
 namespace {
@@ -17,6 +19,7 @@ constexpr int TAB_HEIGHT = 46;
 constexpr int PAGER_HEIGHT = 40;
 constexpr int PAGER_WIDTH = 150;
 constexpr int BOARD = 8;    // the wood under the books, with its shadow
+constexpr int WOOD_INSET = SHELF_ART_POST + 6;  // from the edge of the screen to the books
 constexpr int TARGET_PLANK = 200;
 constexpr int WORDS_PER_MINUTE = 250;
 constexpr uint16_t NO_NUMBER = 0xFFFF;
@@ -60,14 +63,14 @@ void tick(const GfxRenderer& renderer, const int cx, const int cy) {
 }
 
 // How a spine looks, from one number: every book of a series gets the same.
-struct Look {
+struct Binding {
   Color cloth;
   uint8_t bands;   // 0 none, 1 double lines, 2 a broad band, 3 raised ribs
   bool frame;
   bool darkLabel;  // on grey cloth, which text cannot be read on
   uint8_t shorter;
 
-  explicit Look(const uint32_t design) {
+  explicit Binding(const uint32_t design) {
     // Spread the hash first: its low bits alone are too alike.
     uint32_t mix = design * 2654435761U;
     mix ^= mix >> 15;
@@ -83,7 +86,7 @@ struct Look {
   bool ink() const { return cloth != Black; }
 };
 
-void cloth(const GfxRenderer& renderer, const Box& box, const Look& look) {
+void cloth(const GfxRenderer& renderer, const Box& box, const Binding& look) {
   if (look.grey()) {
     renderer.fillRect(box.x, box.y, box.w, box.h, false);
     renderer.fillRectDither(box.x, box.y, box.w, box.h, look.cloth);
@@ -93,8 +96,15 @@ void cloth(const GfxRenderer& renderer, const Box& box, const Look& look) {
   renderer.drawRect(box.x, box.y, box.w, box.h);
 }
 
+// A light edge around a book, without which a black one is lost on dark wood.
+void halo(const GfxRenderer& renderer, const Box& box) {
+  renderer.fillRect(box.x - 1, box.y - 1, box.w + 2, 1, false);
+  renderer.fillRect(box.x - 1, box.y, 1, box.h, false);
+  renderer.fillRect(box.right(), box.y, 1, box.h, false);
+}
+
 // One set of bands; `y` is their edge towards the middle of the spine.
-void bands(const GfxRenderer& renderer, const Box& box, const Look& look, const int y, const int away) {
+void bands(const GfxRenderer& renderer, const Box& box, const Binding& look, const int y, const int away) {
   const bool ink = look.ink();
   const int x = box.x + 1;
   const int w = box.w - 2;
@@ -158,6 +168,50 @@ Lettering letterSpine(const GfxRenderer& renderer, const Book& book, const int r
   }
   return out;
 }
+
+bool bitAt(const uint8_t* from, const int at) { return (from[at >> 3] >> (7 - (at & 7))) & 1; }
+
+void setBit(uint8_t* to, const int at, const bool on) {
+  const uint8_t mask = 0x80U >> (at & 7);
+  to[at >> 3] = on ? to[at >> 3] | mask : to[at >> 3] & ~mask;
+}
+
+void copyBits(uint8_t* to, int at, const uint8_t* from, int source, int count) {
+  for (; count > 0 && (at & 7) != 0; --count) setBit(to, at++, bitAt(from, source++));
+  const int shift = source & 7;
+  for (; count >= 8; count -= 8, at += 8, source += 8) {
+    const uint8_t* byte = from + (source >> 3);
+    to[at >> 3] = shift == 0 ? byte[0] : static_cast<uint8_t>(byte[0] << shift | byte[1] >> (8 - shift));
+  }
+  for (; count > 0; --count) setBit(to, at++, bitAt(from, source++));
+}
+
+// The picture's column for a column of the screen. On a wider screen a strip in
+// the middle runs forward, back and forward again, so that the grain never breaks.
+int artColumn(const int x, const int screenWidth) {
+  const int extra = screenWidth - SHELF_ART_WIDTH;
+  const int fold = extra / 2;
+  const int turn = SHELF_ART_WIDTH / 2 + fold / 2;
+  if (x < turn) return x;
+  if (x < turn + fold) return 2 * turn - 1 - x;
+  return x - extra;
+}
+
+// One column of a shelf. The board keeps to the bottom. A lower shelf shows less of
+// the back panel, a higher one the last of it once more, mirrored.
+void shelfColumn(uint8_t* to, const int at, const uint8_t* art, const int from, const int height, const int board) {
+  constexpr int ART_BACK = SHELF_ART_SHELF - SHELF_ART_BOARD;
+  const int back = height - board;
+  copyBits(to, at, art, from, std::min(back, ART_BACK));
+  for (int y = ART_BACK; y < back; ++y) {
+    setBit(to, at + y, bitAt(art, from + std::max(0, 2 * ART_BACK - 1 - y)));
+  }
+  const int upper = std::min(board / 2, SHELF_ART_BOARD / 2);
+  const int lower = std::min(board - upper, SHELF_ART_BOARD - upper);
+  copyBits(to, at + back, art, from + ART_BACK, upper);
+  for (int y = upper; y < board - lower; ++y) setBit(to, at + back + y, bitAt(art, from + ART_BACK + upper));
+  copyBits(to, at + height - lower, art, from + SHELF_ART_SHELF - lower, lower);
+}
 }  // namespace
 
 std::string numberText(const uint16_t tenths) {
@@ -176,8 +230,9 @@ Box Layout::plank(const int index) const {
 Box Layout::pagerBack() const { return Box{pager.right() - PAGER_WIDTH, pager.y, PAGER_WIDTH / 2, pager.h}; }
 Box Layout::pagerNext() const { return Box{pager.right() - PAGER_WIDTH / 2, pager.y, PAGER_WIDTH / 2, pager.h}; }
 
-Layout layout(const GfxRenderer& renderer, const Box area) {
+Layout layout(const GfxRenderer& renderer, const Box area, const Look look) {
   Layout out;
+  out.look = renderer.getScreenWidth() < SHELF_ART_WIDTH ? Look::Simple : look;
   const int x = area.x + MARGIN;
   const int width = area.w - 2 * MARGIN;
   const int cardHeight = std::clamp(area.h / 6, 104, 170);
@@ -203,21 +258,29 @@ Layout layout(const GfxRenderer& renderer, const Box area) {
   out.planks = std::max(1, (room + TARGET_PLANK / 3) / TARGET_PLANK);
   out.plankHeight = room / out.planks;
   out.shelves = Box{x, top, width, out.planks * out.plankHeight};
-  out.spineHeight = out.plankHeight - lineHeight(renderer, UI_10_FONT_ID) - LIFT - BOARD - 2;
+  const int label = lineHeight(renderer, UI_10_FONT_ID);
+  out.spineHeight = out.plankHeight - label - LIFT - BOARD - 2;
+  out.boardHeight = BOARD;
+  if (out.look != Look::Simple) {
+    // The label moves from above the books to the front of the board.
+    out.boardHeight += label;
+    out.shelves.x = WOOD_INSET;
+    out.shelves.w = renderer.getScreenWidth() - 2 * WOOD_INSET;
+  }
   out.coverWidth = out.spineHeight * 3 / 5;
   return out;
 }
 
 void place(const Layout& layout, const Box& plank, std::vector<Book>& books, const size_t first,
            const std::vector<int>& gaps) {
-  const int floor = plank.bottom() - BOARD;
+  const int floor = plank.bottom() - layout.boardHeight;
   int x = plank.x;
   for (size_t i = first; i < books.size(); ++i) {
     Book& book = books[i];
     x += gaps[i - first];
     int height = layout.spineHeight;
     // Long books stand tall; the others differ a little, like real ones.
-    if (!book.facing && book.hundredWords < 2500) height -= Look(book.design).shorter * height / 30;
+    if (!book.facing && book.hundredWords < 2500) height -= Binding(book.design).shorter * height / 30;
     const int width = book.facing ? layout.coverWidth : book.box.w;
     book.box = Box{x, floor - height, width, height};
     x += width;
@@ -284,6 +347,26 @@ void drawTop(const GfxRenderer& renderer, const Layout& layout, const Card& card
   }
 }
 
+void drawWood(GfxRenderer& renderer, const Layout& layout, const bool night) {
+  if (layout.look == Look::Simple) return;
+  const uint8_t* art = night || layout.look == Look::DarkWood ? SHELF_DARK_WOOD : SHELF_LIGHT_WOOD;
+  const int width = renderer.getScreenWidth();
+  const int top = layout.shelves.y & ~7;
+  const int before = layout.shelves.y - top;
+  const int bytes = (before + layout.shelves.h + 7) / 8;
+  std::vector<uint8_t> strip(bytes);
+  for (int x = 0; x < width; ++x) {
+    const uint8_t* column = art + artColumn(x, width) * SHELF_ART_COLUMN;
+    std::memset(strip.data(), 0xFF, strip.size());
+    for (int i = 0; i < layout.planks; ++i) {
+      shelfColumn(strip.data(), before + i * layout.plankHeight, column, i % 2 * SHELF_ART_SHELF, layout.plankHeight,
+                  layout.boardHeight);
+    }
+    renderer.writeFramebufferRegion(x, top, 1, bytes * 8, strip.data());
+  }
+  renderer.preserveImagePolarity(0, layout.shelves.y, width, layout.shelves.h);
+}
+
 void drawPlank(const GfxRenderer& renderer, const Box& plank, const std::string& label, const int count) {
   const int floor = plank.bottom() - BOARD;
   renderer.fillRect(plank.x, floor, plank.w, 4);
@@ -298,9 +381,39 @@ void drawPlank(const GfxRenderer& renderer, const Box& plank, const std::string&
   }
 }
 
+void drawPlank(const GfxRenderer& renderer, const Layout& layout, const int index, const std::string& label,
+               const int count) {
+  const Box plank = layout.plank(index);
+  if (layout.look == Look::Simple) {
+    drawPlank(renderer, plank, label, count);
+    return;
+  }
+  if (label.empty()) return;
+  constexpr int PADDING = 12;
+  constexpr int GAP = 10;
+  const std::string number = count > 0 ? std::to_string(count) : "";
+  const int numberWidth = number.empty() ? 0 : renderer.getTextWidth(SMALL_FONT_ID, number.c_str()) + GAP;
+  const std::string name = renderer.truncatedText(UI_10_FONT_ID, label.c_str(), plank.w - 2 * PADDING - numberWidth,
+                                                  EpdFontFamily::BOLD);
+  const int nameWidth = renderer.getTextWidth(UI_10_FONT_ID, name.c_str(), EpdFontFamily::BOLD);
+  const int width = nameWidth + numberWidth + 2 * PADDING;
+  const Box plate{plank.x + (plank.w - width) / 2, plank.bottom() - layout.boardHeight + 4, width,
+                  layout.boardHeight - 7};
+  renderer.fillRoundedRect(plate.x, plate.y, plate.w, plate.h, 5, Black);
+  renderer.fillRoundedRect(plate.x + 1, plate.y + 1, plate.w - 2, plate.h - 2, 4, White);
+  const int line = lineHeight(renderer, UI_10_FONT_ID);
+  const int y = plate.y + (plate.h - line) / 2;
+  renderer.drawText(UI_10_FONT_ID, plate.x + PADDING, y, name.c_str(), true, EpdFontFamily::BOLD);
+  if (!number.empty()) {
+    renderer.drawText(SMALL_FONT_ID, plate.x + PADDING + nameWidth + GAP,
+                      y + (line - lineHeight(renderer, SMALL_FONT_ID)) / 2, number.c_str());
+  }
+}
+
 void drawSpine(const GfxRenderer& renderer, const Book& book) {
   const Box& box = book.box;
-  const Look look(book.design);
+  const Binding look(book.design);
+  halo(renderer, box);
   cloth(renderer, box, look);
 
   const bool numbered = book.number != NO_NUMBER;
@@ -387,6 +500,7 @@ void drawFacing(const GfxRenderer& renderer, const Book& book, const bool hasCov
     centered(renderer, SMALL_FONT_ID, Box{box.x + 10, box.bottom() - 12 - small, box.w - 20, small},
              book.author.c_str());
   }
+  halo(renderer, box);
   renderer.drawRect(box.x, box.y, box.w, box.h);
   if (book.finished) tick(renderer, box.right() - 14, box.y + 14);
 }
@@ -397,6 +511,7 @@ void drawSelection(const GfxRenderer& renderer, const Book& book) {
   renderer.drawRect(box.x - 2, box.y - 2, box.w + 4, box.h + 4, false);
   renderer.drawRect(box.x - 1, box.y - 1, box.w + 2, box.h + 2);
   const int cx = box.x + box.w / 2;
+  renderer.fillRect(cx - 10, box.bottom() + 2, 20, LIFT - 2, false);
   const int xs[3] = {cx - 8, cx + 8, cx};
   const int ys[3] = {box.bottom() + LIFT - 2, box.bottom() + LIFT - 2, box.bottom() + 3};
   renderer.fillPolygon(xs, ys, 3);
@@ -426,6 +541,11 @@ void drawMessage(const GfxRenderer& renderer, const Layout& layout, const char* 
   const int line = lineHeight(renderer, UI_10_FONT_ID);
   const auto lines = renderer.wrappedText(UI_10_FONT_ID, value, layout.shelves.w - 40, 5);
   int y = layout.shelves.y + (layout.shelves.h - static_cast<int>(lines.size()) * line) / 2;
+  if (layout.look != Look::Simple) {
+    const Box plate{layout.shelves.x + 8, y - 14, layout.shelves.w - 16, static_cast<int>(lines.size()) * line + 28};
+    renderer.fillRoundedRect(plate.x, plate.y, plate.w, plate.h, CORNER, White);
+    renderer.drawRoundedRect(plate.x, plate.y, plate.w, plate.h, 2, CORNER, true);
+  }
   for (const auto& part : lines) {
     centered(renderer, UI_10_FONT_ID, Box{layout.shelves.x, y, layout.shelves.w, line}, part.c_str());
     y += line;

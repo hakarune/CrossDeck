@@ -86,6 +86,20 @@ class GfxRenderer {
   void drawTextRotated90CW(int font, int x, int y, const char* text, bool black = true,
                            EpdFontFamily::Style style = EpdFontFamily::REGULAR) const;
 
+  // As on a portrait screen: whole bytes down the screen, a set bit is white.
+  void writeFramebufferRegion(int x, int y, int w, int h, const uint8_t* src) {
+    for (int column = 0; column < w; ++column) {
+      const uint8_t* from = src + (w - 1 - column) * ((h + 7) / 8);
+      for (int row = 0; row < h; ++row) drawPixel(x + column, y + row, !((from[row >> 3] >> (7 - (row & 7))) & 1));
+    }
+  }
+  bool night = false;
+  void preserveImagePolarity(int x, int y, int w, int h) const {
+    if (!night) return;
+    for (int j = y; j < y + h; ++j)
+      for (int i = x; i < x + w; ++i) drawPixel(i, j, !canvas[j * width + i]);
+  }
+
   bool savePbm(const char* path) const;
 
  private:

@@ -43,6 +43,9 @@ the menu button, which leads to the same places as on the Reading home.
 
 On the shelves:
 
+- Settings -> Display -> **Bookshelf Theme** is Simple, Dark Wood or Light Wood. In
+  the wood ones the name of a shelf is on the front of its board. In night mode
+  both are dark. A screen less than 480 pixels wide has Simple only.
 - A longer book has a thicker spine. The books of a series share one design and
   carry their number, and a book looks the same every time.
 - Favorites stand with the cover out. A finished book has a tick.
@@ -97,6 +100,25 @@ book by its file name, so moving it is fine and renaming it is not.
 
 `src/components/ShelfViews` draws the shelves. `test/bookshelf` covers the
 filling, the boards and the collections, and `test/reading_views` the drawing.
+
+### The wood
+
+The bookcase is one picture for each theme, `src/images/ShelfDarkWood.png` and
+`ShelfLightWood.png`. `scripts/gen_shelf_art.py` turns them into black and white
+dots in `ShelfWoodArt.h`. To change the wood, replace a picture and run the script.
+It may be in color and of any size with this shape; 1440 x 1560 is a good one:
+
+| Part | Where, at 1440 x 1560 |
+| --- | --- |
+| Posts | 42 wide, at the left and at the right |
+| Upper books | x 60 to 1380, y 42 to 681 |
+| Upper board | y 681 to 780 |
+| Lower books | x 60 to 1380, y 822 to 1461 |
+| Lower board | y 1461 to 1560 |
+
+The label covers the middle of a board. On a wider screen the middle of the picture
+is made longer; where the shelves are lower or higher, the back panel is made
+shorter or longer at its foot. A third shelf looks like the first.
 
 The idea comes from AndyHazz's
 [Bookshelf](https://github.com/AndyHazz/bookshelf.koplugin) plugin for KOReader

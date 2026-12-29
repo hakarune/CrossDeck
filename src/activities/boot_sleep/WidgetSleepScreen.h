@@ -1,8 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
-#include <vector>
 
 #include "components/SleepWidgets.h"
 
@@ -21,8 +21,8 @@ bool clockSupported();
 
 std::string readNote();
 bool writeNote(const std::string& note);
-// The BMP pictures in the sleep folders, by path.
-std::vector<std::string> pictures();
+// Goes through the BMP pictures in the sleep folders until `use` returns false.
+void forEachPicture(const std::function<bool(const char* folder, const char* name)>& use);
 
 // Into the frame buffer only.
 void draw(GfxRenderer& renderer);

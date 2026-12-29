@@ -67,7 +67,8 @@ bool HalClock::utcNow(time_t& out) const {
 
 bool HalClock::localTime(struct tm& out) const {
   time_t utc;
-  if (!cachedUtc(utc)) return false;
+  // The cached reading alone may be of the minute before.
+  if (!utcNow(utc) && !cachedUtc(utc)) return false;
   localtime_r(&utc, &out);
   return true;
 }

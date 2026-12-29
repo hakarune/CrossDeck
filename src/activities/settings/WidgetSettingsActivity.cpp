@@ -11,6 +11,7 @@
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "WidgetPictureActivity.h"
 #include "activities/boot_sleep/WidgetSleepScreen.h"
 #include "activities/home/WidgetContent.h"
 #include "activities/util/KeyboardEntryActivity.h"
@@ -146,7 +147,7 @@ void WidgetSettingsActivity::activateIndex(const int index) {
       break;
     case Picture:
       choosePicture();
-      break;
+      return;
     case Note:
       editNote();
       return;
@@ -200,23 +201,23 @@ void WidgetSettingsActivity::chooseShelf() {
 }
 
 void WidgetSettingsActivity::choosePicture() {
-  pictures = widgetsleep::pictures();
-  if (pictures.empty()) {
+  bool any = false;
+  widgetsleep::forEachPicture([&any](const char*, const char*) {
+    any = true;
+    return false;
+  });
+  if (!any) {
     const char* const ok[] = {tr(STR_OK_BUTTON)};
     optionPopup.showMessage(tr(STR_WIDGET_PICTURE), tr(STR_WIDGET_NO_PICTURE), ok, 1, 0, [](int) {});
+    requestUpdate();
     return;
   }
-  std::vector<std::string> names{tr(STR_WIDGET_SHUFFLE)};
-  int current = 0;
-  for (const auto& path : pictures) {
-    names.push_back(fileName(path));
-    if (path == SETTINGS.widgetPicture) current = static_cast<int>(names.size()) - 1;
+  auto list = makeUniqueNoThrow<WidgetPictureActivity>(renderer, mappedInput);
+  if (!list) {
+    LOG_ERR("SET", "OOM: widget pictures");
+    return;
   }
-  optionPopup.show(StrId::STR_WIDGET_PICTURE, std::move(names), current, [this](const int chosen) {
-    snprintf(SETTINGS.widgetPicture, sizeof(SETTINGS.widgetPicture), "%s",
-             chosen > 0 ? pictures[chosen - 1].c_str() : "");
-    SETTINGS.saveToFile();
-  });
+  startActivityForResult(std::move(list), [this](const ActivityResult&) { requestUpdate(); });
 }
 
 void WidgetSettingsActivity::editNote() {

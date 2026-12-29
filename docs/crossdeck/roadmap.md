@@ -94,9 +94,8 @@ In the order they are meant to be built.
 6. **Offline maps**, an app that shows a map pack made on a computer, as Encyclopedia
    does with Wikipedia. The packs come from OpenStreetMap's data, not from its tile
    servers, which do not allow offline downloads.
-7. **Themes for the Bookshelf home screen**: Simple (as now), Dark Wood and Light Wood.
-   The screen has black, white and a few grays, so the wood is grain drawn in dots, our
-   own art. It must not make Home slower on the X4 and X3.
+7. **Themes for the Bookshelf home screen**: Simple, Dark Wood and Light Wood. Built
+   ([guide](home-screens.md#the-bookshelf-home)). Next: better pictures of wood.
 
 Also: offer TTF and OTF fonts larger than 18 pt on the X4 Pro.
 

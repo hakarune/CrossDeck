@@ -86,7 +86,9 @@ void BookshelfHomeActivity::onEnter() {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int top = metrics.homeTopPadding;
   const int bottom = std::min(content.y + content.height, renderer.getScreenHeight() - metrics.buttonHintsHeight);
-  layout = shelfviews::layout(renderer, readingviews::Box{content.x, top, content.width, bottom - top});
+  layout = shelfviews::layout(
+      renderer, readingviews::Box{content.x, top, content.width, bottom - top},
+      static_cast<shelfviews::Look>(std::min<int>(SETTINGS.shelfLook, CrossPointSettings::SHELF_LOOK_COUNT - 1)));
   loadCard();
   collections.load();
   prepareShelves(false);
@@ -768,6 +770,7 @@ bool BookshelfHomeActivity::makeNextCover() {
 void BookshelfHomeActivity::drawScreen() {
   const auto& metrics = UITheme::getInstance().getMetrics();
   renderer.clearScreen();
+  shelfviews::drawWood(renderer, layout, SETTINGS.screenInverted != 0);
   // Home is the bottom of the stack: no back button in its header.
   GUI.drawHeader(renderer,
                  Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.homeTopPadding - metrics.topPadding},
@@ -789,7 +792,7 @@ void BookshelfHomeActivity::drawScreen() {
                                                  : tr(STR_SHELF_NO_COLLECTIONS));
   }
   for (size_t i = 0; i < labels.size(); ++i) {
-    shelfviews::drawPlank(renderer, layout.plank(static_cast<int>(i)), labels[i], counts[i]);
+    shelfviews::drawPlank(renderer, layout, static_cast<int>(i), labels[i], counts[i]);
   }
   for (size_t i = 0; i < books.size(); ++i) {
     shelfviews::Book& book = books[i];
@@ -797,6 +800,8 @@ void BookshelfHomeActivity::drawScreen() {
     if (lifted) book.box.y -= shelfviews::LIFT;
     if (book.facing) {
       const Rect rect{book.box.x, book.box.y, book.box.w, book.box.h};
+      // A cover draws only its dark dots, and wood would show between them.
+      renderer.fillRect(rect.x, rect.y, rect.width, rect.height, false);
       const bool hasCover = !shown[i].coverWanted && homecover::draw(renderer, shown[i].cover, rect);
       shelfviews::drawFacing(renderer, book, hasCover);
     } else {

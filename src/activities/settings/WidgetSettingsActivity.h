@@ -37,7 +37,6 @@ class WidgetSettingsActivity final : public UiListActivity {
   bool drawn = false;
   OptionPopup optionPopup;
   std::vector<sleepwidgets::Widget> offered;
-  std::vector<std::string> pictures;
   std::vector<std::string> shelves;
   std::string values[ROW_COUNT];
   freeink::ui::ListItem items[ROW_COUNT]{};

@@ -71,7 +71,8 @@ their battery lasts so long, and nothing can wake them to move a clock on. They 
 offer the widget.
 
 - The X4 Pro wakes about every 5 minutes, or every minute while it charges, changes only
-  the clock and sleeps again. That takes about two seconds.
+  the clock and sleeps again. That takes about two seconds. It never shows a minute
+  before its time; between two wakes it is up to about 5 minutes behind.
 - Once an hour the screen gets a cleaning refresh, and on a new day every widget is
   drawn again.
 - At 10 % battery or less, away from a charger, the clock stops and only the date is

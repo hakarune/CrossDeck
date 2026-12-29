@@ -281,6 +281,7 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
 
 - **Home Widgets**: Puts the "Widgets" Home together: its layout, what is in each place, the collection on the shelf, your picture and your note; see [Widgets](docs/crossdeck/widgets.md#on-home)
 - **Bookshelf Shelves**: Arrange the Bookshelf by "Author" (default), "Series" or "Folder".
+- **Bookshelf Theme**: "Simple" (default), "Dark Wood" or "Light Wood". The wood ones put the books in a bookcase, with each shelf's name on its board.
 
 - **Library View**: Show the Library as a "List" (default) or as "Covers".
 

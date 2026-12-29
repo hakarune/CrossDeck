@@ -13,6 +13,7 @@
 #include <esp_sleep.h>
 
 #include <algorithm>
+#include <cstring>
 
 #include "CrossPointSettings.h"
 #include "activities/home/WidgetContent.h"
@@ -23,12 +24,8 @@ using sleepwidgets::Widget;
 namespace {
 constexpr char FRAME_PATH[] = "/.crosspoint/widgets_frame.bin";
 constexpr const char* PICTURE_FOLDERS[] = {"/.sleep", "/sleep"};
-constexpr size_t MAX_PICTURES = 60;
 constexpr int64_t TICK_SECONDS = 5 * 60;
 constexpr int64_t CHARGING_TICK_SECONDS = 60;
-// The sleep timer runs a few percent fast or slow, so a wake this much early
-// already shows the minute it was meant for.
-constexpr int64_t EARLY_SECONDS = 20;
 constexpr uint16_t LOW_BATTERY_PERCENT = 10;
 
 // What the sleeping screen shows, across the sleep. Not initialized on a cold boot, hence the mark.
@@ -40,7 +37,7 @@ bool clockPlaced() { return widgetcontent::forSleep().has(Widget::Clock); }
 
 int64_t minuteToShow() {
   const int64_t now = readingSessionLog::clockNow();
-  return now > 0 ? (now + EARLY_SECONDS) / 60 * 60 : 0;
+  return now > 0 ? now / 60 * 60 : 0;
 }
 
 bool batteryAllowsTicks() {
@@ -94,23 +91,23 @@ bool widgetsleep::writeNote(const std::string& note) {
   return ok;
 }
 
-std::vector<std::string> widgetsleep::pictures() {
-  std::vector<std::string> found;
-  char name[128];
+void widgetsleep::forEachPicture(const std::function<bool(const char* folder, const char* name)>& use) {
+  constexpr size_t NAME_SIZE = sizeof(SETTINGS.widgetPicture);
+  const auto name = makeUniqueNoThrow<char[]>(NAME_SIZE);
+  if (!name) return;
   for (const char* folder : PICTURE_FOLDERS) {
     if (!Storage.exists(folder)) continue;
     auto dir = Storage.open(folder);
     if (!dir || !dir.isDirectory()) continue;
-    for (auto file = dir.openNextFile(); file && found.size() < MAX_PICTURES; file = dir.openNextFile()) {
+    for (auto file = dir.openNextFile(); file; file = dir.openNextFile()) {
       if (file.isDirectory()) continue;
-      file.getName(name, sizeof(name));
-      if (name[0] == '\0' || name[0] == '.' || !FsHelpers::hasBmpExtension(name)) continue;
-      const std::string path = std::string(folder) + "/" + name;
-      if (path.size() < sizeof(SETTINGS.widgetPicture)) found.push_back(path);
+      name[0] = '\0';
+      file.getName(name.get(), NAME_SIZE);
+      if (name[0] == '\0' || name[0] == '.' || !FsHelpers::hasBmpExtension(name.get())) continue;
+      if (strlen(folder) + 1 + strlen(name.get()) >= NAME_SIZE) continue;
+      if (!use(folder, name.get())) return;
     }
   }
-  std::sort(found.begin(), found.end());
-  return found;
 }
 
 void widgetsleep::draw(GfxRenderer& renderer) { drawAt(renderer, minuteToShow(), clockSupported()); }
@@ -157,8 +154,8 @@ uint64_t widgetsleep::microsUntilTick() {
   if (shownMagic != SHOWN_MAGIC || !clockSupported()) return 0;
   const int64_t step = gpio.isUsbConnected() ? CHARGING_TICK_SECONDS : TICK_SECONDS;
   const int64_t now = readingSessionLog::clockNow();
-  int64_t due = (shownTime / step + 1) * step;
-  while (due < now + 2) due += step;
-  // A clock that was set back must not stop the ticks for long.
-  return static_cast<uint64_t>(std::min(due - now, step + EARLY_SECONDS)) * 1000000ULL;
+  const int64_t wait = (now / step + 1) * step - now;
+  // The sleep timer runs a few percent fast or slow. Waking a little late is fine;
+  // waking early would find the old minute and have to sleep once more.
+  return static_cast<uint64_t>(wait + wait / 20 + 1) * 1000000ULL;
 }

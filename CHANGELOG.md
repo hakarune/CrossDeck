@@ -3,6 +3,16 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
+## Not released yet
+
+- **Themes for the Bookshelf**: Simple, Dark Wood and Light Wood, under Settings,
+  Display, Bookshelf Theme. In the wood ones the books stand in a bookcase, with the
+  name of the shelf on its board.
+- The clock widget no longer shows the next minute up to 20 seconds early on the sleep
+  screen, and the small clock in the corner no longer falls a minute behind it on Home.
+- The Picture widget lists every picture in the sleep folders, on a page of its own. It
+  showed 60 at most, and none with a long name. Shuffle draws from all of them too.
+
 ## 1.7.0 (2026-12-29)
 
 - **A Home screen of widgets**, as a fourth choice: Settings, Display, Home Screen,
