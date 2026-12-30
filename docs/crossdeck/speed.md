@@ -230,3 +230,26 @@ The panel's own refresh is most of what is left: about 485 ms of a turn on the X
   when something other than a page of text comes next.
 - **Turning, X4.** Part of the grey picture is drawn while the first refresh runs, and
   greys are skipped when another turn is already waiting.
+
+## After 1.9.0: typing, menus and Home
+
+Measured in the same way, in the emulator. A real reader has not been measured yet, and the
+emulator cannot press with two fingers at once: that part is covered by
+`test/typing_touch/` only.
+
+| X4 Pro | 1.9.0 | now |
+| --- | --- | --- |
+| Buttons for selected text | 1328 ms | 557 ms |
+| From Recent to Home while covers are being made | three refreshes, 1957 ms | one, 1099 ms |
+| Open the menu | 570 ms | 567 ms |
+| One letter on the keyboard | 577 ms | 577 ms |
+| "thequickbrownfox" typed fast | letters missing | all there |
+
+On the X4 a step in a menu or on Home takes about 400 ms, before and now.
+
+- **What is left is the panel.** Of a menu step, 7 to 40 ms are CrossDeck's work. The rest
+  is the refresh: about 560 ms on the X4 Pro and 380 ms on the X4. Only Turbo shortens it,
+  beyond what the panel is rated for, so it stays a choice.
+- **Typing** does not wait for the refresh: letters typed meanwhile show with the next one.
+- **Starting up** shows the logo with a cleaning refresh (1.3 s) that also clears what was
+  on the screen. Home follows at about 3.8 s. Waking from sleep skips the logo.

@@ -61,11 +61,7 @@ void ReadingHomeActivity::openMenu() {
   }
   menu.show(StrId::STR_HOME_MENU, std::move(labels), current, [this](const int index) {
     menuItem = menuEntries[index];
-    if (menuItem == HomeMenuItem::READING_STATS) {
-      openStats(0);
-    } else {
-      homemenu::open(menuItem);
-    }
+    homemenu::open(menuItem);
   });
   requestUpdate();
 }

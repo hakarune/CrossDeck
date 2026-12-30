@@ -189,7 +189,7 @@ features are at the top. What is known to be wrong is in [status.md](status.md).
   row and still builds.
 - Store: test with the built-in catalog, or with a catalog JSON on the
   card (links and package URLs may be card paths such as `/catalog.json`) or
-  a local web server. Add a catalog link (on the device under Home -> Store ->
+  a local web server. Add a catalog link (on the device under Home -> Tools -> Store ->
   Catalogs -> Add Catalog, or on the web Store tab), open it, check Browse
   shows its apps, try the tabs and the page bar, and install one. Check an update when
   a newer catalog version is present, update all, and remove an app (confirm

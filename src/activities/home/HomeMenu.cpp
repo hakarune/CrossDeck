@@ -4,8 +4,6 @@
 #include <I18n.h>
 #include <Logging.h>
 
-#include "CrossPointSettings.h"
-#include "OpdsServerStore.h"
 #include "store/AppStoreCore.h"
 #include "store/AppStorePackage.h"
 
@@ -37,13 +35,7 @@ std::vector<HomeMenuItem> homemenu::menuItems(const Shelves& shelves) {
   if (shelves.games) items.push_back(HomeMenuItem::SHELF_GAMES);
   if (shelves.apps) items.push_back(HomeMenuItem::SHELF_APPS);
   if (shelves.kids) items.push_back(HomeMenuItem::SHELF_KIDS);
-  items.push_back(HomeMenuItem::STORE);
-  if (SETTINGS.pluginsEnabled) items.push_back(HomeMenuItem::PLUGINS);
-  if (OPDS_STORE.hasServers()) items.push_back(HomeMenuItem::OPDS_BROWSER);
-  items.push_back(HomeMenuItem::FILE_TRANSFER);
   items.push_back(HomeMenuItem::TOOLS);
-  items.push_back(HomeMenuItem::NOTES);
-  items.push_back(HomeMenuItem::READING_STATS);
   items.push_back(HomeMenuItem::SETTINGS_MENU);
   return items;
 }
@@ -58,8 +50,6 @@ const char* homemenu::label(const HomeMenuItem item) {
       return tr(STR_PLUGINS);
     case HomeMenuItem::OPDS_BROWSER:
       return tr(STR_OPDS_BROWSER);
-    case HomeMenuItem::STORE:
-      return tr(STR_STORE);
     case HomeMenuItem::SHELF_GAMES:
       return tr(STR_STORE_SHELF_GAMES);
     case HomeMenuItem::SHELF_APPS:
@@ -70,10 +60,6 @@ const char* homemenu::label(const HomeMenuItem item) {
       return tr(STR_FILE_TRANSFER);
     case HomeMenuItem::TOOLS:
       return tr(STR_STORE_TOOLS);
-    case HomeMenuItem::NOTES:
-      return tr(STR_NOTES);
-    case HomeMenuItem::READING_STATS:
-      return tr(STR_READING_STATS);
     case HomeMenuItem::SETTINGS_MENU:
       return tr(STR_SETTINGS_TITLE);
     case HomeMenuItem::NONE:
@@ -96,9 +82,6 @@ void homemenu::open(const HomeMenuItem item) {
     case HomeMenuItem::OPDS_BROWSER:
       activityManager.goToBrowser();
       break;
-    case HomeMenuItem::STORE:
-      activityManager.goToStore();
-      break;
     case HomeMenuItem::SHELF_GAMES:
       activityManager.goToShelf("game", tr(STR_STORE_SHELF_GAMES));
       break;
@@ -117,10 +100,6 @@ void homemenu::open(const HomeMenuItem item) {
     case HomeMenuItem::SETTINGS_MENU:
       activityManager.goToSettings();
       break;
-    case HomeMenuItem::NOTES:
-      activityManager.goToNotes();
-      break;
-    case HomeMenuItem::READING_STATS:  // opens over Home, which has to do it
     case HomeMenuItem::NONE:
       break;
   }

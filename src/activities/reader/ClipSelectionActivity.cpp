@@ -21,6 +21,7 @@
 #include "clippings/SelectionGeometry.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
+#include "util/QuickRefresh.h"
 #include "util/WordSelectionInput.h"
 
 using Input = WordSelectionInput;
@@ -804,6 +805,7 @@ bool ClipSelectionActivity::renderIncremental() {
       tr(STR_BACK), rangeStart < 0 ? tr(STR_SELECT) : (isLookup() ? tr(STR_LOOKUP) : tr(STR_DONE)), tr(STR_DIR_LEFT),
       tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  const QuickRefreshScope quick;
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   lastRenderedSelected = selected;
   lastRenderedRangeStart = rangeStart;
@@ -864,6 +866,7 @@ void ClipSelectionActivity::render(RenderLock&&) {
       tr(STR_BACK), rangeStart < 0 ? tr(STR_SELECT) : (isLookup() ? tr(STR_LOOKUP) : tr(STR_DONE)), tr(STR_DIR_LEFT),
       tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  const QuickRefreshScope quick;
   renderer.displayBuffer();
 
   lastRenderedPageOffset = currentPageOffset;

@@ -333,6 +333,21 @@ bool MappedInputManager::isScreenTouchHeld(int& x, int& y) const {
   return true;
 }
 
+bool MappedInputManager::tracksFingers() const { return gpio.tracksTouchFingers(); }
+
+int MappedInputManager::screenFingers(TypingTouch::Finger (&fingers)[TypingTouch::MAX_FINGERS]) const {
+#if FREEINK_CAP_TOUCH && FREEINK_CAP_FRONTLIGHT
+  if (touchView != TouchView::Live) return -1;
+#endif
+  HalGPIO::TouchFinger raw[TypingTouch::MAX_FINGERS];
+  const uint8_t count = gpio.touchFingers(raw, TypingTouch::MAX_FINGERS);
+  for (uint8_t i = 0; i < count; ++i) {
+    fingers[i].id = raw[i].id;
+    renderer.tapToLogical(raw[i].nx, raw[i].ny, fingers[i].x, fingers[i].y);
+  }
+  return count;
+}
+
 bool MappedInputManager::wasScreenTouchReleased() const {
 #if FREEINK_CAP_TOUCH && FREEINK_CAP_FRONTLIGHT
   if (touchView != TouchView::Live) return touchView == TouchView::Released;

@@ -45,7 +45,7 @@ own.
 | File | What CrossDeck changes |
 | --- | --- |
 | `src/activities/ActivityManager.cpp`, `src/activities/ActivityManager.h` | picks the chosen Home; opens the store, shelves, tools, apps and the Bluetooth transfer; app hooks when a book ends; opens all notes; keeps a Bluetooth remote connected from screen to screen |
-| `src/activities/home/HomeActivity.cpp`, `src/activities/home/HomeActivity.h` | Store, Games, Apps, Kids, Tools and Notes entries; a menu that always fits; Kids Home is a screen of the store's, not this one; shared parts opened to the two new Homes |
+| `src/activities/home/HomeActivity.cpp`, `src/activities/home/HomeActivity.h` | Games, Apps, Kids and Tools entries, and the less used ones moved into Tools; a menu that always fits; Kids Home is a screen of the store's, not this one; shared parts opened to the two new Homes |
 | `src/components/themes/BaseTheme.cpp`, `src/components/themes/BaseTheme.h`, `src/components/themes/lyra/LyraTheme.cpp`, `src/components/themes/roundedraff/RoundedRaffTheme.cpp`, `src/components/themes/roundedraff/RoundedRaffTheme.h` | `menuLayout`: Home's rows move closer together, then go in pages, when there are many; the status bar has the time left in the chapter |
 | `src/activities/network/NetworkModeSelectionActivity.cpp`, `src/activities/network/NetworkModeSelectionActivity.h`, `src/activities/network/CrossPointWebServerActivity.cpp` | File Transfer has a Bluetooth row |
 | `src/SilentRestart.h` | the restart on the way into the Bluetooth transfer (in `src/main.cpp`) |
@@ -54,7 +54,7 @@ own.
 | `src/activities/reader/EpubReaderMenuActivity.cpp` | Notes in place of Bookmarks and View Clippings |
 | `src/activities/reader/EndOfBookOptions.cpp`, `src/activities/reader/EndOfBookOptions.h` | the end of a book: cover, reading time, highlights, medal, next in the series |
 | `src/activities/reader/ReaderSession.cpp`, `src/activities/reader/ReaderSession.h`, `src/activities/ActivityResult.h` | how much of the book was read page by page; a note as the answer of a selection |
-| `src/activities/reader/ClipSelectionActivity.cpp`, `src/activities/reader/ClipSelectionActivity.h`, `src/ClippingStore.cpp`, `src/ClippingStore.h`, `src/clippings/ClippingsManager.cpp`, `src/clippings/ClippingsManager.h` | notes on highlights, and in `My Clippings.txt` |
+| `src/activities/reader/ClipSelectionActivity.cpp`, `src/activities/reader/ClipSelectionActivity.h`, `src/ClippingStore.cpp`, `src/ClippingStore.h`, `src/clippings/ClippingsManager.cpp`, `src/clippings/ClippingsManager.h` | notes on highlights, and in `My Clippings.txt`; the quick refresh |
 | `test/clipping_store/CMakeLists.txt`, `test/clipping_store/ClippingStoreTest.cpp`, `test/reader_session/ReaderSessionTest.cpp` | tests for them |
 | `lib/PngToBmpConverter/PngToBmpConverter.cpp`, `test/png_to_bmp/PngToBmpTest.cpp` | see-through parts of a PNG are white |
 | `src/activities/reader/ReaderActivity.cpp`, `src/activities/reader/ReaderActivity.h`, `src/activities/reader/ReaderUtils.h`, `src/activities/reader/XtcReaderActivity.cpp` | refresh modes; the end-of-book hook; page turns stay a remote's job in a book; looks for a book that was moved; what the end of a book shows |
@@ -78,7 +78,9 @@ own.
 | `src/sync/ReadingSessionLog.cpp`, `src/sync/ReadingSessionLog.h` | tells the reading stats when a session was logged |
 | `src/util/PluginEvents.cpp`, `src/util/PluginEvents.h` | events can start apps; the `reader.end` event |
 | `src/util/PluginLocations.cpp`, `src/util/PluginLocations.h` | notices apps in plugin folders, and keeps them off the Plugins screen |
-| `src/MappedInputManager.cpp`, `src/MappedInputManager.h` | input times for the timing log (only with `CROSSDECK_TIMING`); a Bluetooth remote's buttons outside a book |
+| `src/MappedInputManager.cpp`, `src/MappedInputManager.h` | input times for the timing log (only with `CROSSDECK_TIMING`); a Bluetooth remote's buttons outside a book; each finger for the keyboard |
+| `lib/hal/HalGPIO.cpp`, `lib/hal/HalGPIO.h` | each finger on the X4 Pro's screen, for the keyboard |
+| `src/activities/reader/DictionaryWordSelectActivity.cpp`, `src/activities/reader/EpubReaderFootnoteSelectActivity.cpp` | the quick refresh over a book page (`src/util/QuickRefresh.h`) |
 | `src/main.cpp` | the refresh mode, its shortcut (hold Left and Right) and Turbo off at every start; the restart into the Bluetooth transfer; hands a Bluetooth remote's buttons and keys to the screen in front; the wake that moves the widgets' clock on |
 | `lib/GfxRenderer/GfxRenderer.cpp`, `lib/GfxRenderer/GfxRenderer.h` | refresh modes; the paired gray pass on every board |
 | `lib/hal/HalPowerManager.cpp`, `lib/hal/HalPowerManager.h` | sleep that also ends after a set time, for the widgets' clock |
@@ -89,12 +91,12 @@ own.
 | `test/test_page_prerender_invalidation.py` | knows the refresh modes |
 | `lib/BlePageTurner/include/BlePageTurner.h`, `lib/BlePageTurner/src/NoRadio.cpp`, `lib/BlePageTurner/src/RadioPolicy.h`, `lib/BlePageTurner/src/RadioPort.h`, `lib/BlePageTurner/src/Runtime.cpp`, `lib/BlePageTurner/src/SdkRadio.cpp` | remotes, keyboards and gamepads work outside a book on readers with PSRAM |
 | `src/activities/Activity.h`, `src/activities/reader/EpubReaderMenuActivity.h`, `src/activities/settings/BleSettingsActivity.h`, `src/activities/settings/SdFirmwareUpdateActivity.h`, `src/activities/network/UsbDriveActivity.h`, `src/activities/boot_sleep/SleepActivity.h` | each screen says what a Bluetooth remote does on it |
-| `src/activities/util/KeyboardEntryActivity.cpp`, `src/activities/util/KeyboardEntryActivity.h` | a Bluetooth keyboard types; the selected key shows on touch screens once a remote is used |
+| `src/activities/util/KeyboardEntryActivity.cpp`, `src/activities/util/KeyboardEntryActivity.h` | a Bluetooth keyboard types; the selected key shows on touch screens once a remote is used; every finger types for itself (`src/util/TypingTouch.h`) |
 | `test/CMakeLists.txt` | adds CrossDeck's tests |
 | `lib/Epub/Epub.cpp`, `lib/Epub/Epub.h`, `lib/Epub/Epub/Page.cpp`, `lib/Epub/Epub/Page.h`, `lib/Epub/Epub/Section.cpp`, `lib/Epub/Epub/Section.h`, `lib/Epub/Epub/blocks/ImageBlock.cpp`, `lib/Epub/Epub/blocks/ImageBlock.h`, `lib/Epub/Epub/parsers/ChapterHtmlSlimParser.cpp`, `lib/Epub/Epub/parsers/ChapterHtmlSlimParser.h` | books open sooner: styles are read when a chapter needs them, and the next chapter and its pictures are prepared while this one is read. Also a fix taken one by one |
 | `lib/FsHelpers/FsHelpers.cpp`, `lib/FsHelpers/FsHelpers.h`, `src/components/UITheme.cpp`, `test/fs_helpers/FsHelpersTest.cpp` | MOBI and AZW3 files are books |
 | `src/util/Timezones.cpp`, `scripts/patch_pngdec.py`, `docs/file-formats.md` | fixes taken one by one |
-| `test/chapter_html_slim_parser/ChapterHtmlSlimParserTest.cpp`, `test/chapter_html_slim_parser/ParserLinkStubs.cpp`, `test/image_cache_replay/ImageCacheReplayTest.cpp`, `test/image_cache_replay/stubs/GfxRenderer.h`, `test/test_clipping_selection_text.py` | tests for the above and for search |
+| `test/chapter_html_slim_parser/ChapterHtmlSlimParserTest.cpp`, `test/chapter_html_slim_parser/ParserLinkStubs.cpp`, `test/image_cache_replay/ImageCacheReplayTest.cpp`, `test/image_cache_replay/stubs/GfxRenderer.h`, `test/test_clipping_selection_text.py`, `test/test_wifi_prompts.py` | tests for the above and for search |
 | `test/test_text_settings_layout.py` | knows CrossDeck's place at the end of a tab row, and that a list's scroll bar ends with its last row |
 | `test/plugin_manifest_classification/PluginManifestClassificationTest.cpp` | apps are not plugins |
 | `lib/BlePageTurner/test/CMakeLists.txt`, `lib/BlePageTurner/test/Fakes.cpp`, `lib/BlePageTurner/test/Fakes.h`, `lib/BlePageTurner/test/SourceContractTest.cpp`, `test/test_remote_button_input.py` | tests for remotes outside a book |
@@ -102,7 +104,7 @@ own.
 | `scripts/build_release_license.py`, `LICENSE`, `licenses/README.md` | GPL-3.0-or-later for the whole, with CrossPoint's MIT notice kept |
 | `README.md` | CrossDeck's own. CrossPoint's is kept as `docs/crosspoint/README.md` |
 | `USER_GUIDE.md`, `scripts/generate_userguide_epub.py` | the guide to CrossDeck: its name, the home screens, the Library's folders, LocalSend, Bluetooth, the store, the card. The rest is CrossPoint's text |
-| `docs/webserver.md`, `docs/controls.md`, `docs/plugin-events.md` | what CrossDeck adds there |
+| `docs/webserver.md`, `docs/controls.md`, `docs/plugin-events.md`, `docs/sd-plugins.md` | what CrossDeck adds there, and where it is in the menus |
 | `docs/sd-card-fonts.md` | steps for your own font on each reader |
 | `docs/contributing/README.md`, `docs/contributing/architecture.md`, `docs/contributing/development-workflow.md` | links to the moved pages, and to CrossDeck's own |
 | `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/release_candidate.yml` | release files named `crossdeck-*`, numbered by `[crossdeck] version` |
@@ -140,6 +142,7 @@ No feature of CrossPoint's is removed.
 | `src/util/LibraryIndexing.cpp`, `src/util/LibraryIndexing.h` | the Library's index as the settings ask for it; finds a moved book |
 | `src/activities/reader/BookSearchActivity.cpp`, `src/activities/reader/BookSearchActivity.h`, `src/util/ChapterTextSearch.cpp`, `src/util/ChapterTextSearch.h`, `src/util/TextMatcher.cpp`, `src/util/TextMatcher.h` | search in a book |
 | `src/util/RefreshModePolicy.h` | what each refresh mode means |
+| `src/util/TypingTouch.h`, `test/typing_touch/`, `src/util/QuickRefresh.h` | typing with several fingers, and its test; the page-turn refresh for menus over a book |
 | `lib/BlePageTurner/src/ScreenKeys.h`, `src/util/RemotePadInput.h`, `src/util/RemoteUse.h`, `src/platform/WifiRadioGuard.cpp`, `src/platform/WifiRadioGuard.h` | Bluetooth remotes outside a book: which button is which, and the radio stopping before Wi-Fi starts |
 | `lib/hal/TimingLog.h` | the timing log |
 | `src/images/CrossDeckLogo120.h`, `src/images/CrossDeckLogo120.png` | the logo on the boot and sleep screens |
@@ -168,11 +171,12 @@ Left out: `8a55ff86` and `a61c79d9` (the Metalio E-Ink 4 Plus, for later) and
 
 ## Merging from CrossPoint
 
-Since CrossPoint's commit `a7821a29`, `develop` contains Dessen. **Do not fetch or
-merge `develop`**, or anything else that comes after that commit. Take what a reader
-gains from, one commit at a time:
+Since CrossPoint's commit `a7821a29`, `develop` contains Dessen, which has no licence.
+It may be read ([clean-room.md](clean-room.md)), but **do not merge `develop`**, or
+anything else that comes after that commit. Take what a reader gains from, one commit at
+a time:
 
-1. List what is new without fetching it, titles first and then file names:
+1. List what is new, titles first and then file names:
 
    ```sh
    gh api repos/crosspoint-reader/crosspoint-reader/compare/BASE...develop --jq '.commits[] | .sha[0:8] + " " + (.commit.message | split("\n")[0])'
@@ -180,7 +184,7 @@ gains from, one commit at a time:
    ```
 
    Leave a commit alone when its title or one of its files says `dessen`, or when it
-   shares a file with `a7821a29`: its patch would show some of that code.
+   shares a file with `a7821a29`: its patch could bring some of that code along.
 2. On a branch from `main`, get the patch of each commit worth having and apply it:
 
    ```sh

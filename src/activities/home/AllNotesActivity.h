@@ -12,8 +12,6 @@ class AllNotesActivity final : public UiListActivity {
   AllNotesActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
   void onEnter() override;
 
-  // Whether anything was ever marked: cheap, for the menus of Home.
-  static bool any();
 
  private:
   struct Book {

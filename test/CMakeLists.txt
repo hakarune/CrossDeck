@@ -145,6 +145,7 @@ add_subdirectory(ble_chapter_build_gate)
 add_subdirectory(ble_remote_turn_gate)
 add_subdirectory(remote_pad)
 add_subdirectory(queued_turns)
+add_subdirectory(typing_touch)
 
 add_subdirectory(${REPO_ROOT}/lib/BlePageTurner/test BlePageTurnerTests)
 

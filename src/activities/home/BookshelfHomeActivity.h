@@ -91,7 +91,6 @@ class BookshelfHomeActivity final : public Activity {
   void deleteCollection();
   void jumpMenu();
   void openMenu();
-  void openStats();
   void step(int by);
 
   bool makeNextCover();

@@ -310,7 +310,7 @@ class KidsHomeActivity final : public ShelfActivity {
   void drawFooter() override;
 };
 
-// Second Home page for tools most people use rarely.
+// Second page of Home's menu: the store, notes, stats, and the ways books get on the reader.
 class ToolsActivity final : public StoreListActivity {
  public:
   explicit ToolsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);

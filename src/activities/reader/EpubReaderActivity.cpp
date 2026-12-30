@@ -76,6 +76,7 @@
 #include "sync/SyncEngine.h"
 #include "util/BookmarkUtil.h"
 #include "util/ButtonNavigator.h"
+#include "util/QuickRefresh.h"
 #include "util/ScreenshotUtil.h"
 
 namespace {
@@ -3439,6 +3440,7 @@ void EpubReaderActivity::discardOverlayPage() {
 // the chrome answers taps and buttons the moment it is visible instead of only
 // after a blocking displayBuffer() returns. Caller must hold the RenderLock.
 void EpubReaderActivity::pushOverlayRefresh() {
+  const QuickRefreshScope quick;
   if (renderer.supportsAsyncRefresh()) {
     renderer.displayBufferAsync(HalDisplay::FAST_REFRESH);
     overlayRefreshPending = true;
@@ -4031,6 +4033,7 @@ void EpubReaderActivity::activateMoreRow(int row) {
       {
         RenderLock lock;  // the render task shares the framebuffer
         renderOverlay();
+        const QuickRefreshScope quick;
         renderer.displayBuffer(HalDisplay::FAST_REFRESH);
       }
       return;

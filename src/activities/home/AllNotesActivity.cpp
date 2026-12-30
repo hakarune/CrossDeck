@@ -50,10 +50,6 @@ std::string count(const size_t number, const StrId one, const StrId many) {
 AllNotesActivity::AllNotesActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
     : UiListActivity("AllNotes", renderer, mappedInput) {}
 
-bool AllNotesActivity::any() {
-  return Storage.exists(ClippingStore::STORE_DIR) || Storage.exists("/.crosspoint/bookmarks");
-}
-
 void AllNotesActivity::onEnter() {
   UiListActivity::onEnter();
   {
@@ -197,4 +193,4 @@ void AllNotesActivity::activateIndex(const int index) {
   });
 }
 
-void AllNotesActivity::onBackButton() { activityManager.goHome(HomeMenuItem::NOTES); }
+void AllNotesActivity::onBackButton() { activityManager.goToTools(); }

@@ -135,6 +135,16 @@ class HalGPIO {
   bool wasTouchReleased() const;
   bool isTouchTapCandidate(float& nx, float& ny, unsigned long& heldMs) const;
   bool isTouchHeldAt(float& nx, float& ny) const;
+  // Every finger on the screen in the last controller frame, for a keyboard that
+  // two thumbs share. `id` stays with its finger until it lifts. Only where the
+  // controller tells fingers apart (tracksTouchFingers()).
+  struct TouchFinger {
+    uint8_t id;
+    float nx;
+    float ny;
+  };
+  bool tracksTouchFingers() const;
+  uint8_t touchFingers(TouchFinger* fingers, uint8_t capacity) const;
   // One-shot long-press, fired by the SDK classifier while the finger is still
   // down (stationary contact held past its threshold). Position = touch-down
   // point. Callers that act on it should suppressTouchContact() so the lift

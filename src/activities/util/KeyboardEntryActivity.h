@@ -9,6 +9,7 @@
 
 #include "activities/Activity.h"
 #include "util/ButtonNavigator.h"
+#include "util/TypingTouch.h"
 
 enum class InputType { Text, Password, Url };
 
@@ -88,6 +89,10 @@ class KeyboardEntryActivity : public Activity {
   // Tap/hold routing (threshold long-press, release swallow, slide re-arm)
   // lives in the SDK; loop() feeds it the level-triggered touch state.
   freeink::ui::TouchHoldRouter touchRouter;
+  // Used instead where the panel tells fingers apart, for typing with two thumbs.
+  TypingTouch typing;
+  // Presses since the last pass. True when a finger is on the screen.
+  bool typeWithFingers();
 
   // loop() runs on the main task while render() rebuilds the interaction
   // table on the render task; render() opts `interactions` into the SDK's
@@ -144,7 +149,7 @@ class KeyboardEntryActivity : public Activity {
 
   static constexpr uint16_t LONG_PRESS_MS = 500;
   static constexpr uint16_t DEL_LONG_PRESS_MS = 1500;
-  static constexpr uint16_t TOUCH_LONG_PRESS_MS = 350;
+  static constexpr uint16_t TOUCH_LONG_PRESS_MS = 500;
   static constexpr uint16_t TOUCH_DEL_LONG_PRESS_MS = 900;
 
   // App-specific key id: toggles the URL snippet panel (URL fields only).

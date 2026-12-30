@@ -101,7 +101,7 @@ with it.
 
 ## On the device
 
-**Home, Store**:
+**Home, Tools, Store**:
 
 - **Catalogs**: the list of catalog links. Add one by typing it on the
   keyboard, or from the web page (below). Each can be removed.
@@ -218,6 +218,6 @@ well, listing only entries that contain an `app.bin`.
 - **Package size.** A download stops as soon as the server's announced length
   differs from the catalog's `size` or more bytes than `size` arrive, and the
   temporary file is deleted; the SHA-256 and exact size are checked after.
-- **Limitation of the cover grid Home theme.** Shelves, Store and Tools are
-  rows in the standard Home menu. The Cover Grid theme keeps its five existing
+- **Limitation of the cover grid Home theme.** Shelves and Tools, which has
+  the Store, are rows in the standard Home menu. The Cover Grid theme keeps its five existing
   tabs and does not show those rows.

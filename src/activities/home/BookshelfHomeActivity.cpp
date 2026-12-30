@@ -15,7 +15,6 @@
 #include "HapticFeedback.h"
 #include "HomeCover.h"
 #include "HomeMenu.h"
-#include "ReadingStatsActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
@@ -582,22 +581,9 @@ void BookshelfHomeActivity::openMenu() {
   }
   popup.show(StrId::STR_HOME_MENU, std::move(names), at, [this](const int choice) {
     menuItem = menuEntries[choice];
-    if (menuItem == HomeMenuItem::READING_STATS) {
-      openStats();
-    } else {
-      homemenu::open(menuItem);
-    }
+    homemenu::open(menuItem);
   });
   requestUpdate();
-}
-
-void BookshelfHomeActivity::openStats() {
-  auto stats = makeUniqueNoThrow<ReadingStatsActivity>(renderer, mappedInput, 0);
-  if (!stats) {
-    LOG_ERR("SHELF", "OOM: reading stats screen");
-    return;
-  }
-  startActivityForResult(std::move(stats), [this](const ActivityResult&) { requestUpdate(); });
 }
 
 void BookshelfHomeActivity::activate(const Spot to) {
@@ -756,7 +742,10 @@ bool BookshelfHomeActivity::makeNextCover() {
     ++left;
     if (!next) next = &entry;
   }
-  if (left == 0) return true;
+  if (left == 0) {  // the tab or page changed since the loop asked: it is drawn already
+    coversWanted.store(false);
+    return false;
+  }
   if (currentCoverWanted) {
     currentCoverWanted = false;
     homecover::make(current.path, layout.cardCover.h);

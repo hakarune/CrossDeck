@@ -10,16 +10,18 @@
 #define CROSSDECK_TIMING 0
 #endif
 
-namespace crossdeck_timing {
-
-enum class Input : uint8_t { Button, Touch, Home };
-
 #if CROSSDECK_TIMING
 #include <Arduino.h>
 #include <Logging.h>
 
 #include <atomic>
+#endif
 
+namespace crossdeck_timing {
+
+enum class Input : uint8_t { Button, Touch, Home };
+
+#if CROSSDECK_TIMING
 // Header-only so the HAL and the input manager need no link-time dependency.
 // Timing state is written by the main loop task (input) and the render task
 // (refresh); the fields are atomics rather than a lock because a lock in this

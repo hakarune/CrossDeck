@@ -19,8 +19,8 @@ Kids shelf with Settings after the apps, and Back does nothing there.
 - **Keep Reading** opens the book. So does a tap on the cover or its title, and
   Back on readers with buttons. Without a book the button opens the Library.
 - The menu button beside it leads to the Library, files, the Games, Apps and
-  Kids shelves, the Store, plugins, OPDS, File Transfer, Tools, Reading Stats
-  and Settings.
+  Kids shelves, Tools and Settings. Tools has the Store, Notes, Reading Stats, File
+  Transfer and the other ways to get books, OPDS and plugins.
 - The newest medal and the one closest to being earned. It opens all medals.
 - All books together: finished, hours read, time a day and books a month. It
   opens the stats.

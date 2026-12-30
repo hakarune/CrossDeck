@@ -68,7 +68,6 @@ class HomeActivity final : public Activity {
   void onFileTransferOpen();
   void onOpdsBrowserOpen();
   void onPluginsOpen();
-  void onStoreOpen();
   void onToolsOpen();
 
   int getMenuItemCount() const;

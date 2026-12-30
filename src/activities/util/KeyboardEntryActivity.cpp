@@ -13,6 +13,7 @@
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "util/QuickRefresh.h"
 
 namespace fui = freeink::ui;
 
@@ -20,6 +21,7 @@ namespace {
 
 constexpr fui::ActionId ACTION_KEY = 1;
 constexpr int KEYBOARD_MIN_GAP = 6;
+constexpr size_t TEXT_ROOM = 256;
 constexpr int KEYBOARD_PANEL_PADDING = 4;
 constexpr int BUTTON_KEY_HEIGHT = 42;
 constexpr int BUTTON_KEYBOARD_HINT_GAP = 4;
@@ -156,6 +158,10 @@ void KeyboardEntryActivity::onEnter() {
   rightLongHandled = false;
   savedCursorPos = 0;
   rightStartCursorPos = 0;
+  // render() reads the text on its own task while keys arrive on this one: with
+  // the room reserved, a new letter does not move what is being read.
+  text.reserve(std::max(maxLength, text.length()) + TEXT_ROOM);
+  typing.ignoreCurrent();
   touchRouter.reset();
   touchRouter.holdMs = TOUCH_LONG_PRESS_MS;
   touchRouter.overrideHoldMs = TOUCH_DEL_LONG_PRESS_MS;
@@ -556,6 +562,38 @@ fui::Rect KeyboardEntryActivity::keyboardRect() const {
                    static_cast<int16_t>(hasTouch ? pageHeight - y : height)};
 }
 
+bool KeyboardEntryActivity::typeWithFingers() {
+  TypingTouch::Finger fingers[TypingTouch::MAX_FINGERS];
+  const int count = mappedInput.screenFingers(fingers);
+  if (count < 0) {
+    typing.ignoreCurrent();
+    return false;
+  }
+  const auto keyAt = [this](const int x, const int y, fui::Interaction& key) {
+    return interactions.hitPublished(static_cast<int16_t>(x), static_cast<int16_t>(y), ACTION_KEY, key);
+  };
+  bool finished = false;
+  typing.update(
+      fingers, static_cast<uint8_t>(count), millis(),
+      [&](const int x, const int y) {
+        fui::Interaction key;
+        const bool backspace = keyAt(x, y, key) && key.value == fui::QWERTY_KEY_BACKSPACE;
+        return static_cast<uint32_t>(backspace ? TOUCH_DEL_LONG_PRESS_MS : TOUCH_LONG_PRESS_MS);
+      },
+      [&](const int x, const int y, const bool held) {
+        fui::Interaction key;
+        if (finished || !keyAt(x, y, key)) return;
+        haptic_feedback::touchAction(held);
+        syncSelectionToValue(key.value);
+        if (activateValue(key.value, held)) {
+          requestUpdate();
+        } else if (key.value == fui::QWERTY_KEY_ENTER) {
+          finished = true;  // the screen is closing: nothing typed after OK counts
+        }
+      });
+  return finished || count > 0;
+}
+
 void KeyboardEntryActivity::loop() {
   int tx = 0;
   int ty = 0;
@@ -573,11 +611,15 @@ void KeyboardEntryActivity::loop() {
     togglePos = false;
     hintVisible = false;
     touchRouter.reset();
+    typing.ignoreCurrent();
     requestUpdate();
     return;
   }
 
-  if (!cursorMode && interactionsReady) {
+  const bool fingers = mappedInput.tracksFingers();
+  if (fingers && !cursorMode && interactionsReady && typeWithFingers()) return;
+
+  if (!fingers && !cursorMode && interactionsReady) {
     const bool pressedDown = mappedInput.wasScreenTouchDown(tx, ty);
     int tapX = 0;
     int tapY = 0;
@@ -1037,6 +1079,7 @@ void KeyboardEntryActivity::render(RenderLock&&) {
 
   GUI.drawSideButtonHints(renderer, ">", "<");
 
+  const QuickRefreshScope quick;
   renderer.displayBuffer();
 }
 

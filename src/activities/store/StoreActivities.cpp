@@ -19,6 +19,7 @@
 #include "SilentRestart.h"
 #include "activities/ActivityManager.h"
 #include "activities/deck/DeckAppActivity.h"
+#include "activities/home/ReadingStatsActivity.h"
 #include "activities/network/CalibreConnectActivity.h"
 #include "activities/network/LocalSendActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
@@ -782,7 +783,7 @@ void StoreActivity::activateIndex(const int index) {
   }
 }
 
-void StoreActivity::onBackButton() { activityManager.goHome(HomeMenuItem::STORE); }
+void StoreActivity::onBackButton() { activityManager.goToTools(); }
 
 const char* StoreActivity::headerTitle() const { return tr(STR_STORE); }
 
@@ -1464,19 +1465,37 @@ void KidsHomeActivity::drawFooter() {
 
 // --- Tools (second Home page) ---
 
+namespace {
+enum Tool : int {
+  TOOL_STORE,
+  TOOL_NOTES,
+  TOOL_STATS,
+  TOOL_FILE_TRANSFER,
+  TOOL_LOCAL_SEND,
+  TOOL_CALIBRE,
+  TOOL_OPDS,
+  TOOL_USB_DRIVE,
+  TOOL_PLUGINS,
+};
+}  // namespace
+
 ToolsActivity::ToolsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
     : StoreListActivity("Tools", renderer, mappedInput) {}
 
 void ToolsActivity::onEnter() {
   StoreListActivity::onEnter();
   clearRows();
-  addRow(tr(STR_OPDS_BROWSER), tr(STR_OPDS_DESC), "", true, 0);
-  addRow(tr(STR_FILE_TRANSFER), "", "", true, 1);
-  addRow(tr(STR_CALIBRE_WIRELESS), tr(STR_CALIBRE_DESC), "", true, 2);
+  addRow(tr(STR_STORE), "", "", true, TOOL_STORE);
+  addRow(tr(STR_NOTES), "", "", true, TOOL_NOTES);
+  addRow(tr(STR_READING_STATS), "", "", true, TOOL_STATS);
+  addRow(tr(STR_FILE_TRANSFER), "", "", true, TOOL_FILE_TRANSFER);
+  addRow(tr(STR_STORE_LOCAL_SEND), tr(STR_LS_DESC), "", true, TOOL_LOCAL_SEND);
+  addRow(tr(STR_CALIBRE_WIRELESS), tr(STR_CALIBRE_DESC), "", true, TOOL_CALIBRE);
+  addRow(tr(STR_OPDS_BROWSER), tr(STR_OPDS_DESC), "", true, TOOL_OPDS);
 #if FREEINK_CAP_USB_MSC
-  addRow(tr(STR_USB_DRIVE), tr(STR_USB_DRIVE_DESC), "", true, 3);
+  addRow(tr(STR_USB_DRIVE), tr(STR_USB_DRIVE_DESC), "", true, TOOL_USB_DRIVE);
 #endif
-  addRow(tr(STR_STORE_LOCAL_SEND), tr(STR_LS_DESC), "", true, 4);
+  if (SETTINGS.pluginsEnabled) addRow(tr(STR_PLUGINS), "", "", true, TOOL_PLUGINS);
   requestUpdate();
 }
 
@@ -1487,26 +1506,48 @@ void ToolsActivity::activateIndex(const int index) {
   const int action = rows_[index].actionValue;
   if (action < 0) return;
   app.clearTapFlash();
-  if (action == 0) {
-    activityManager.goToBrowser();
-  } else if (action == 1) {
-    activityManager.goToFileTransfer();
-  } else if (action == 2) {
-    auto calibre = makeUniqueNoThrow<CalibreConnectActivity>(renderer, mappedInput);
-    if (!calibre) {
-      showError(tr(STR_MEMORY_ERROR), "");
-      return;
-    }
-    activityManager.replaceActivity(std::move(calibre));
-  } else if (action == 3) {
-    activityManager.goToUsbDrive();
-  } else if (action == 4) {
-    auto localSend = makeUniqueNoThrow<LocalSendActivity>(renderer, mappedInput);
-    if (!localSend) {
-      showError(tr(STR_MEMORY_ERROR), "");
-      return;
-    }
-    activityManager.replaceActivity(std::move(localSend));
+  switch (action) {
+    case TOOL_STORE:
+      activityManager.goToStore();
+      break;
+    case TOOL_NOTES:
+      activityManager.goToNotes();
+      break;
+    case TOOL_STATS:
+      if (auto stats = makeUniqueNoThrow<ReadingStatsActivity>(renderer, mappedInput)) {
+        startActivityForResult(std::move(stats), [this](const ActivityResult&) { requestUpdate(); });
+      } else {
+        showError(tr(STR_MEMORY_ERROR), "");
+      }
+      break;
+    case TOOL_FILE_TRANSFER:
+      activityManager.goToFileTransfer();
+      break;
+    case TOOL_LOCAL_SEND:
+      if (auto localSend = makeUniqueNoThrow<LocalSendActivity>(renderer, mappedInput)) {
+        activityManager.replaceActivity(std::move(localSend));
+      } else {
+        showError(tr(STR_MEMORY_ERROR), "");
+      }
+      break;
+    case TOOL_CALIBRE:
+      if (auto calibre = makeUniqueNoThrow<CalibreConnectActivity>(renderer, mappedInput)) {
+        activityManager.replaceActivity(std::move(calibre));
+      } else {
+        showError(tr(STR_MEMORY_ERROR), "");
+      }
+      break;
+    case TOOL_OPDS:
+      activityManager.goToBrowser();
+      break;
+    case TOOL_USB_DRIVE:
+      activityManager.goToUsbDrive();
+      break;
+    case TOOL_PLUGINS:
+      activityManager.goToPlugins();
+      break;
+    default:
+      break;
   }
 }
 

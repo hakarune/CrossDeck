@@ -131,11 +131,13 @@ The Home screen is where everything starts. Choose how it looks in **Settings �
 | **Bookshelf** | Your whole library as spines on shelves, with your current book on top. |
 | **Widgets** | Up to three widgets of your choice, such as your current book, a shelf of your favorites and this month's reading. See [Widgets](docs/crossdeck/widgets.md#on-home). |
 
-From any of them you can reach **[Reading Mode](#4-reading-mode)** with the current book, the **[Library](#34-library-screen)**, **[Browse Files](#33-browse-files-screen)**, the **[Store, Games and Apps](#39-the-store-games-and-apps)**, **[File Transfer](#35-file-transfer-screen)**, **Tools**, and **[Settings](#36-settings)**. On Simple they are rows on the screen; on the others they are behind the menu button. Games, Apps and Kids appear once an app of that kind is installed.
+From any of them you can reach **[Reading Mode](#4-reading-mode)** with the current book, the **[Library](#34-library-screen)**, **[Browse Files](#33-browse-files-screen)**, **Tools**, and **[Settings](#36-settings)**. On Simple they are rows on the screen; on the others they are behind the menu button. Games, Apps and Kids appear once an app of that kind is installed.
+
+**Tools** holds the rest: the **[Store](#39-the-store-games-and-apps)**, **Notes**, **Reading Stats**, **[File Transfer](#35-file-transfer-screen)** and the other ways to get books on the reader, the **OPDS Browser**, and **Plugins** when they are enabled.
 
 The **Bookshelf** has three tabs: **Recent**, **Home** with every book, and **Collections** with your favorites and collections of your own. Choose the Home tab again while it is open to arrange the shelves by author, series or folder, to jump to a letter, or to look for new books. Tap a book to take it off the shelf; hold it (or hold **Confirm**) for a menu. The first time, every book is opened once to learn its length and series, which can take a while on a full card.
 
-**Reading Stats** and **Achievements** open from the Reading home and its menu. They count the reading you did before you chose that home, too. To count days, the reader needs to know the date: join Wi-Fi once.
+**Reading Stats** and **Achievements** open from the Reading home, and from **Tools** on the others. They count the reading you did before you chose that home, too. To count days, the reader needs to know the date: join Wi-Fi once.
 
 More about all of this is in [Home screens, stats and medals](docs/crossdeck/home-screens.md).
 
@@ -481,12 +483,12 @@ Older settings carry over when you update: your old tap page-turn choices become
 - **Check for updates**: Install the newest CrossDeck release over Wi-Fi. It never installs CrossPoint. Firmware can also be updated without a USB connection: copy the `.bin` file for your reader to the SD card, open **SD Card Firmware Update**, and choose it. Neither option is available on the BOOX Picco, which is updated over USB. On the EEGO A4, installation progress updates in roughly 10% steps. The screen may flash once when the result appears.
 
 - **Plugins** (**Settings → Connectivity**): Enable or disable SD-card plugins. Clean installs start disabled; upgrades with existing plugins are kept enabled automatically. Disabling plugins leaves all plugin files on the SD card but stops plugin discovery and execution until they are enabled again.
-  - Enabling plugins immediately adds **Plugins** to the Home screen, even when no plugins are installed yet. Sideloaded SD-card plugins work without Plugin Hub.
-  - Open **Home → Plugins** to view installed plugins. Hold **Confirm** on a selected installed plugin for one second (or long-press its row on a touch device) to open an uninstall confirmation. Confirming deletes that plugin's installed folder and files; cancelling leaves it installed. If no usable on-device Plugin Hub is available and its installer has not been hidden, a **Plugin Hub — Download, discover, and update plugins** entry is also shown. A manually sideloaded Hub with a valid `device.json` is recognized without requiring the optional README or browser files.
+  - Enabling plugins immediately adds **Plugins** to **Tools** (and to the Cover Grid home), even when no plugins are installed yet. Sideloaded SD-card plugins work without Plugin Hub.
+  - Open **Tools → Plugins** to view installed plugins. Hold **Confirm** on a selected installed plugin for one second (or long-press its row on a touch device) to open an uninstall confirmation. Confirming deletes that plugin's installed folder and files; cancelling leaves it installed. If no usable on-device Plugin Hub is available and its installer has not been hidden, a **Plugin Hub — Download, discover, and update plugins** entry is also shown. A manually sideloaded Hub with a valid `device.json` is recognized without requiring the optional README or browser files.
   - Selecting that Plugin Hub entry offers **Install**, **Hide**, or **Cancel**. **Install** downloads Plugin Hub over Wi-Fi. If you back out of Wi-Fi selection, installation is cancelled, Wi-Fi is turned back off, and you return to Plugins with the installer still available. **Hide** removes only the Plugin Hub install entry; it does not disable plugins or affect sideloaded plugins. **Cancel** leaves the entry unchanged.
   - **Hide** persists across reboots. Setting **Settings → Connectivity → Plugins** to **Enabled** again brings the installer back.
   - Plugins with web settings appear on the **Plugins** page of the web UI while **File Transfer** is running. Its link is hidden while plugins are disabled.
-  - Plugin Hub is optional. Users who prefer manual installation can download it directly from [crosspoint-plugin-hub releases](https://github.com/crosspoint-reader/crosspoint-plugin-hub/releases) and copy/extract the `pluginhub` folder so it ends up at `/.crosspoint/plugins/pluginhub/`, `/plugins/pluginhub/`, or `/.plugins/pluginhub/`. Once installed, Plugin Hub appears as a normal entry under **Home → Plugins**.
+  - Plugin Hub is optional. Users who prefer manual installation can download it directly from [crosspoint-plugin-hub releases](https://github.com/crosspoint-reader/crosspoint-plugin-hub/releases) and copy/extract the `pluginhub` folder so it ends up at `/.crosspoint/plugins/pluginhub/`, `/plugins/pluginhub/`, or `/.plugins/pluginhub/`. Once installed, Plugin Hub appears as a normal entry under **Tools → Plugins**.
 
 - **Language**: Set the UI language. CrossDeck supports 32 languages: English, Spanish, French, German, Czech, Brazilian Portuguese, European Portuguese, Russian, Swedish, Romanian, Catalan, Ukrainian, Belarusian, Italian, Polish, Finnish, Danish, Dutch, Turkish, Kazakh, Hungarian, Lithuanian, Slovenian, Valencian, Hebrew, Arabic, Slovak, Bosnian, Vietnamese, Norwegian Bokmål, Indonesian, and Orangutan. The screens CrossDeck adds, such as the store, are in English in every language for now.
 
@@ -494,7 +496,7 @@ Older settings carry over when you update: your old tap page-turn choices become
 
 #### 3.6.5 OPDS Servers (Multiple Libraries)
 
-CrossDeck supports saving multiple OPDS servers and switching between them when browsing catalogs. Browse them from **OPDS Browser** on the Home screen (plugin system off and a server saved), otherwise from **File Transfer -> OPDS Browser**.
+CrossDeck supports saving multiple OPDS servers and switching between them when browsing catalogs. Browse them from **Tools -> OPDS Browser**.
 
 1. Open **Settings -> Connectivity -> OPDS Servers**.
 
@@ -767,7 +769,7 @@ See [docs/sd-card-fonts.md](./docs/sd-card-fonts.md) for full installation detai
 
 ### 3.9 The Store, Games and Apps
 
-Apps and games are files on the SD card, not part of the firmware. The **Store** on the Home screen (or in its menu) adds and removes them:
+Apps and games are files on the SD card, not part of the firmware. The **Store**, in **Tools**, adds and removes them:
 
 - **Browse Apps** lists every app, in tabs and numbered pages. It joins Wi-Fi by itself. Tap an app to read about it, then choose **Install**.
 - **Updates** lists the installed apps that have a newer version. You can update one, or all.
@@ -944,7 +946,7 @@ Local book and folder moves carry clipping data with them. Deleting a local book
 
 **Notes** in the Reader Menu lists all you marked in the open book, in the order of the book, with page numbers: bookmarks, highlights, and your own notes on them. Choose one to go to its page, to read it in full, to add or change a note, or to delete it. On readers with buttons only, this is where a note is added to a highlight.
 
-**Notes** in Home's menu lists every book that has any, so they can be read without opening the book. The Cover Grid home does not have it.
+**Notes** in **Tools** lists every book that has any, so they can be read without opening the book. The Cover Grid home does not have it.
 
 A note is also added to `My Clippings.txt`, the way a Kindle writes one. Changing a note adds the new text there and leaves the old.
 

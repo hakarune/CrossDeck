@@ -10,6 +10,7 @@
 #include "DictionaryDefinitionActivity.h"
 #include "EpubReaderUtils.h"
 #include "components/UITheme.h"
+#include "util/QuickRefresh.h"
 
 namespace {
 
@@ -157,5 +158,6 @@ void DictionaryWordSelectActivity::render(RenderLock&&) {
     GUI.drawPopup(renderer, I18N.get(popupMsg));
     return;
   }
+  const QuickRefreshScope quick;
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }

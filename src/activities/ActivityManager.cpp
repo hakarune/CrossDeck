@@ -521,11 +521,11 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
       initialMenuItem = HomeMenuItem::SETTINGS_MENU;
     } else if (activityName == "Store" || activityName == "StoreCatalogs" || activityName == "StoreBrowse" ||
                activityName == "StoreUpdates" || activityName == "StoreInstalled") {
-      initialMenuItem = HomeMenuItem::STORE;
+      initialMenuItem = HomeMenuItem::TOOLS;
     } else if (activityName == "Tools") {
       initialMenuItem = HomeMenuItem::TOOLS;
     } else if (activityName == "Shelf") {
-      initialMenuItem = HomeMenuItem::STORE;
+      initialMenuItem = HomeMenuItem::TOOLS;
     }
   }
   // EEGO A4: after a gray reader page, a fast refresh leaves the page ghosting

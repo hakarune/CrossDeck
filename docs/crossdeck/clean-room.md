@@ -5,7 +5,25 @@ designed for Dessen. Dessen's code had no licence on 2026-12-20, so none of it
 may be copied, translated or paraphrased into this repository. The runtime is
 written from a specification instead, by someone who has not read that code.
 
-## Who does what
+## Since 2026-12-29: looking is allowed, copying is not
+
+The project's owner lifted the ban on looking. Dessen's documentation, its interface
+listing, its apps and CrossPoint's use of it may be read, to know what they do and to keep
+CrossDeck compatible.
+
+What did not change: Dessen's repository still has no licence, so **no code of it goes into
+CrossDeck**, not copied, not translated and not as a submodule. Anything here is still
+written from our own specification. `dessen-apps` and `dessen-cli` are under the MIT
+licence and may be used under its terms. Look at the licence of each plugin before using it.
+
+First comparison, the same day, with the interface on Dessen's `master`: all 59 of its calls
+are in CrossDeck's runtime with the same numbers, names and arguments, except `describe`,
+which only its desktop runner has. That compares the lists; no Dessen app has been run on
+CrossDeck yet.
+
+The runtime was finished under the rules below, which are kept as the record of how.
+
+## The rules until then: who did what
 
 | Role | May read | Writes |
 | --- | --- | --- |

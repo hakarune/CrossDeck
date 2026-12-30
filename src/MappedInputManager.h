@@ -9,6 +9,7 @@
 #include "util/PowerButtonInput.h"
 #include "util/RemoteButtonInput.h"
 #include "util/RemotePadInput.h"
+#include "util/TypingTouch.h"
 
 class GfxRenderer;
 namespace freeink {
@@ -111,6 +112,10 @@ class MappedInputManager {
   // contact ends.
   bool wasScreenLongPress(int& x, int& y) const;
   bool isScreenTouchHeld(int& x, int& y) const;
+  // Every finger on the screen, where the panel tells them apart (X4 Pro).
+  // Returns -1 while a global gesture owns the touch.
+  bool tracksFingers() const;
+  int screenFingers(TypingTouch::Finger (&fingers)[TypingTouch::MAX_FINGERS]) const;
   // Raw release edge, also true when the contact ended in a swipe or drag-off
   // (which wasScreenTapped never reports). InputSnapshot builders forward it
   // off-target so FreeInkUI routing clears its pressed-element state.

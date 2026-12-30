@@ -282,6 +282,28 @@ bool HalGPIO::isTouchHeldAt(float& nx, float& ny) const {
   return inputMgr.isTouchHeldAt(nx, ny);
 }
 
+bool HalGPIO::tracksTouchFingers() const {
+#if FREEINK_CAP_TOUCH && !defined(CROSSPOINT_SERIAL_TEST_HOOKS)
+  const auto& t = BoardConfig::ACTIVE.touch;
+  return t.controller == BoardConfig::TouchController::Gt911 && !t.gt911CoordsAtByte0 && inputMgr.hasTouch();
+#else
+  return false;
+#endif
+}
+
+uint8_t HalGPIO::touchFingers(TouchFinger* fingers, const uint8_t capacity) const {
+  const auto snapshot = inputMgr.getTouchSnapshot();
+  const auto& t = BoardConfig::ACTIVE.touch;
+  const float width = t.rawMaxX > t.rawMinX ? t.rawMaxX - t.rawMinX : 1;
+  const float height = t.rawMaxY > t.rawMinY ? t.rawMaxY - t.rawMinY : 1;
+  uint8_t count = 0;
+  for (; count < snapshot.count && count < capacity; ++count) {
+    const auto& contact = snapshot.points[count];
+    fingers[count] = {contact.id, contact.point.x / width, contact.point.y / height};
+  }
+  return count;
+}
+
 bool HalGPIO::wasTouchLongPress(float& nx, float& ny) const { return inputMgr.wasTouchLongPress(nx, ny); }
 
 void HalGPIO::suppressTouchContact() { inputMgr.suppressTouchContact(); }

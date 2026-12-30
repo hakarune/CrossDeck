@@ -20,7 +20,6 @@
 #include <cstring>
 #include <vector>
 
-#include "AllNotesActivity.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "HapticFeedback.h"
@@ -64,13 +63,9 @@ void HomeActivity::buildMenuEntries() {
   }
   menuEntries.push_back(HomeMenuItem::FILE_BROWSER);
   menuEntries.push_back(HomeMenuItem::LIBRARY);
-  if (slotItem() != HomeMenuItem::NONE) menuEntries.push_back(slotItem());
-  menuEntries.push_back(HomeMenuItem::STORE);
   if (hasShelfGames) menuEntries.push_back(HomeMenuItem::SHELF_GAMES);
   if (hasShelfApps) menuEntries.push_back(HomeMenuItem::SHELF_APPS);
   if (hasShelfKids) menuEntries.push_back(HomeMenuItem::SHELF_KIDS);
-  menuEntries.push_back(HomeMenuItem::FILE_TRANSFER);
-  if (AllNotesActivity::any()) menuEntries.push_back(HomeMenuItem::NOTES);
   menuEntries.push_back(HomeMenuItem::TOOLS);
   menuEntries.push_back(HomeMenuItem::SETTINGS_MENU);
 }
@@ -419,9 +414,6 @@ void HomeActivity::loop() {
       case HomeMenuItem::OPDS_BROWSER:
         onOpdsBrowserOpen();
         break;
-      case HomeMenuItem::STORE:
-        onStoreOpen();
-        break;
       case HomeMenuItem::SHELF_GAMES:
         activityManager.goToShelf("game", tr(STR_STORE_SHELF_GAMES));
         break;
@@ -433,9 +425,6 @@ void HomeActivity::loop() {
         break;
       case HomeMenuItem::FILE_TRANSFER:
         onFileTransferOpen();
-        break;
-      case HomeMenuItem::NOTES:
-        activityManager.goToNotes();
         break;
       case HomeMenuItem::TOOLS:
         onToolsOpen();
@@ -691,10 +680,6 @@ void HomeActivity::render(RenderLock&&) {
         label = tr(STR_OPDS_BROWSER);
         icon = Book;
         break;
-      case HomeMenuItem::STORE:
-        label = tr(STR_STORE);
-        icon = Book;
-        break;
       case HomeMenuItem::SHELF_GAMES:
         label = tr(STR_STORE_SHELF_GAMES);
         icon = Plugins;
@@ -710,10 +695,6 @@ void HomeActivity::render(RenderLock&&) {
       case HomeMenuItem::FILE_TRANSFER:
         label = tr(STR_FILE_TRANSFER);
         icon = Transfer;
-        break;
-      case HomeMenuItem::NOTES:
-        label = tr(STR_NOTES);
-        icon = Bookmark;
         break;
       case HomeMenuItem::TOOLS:
         label = tr(STR_STORE_TOOLS);
@@ -769,7 +750,5 @@ void HomeActivity::onFileTransferOpen() { activityManager.goToFileTransfer(); }
 void HomeActivity::onOpdsBrowserOpen() { activityManager.goToBrowser(); }
 
 void HomeActivity::onPluginsOpen() { activityManager.goToPlugins(); }
-
-void HomeActivity::onStoreOpen() { activityManager.goToStore(); }
 
 void HomeActivity::onToolsOpen() { activityManager.goToTools(); }

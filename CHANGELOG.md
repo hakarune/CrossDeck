@@ -3,6 +3,19 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
+## Not released yet
+
+- **Typing on the X4 Pro no longer loses letters.** Two thumbs that touched the screen at
+  the same moment cost both letters. Each finger now counts for itself, the screen draws
+  once for a letter instead of twice, and a letter has to be held a little longer (half a
+  second) before it gives its second character.
+- **A shorter menu on Home** that fits on one screen: Library, Browse Files, your Games,
+  Apps and Kids shelves, Tools and Settings. The Store, Notes, Reading Stats, File
+  Transfer, OPDS and plugins are in Tools, and nothing is listed twice.
+- The menu for selected text opens in about half the time on the X4 Pro.
+- The Bookshelf no longer draws the same page again when its covers are ready after you
+  moved to another tab.
+
 ## 1.9.0 (2026-12-29)
 
 - **MOBI and AZW3 books** (also `.azw`), without copy protection. They open like any

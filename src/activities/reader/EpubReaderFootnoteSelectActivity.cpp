@@ -11,6 +11,7 @@
 #include "HapticFeedback.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
+#include "util/QuickRefresh.h"
 
 namespace {
 constexpr unsigned long WORD_REPEAT_START_MS = 500;
@@ -168,6 +169,7 @@ void EpubReaderFootnoteSelectActivity::render(RenderLock&&) {
     renderer.writeFramebufferRegion(snapshotX, snapshotY, snapshotW, snapshotH, snapshot.get());
     if (drawHighlightWithSnapshot()) {
       drawHints();
+      const QuickRefreshScope quick;
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
       return;
     }
@@ -193,5 +195,6 @@ void EpubReaderFootnoteSelectActivity::render(RenderLock&&) {
 
   drawHints();
 
+  const QuickRefreshScope quick;
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }

@@ -81,11 +81,7 @@ void WidgetHomeActivity::openMenu() {
       return;
     }
     menuItem = menuEntries[index];
-    if (menuItem == HomeMenuItem::READING_STATS) {
-      openStats(0);
-    } else {
-      homemenu::open(menuItem);
-    }
+    homemenu::open(menuItem);
   });
   requestUpdate();
 }

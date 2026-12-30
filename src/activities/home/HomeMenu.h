@@ -18,10 +18,10 @@ struct Shelves {
 // Only apps this reader can run count.
 Shelves loadShelves(bool hasTouch);
 
-// Every place Home leads to, in menu order.
+// The menu, in its order. It fits on one screen: what is used less often is in Tools.
 std::vector<HomeMenuItem> menuItems(const Shelves& shelves);
 const char* label(HomeMenuItem item);
-// Leaves Home for the item. READING_STATS is not one of these: it opens on top.
+// Leaves Home for the item.
 void open(HomeMenuItem item);
 
 }  // namespace homemenu
