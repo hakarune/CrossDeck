@@ -3,7 +3,7 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
-## Not released yet
+## 1.9.0 (2026-12-29)
 
 - **MOBI and AZW3 books** (also `.azw`), without copy protection. They open like any
   other book. The first time takes longer: the book is unpacked into its cache folder,
