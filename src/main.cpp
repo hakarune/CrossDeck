@@ -63,6 +63,7 @@
 #include "platform/UsbSerialJtagHandoff.h"
 #include "sync/SyncEngine.h"
 #include "util/ButtonNavigator.h"
+#include "util/ForecastUpdate.h"
 #include "util/PluginEvents.h"
 #include "util/RefreshModePolicy.h"
 #include "util/ScreenshotUtil.h"
@@ -646,6 +647,7 @@ static bool holdSleepWhileUsbPowered() {
 // Enter deep sleep mode
 void enterDeepSleep(bool fromTimeout = false) {
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
+  forecastupdate::stop();
   APP_STATE.lastSleepFromReader = activityManager.isReaderActivity();
 
   // Light off first: plugin delivery and Sync On Sleep below can hold the device
@@ -1461,6 +1463,7 @@ void loop() {
 
   const unsigned long activityStartTime = millis();
   activityManager.loop();
+  forecastupdate::tick(activityManager.isForegroundHomeShown(), millis() - lastInputTime);
   const unsigned long activityDuration = millis() - activityStartTime;
   // Time blocked in the activity (e.g. a synchronous download) is not idle
   // time, so it is not counted toward auto-sleep.

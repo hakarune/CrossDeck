@@ -24,6 +24,7 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "sync/ReadingSessionLog.h"
+#include "util/ForecastUpdate.h"
 #include "util/SavedForecast.h"
 
 using sleepwidgets::Box;
@@ -278,6 +279,12 @@ void WidgetHomeActivity::loop() {
     return;
   }
 
+  if (forecastupdate::takeNew() && setup.has(Widget::Weather)) {
+    RenderLock lock(*this);
+    content.model.weather = savedforecast::load(minuteNow());
+    frameKept = false;
+    requestUpdate();
+  }
   if (clockPlaced() && millis() - clockChecked > 1000) {
     clockChecked = millis();
     if (minuteNow() != shownMinute) requestUpdate();

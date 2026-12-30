@@ -13,6 +13,11 @@ add_custom_command(
   WORKING_DIRECTORY ${REPO_ROOT}
 )
 
+# Same declaration as plugin_event_budget: ArduinoJson 7.4.2 as pinned in platformio.ini.
+FetchContent_Declare(arduinojson GIT_REPOSITORY https://github.com/bblanchon/ArduinoJson.git GIT_TAG v7.4.2
+                     SOURCE_SUBDIR no-build)
+FetchContent_MakeAvailable(arduinojson)
+
 # The screens and what they are drawn with, for all tests.
 add_library(ReadingScreens STATIC
   stubs/GfxRenderer.cpp
@@ -45,6 +50,7 @@ target_include_directories(ReadingScreens PUBLIC
   ${REPO_ROOT}/lib/Utf8
   ${REPO_ROOT}/lib/Memory
 )
+target_include_directories(ReadingScreens SYSTEM PRIVATE ${arduinojson_SOURCE_DIR}/src)
 target_link_libraries(ReadingScreens PUBLIC crosspoint_test_common)
 
 foreach(SCREEN_TEST BookMomentsTest ReadingViewsTest ShelfViewsTest SleepWidgetsTest)

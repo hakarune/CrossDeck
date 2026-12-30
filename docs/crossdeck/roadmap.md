@@ -42,9 +42,9 @@ Everything here is off until it is set up, and talks only to the server you name
 **Reading place.** Already there: KOReader Sync with a server of your own, and Sync On
 Sleep. A second way over WebDAV is not planned any more.
 
-**Library Sync.** Open question: is it needed? A plugin for CrossPoint's Plugin Hub already
-browses a WebDAV server and downloads the books you pick. What it does not do is fetch
-everything new in a folder by itself. Nothing is built until someone misses that.
+**Library Sync.** Not planned any more. A plugin for CrossPoint's Plugin Hub browses a
+WebDAV server and downloads the books you pick. Fetching a whole library would take long
+over the reader's Wi-Fi and drain the battery.
 
 ## Planned: more to read, and more to do with it
 
@@ -54,9 +54,8 @@ In the order they are meant to be built.
    looked up with no dictionary on the card, CrossDeck offers to download Open English
    WordNet to `/dictionaries/` ([guide](../dictionary.md)). Your own go in the same
    folder, as before.
-   - Next: free dictionaries for other languages. The Dictionaries plugin of CrossPoint's
-     Plugin Hub has about 20 as StarDict files, which CrossDeck reads. To try: the biggest
-     ones on an X4.
+   - For other languages, the Dictionaries plugin of CrossPoint's Plugin Hub has about 20
+     as StarDict files. It works on CrossDeck, tried on a reader.
    - Not inside the firmware: the X4 Pro has under 1 MB left, a good free dictionary
      is many times that, and every update would carry it.
    - StarDict stays the one format. MDict, Slob and ZIM are converted on a computer.
@@ -64,8 +63,8 @@ In the order they are meant to be built.
      languages other than English.
 2. **Widgets**, on the sleep screen in 1.6.0 and on Home in 1.7.0
    ([guide](widgets.md)). To measure on a real X4 Pro: what the clock costs the battery.
-   - The Weather widget shows the forecast the app saved. To decide: whether it may go
-     online by itself to fetch a new one.
+   - The Weather widget fetches a new forecast by itself, at most once an hour and only
+     while Home is on the screen.
 3. **A Tasks app** for the store: lists with checkboxes, due dates and repeats, kept as
    a `todo.txt` on the card, working with no account. Built. It syncs with a server of
    your own over CalDAV, which Vikunja, Nextcloud Tasks, Radicale and Baikal all speak.
@@ -84,7 +83,7 @@ In the order they are meant to be built.
    does with Wikipedia. The packs come from OpenStreetMap's data, not from its tile
    servers, which do not allow offline downloads.
 7. **Themes for the Bookshelf home screen**: Simple, Dark Wood and Light Wood. Built
-   ([guide](home-screens.md#the-bookshelf-home)). Next: better pictures of wood.
+   ([guide](home-screens.md#the-bookshelf-home)).
 
 ## Later
 
@@ -92,8 +91,6 @@ In the order they are meant to be built.
   read again.
 - Signed catalogs.
 - Reading CrossPoint Plugin Hub catalogs in the store.
-- CrossDeck's own texts in other languages.
-- Sending from the reader with LocalSend.
 - **Dessen apps.** CrossDeck has all of Dessen's calls ([clean-room.md](clean-room.md)). To
   try: its MIT-licensed apps, and then the plugins that need it. Such plugins also use
   CrossPoint's events, which CrossDeck would have to offer as well.

@@ -3,6 +3,13 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
+## Not released yet
+
+- **The Weather widget keeps itself up to date.** When its forecast is over an hour old
+  and Home is on the screen, CrossDeck looks for a Wi-Fi network you saved, fetches a new
+  one and turns Wi-Fi off again. Never asleep, in a book or in an app. Without a network in reach, or below 20% battery, the
+  forecast stays as it is.
+
 ## 1.11.0 (2026-12-30)
 
 - **JPG and PNG pictures on the sleep screen.** Put them in `.sleep` as they are, next to

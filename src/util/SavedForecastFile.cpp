@@ -1,5 +1,9 @@
 // What is in the Weather app's weather.sav. Apart from the card, so that host tests can build it.
+#include <ArduinoJson.h>
+
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <cstring>
 
 #include "SavedForecast.h"
@@ -73,15 +77,101 @@ int32_t dayNumber(const Day& day) {
   const int dayOfYear = (153 * (day.month + (day.month > 2 ? -3 : 9)) + 2) / 5 + day.day - 1;
   return era * 146097 + yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear - 719468;
 }
+
+bool readFile(File& file, const uint8_t* data, const size_t size) {
+  if (size != sizeof(file)) return false;
+  memcpy(&file, data, sizeof(file));
+  return file.magic == MAGIC && file.hasPlace;
+}
+
+// `scale`: 10 for tenths.
+int16_t numberIn(const JsonVariantConst value, const int scale, const int16_t otherwise) {
+  if (!value.is<float>()) return otherwise;
+  const long number = std::lround(value.as<float>() * scale);
+  return number < -9000 || number > 9000 ? otherwise : static_cast<int16_t>(number);
+}
+
+// Ten thousandths of a degree.
+void addCoordinate(std::string& out, const int32_t value) {
+  char text[16];
+  const long whole = std::labs(static_cast<long>(value));
+  snprintf(text, sizeof(text), "%s%ld.%04ld", value < 0 ? "-" : "", whole / 10000, whole % 10000);
+  out += text;
+}
 }  // namespace
+
+std::string savedforecast::addressIn(const uint8_t* data, const size_t size) {
+  File file;
+  if (!readFile(file, data, size)) return {};
+  std::string url = "https://api.open-meteo.com/v1/forecast?latitude=";
+  addCoordinate(url, file.place.latitude);
+  url += "&longitude=";
+  addCoordinate(url, file.place.longitude);
+  url +=
+      "&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,"
+      "precipitation_probability_max&timezone=auto&forecast_days=7";
+  return url;
+}
+
+int64_t savedforecast::readAtIn(const uint8_t* data, const size_t size) {
+  File file;
+  if (!readFile(file, data, size) || !file.hasForecast || file.days < 1 || !validDate(file.day[0])) return 0;
+  return static_cast<int64_t>(dayNumber(file.day[0])) * 86400 + file.hour * 3600 + file.minute * 60 - file.offset;
+}
+
+bool savedforecast::renew(uint8_t* data, const size_t size, const std::string& answer) {
+  File file;
+  if (!readFile(file, data, size)) return false;
+  JsonDocument doc;
+  if (deserializeJson(doc, answer)) return false;
+  const JsonObjectConst current = doc["current"];
+  const JsonObjectConst daily = doc["daily"];
+  const auto dateIn = [](const JsonVariantConst value, Day& day, int& hour, int& minute) {
+    int year = 0;
+    int month = 0;
+    int date = 0;
+    hour = minute = 0;
+    const char* const text = value | "";
+    if (sscanf(text, "%4d-%2d-%2dT%2d:%2d", &year, &month, &date, &hour, &minute) < 3) return false;
+    day.year = static_cast<int16_t>(year);
+    day.month = static_cast<int8_t>(month);
+    day.day = static_cast<int8_t>(date);
+    return validDate(day) && hour >= 0 && hour < 24 && minute >= 0 && minute < 60;
+  };
+  Day now{};
+  int hour = 0;
+  int minute = 0;
+  if (!dateIn(current["time"], now, hour, minute)) return false;
+  file.now = numberIn(current["temperature_2m"], 10, NOT_GIVEN);
+  file.code = numberIn(current["weather_code"], 1, -1);
+  file.isDay = (current["is_day"] | 1) != 0;
+  file.hour = static_cast<int8_t>(hour);
+  file.minute = static_cast<int8_t>(minute);
+  file.offset = doc["utc_offset_seconds"] | 0;
+  file.days = 0;
+  memset(file.day, 0, sizeof(file.day));
+  for (const JsonVariantConst date : daily["time"].as<JsonArrayConst>()) {
+    if (file.days == DAYS) break;
+    const int i = file.days;
+    Day& day = file.day[i];
+    if (!dateIn(date, day, hour, minute)) return false;
+    day.code = numberIn(daily["weather_code"][i], 1, -1);
+    day.high = numberIn(daily["temperature_2m_max"][i], 10, NOT_GIVEN);
+    day.low = numberIn(daily["temperature_2m_min"][i], 10, NOT_GIVEN);
+    day.rain = numberIn(daily["precipitation_probability_max"][i], 1, NOT_GIVEN);
+    ++file.days;
+  }
+  if (file.days == 0) return false;
+  file.hasForecast = 1;
+  memcpy(data, &file, sizeof(file));
+  return true;
+}
 
 sleepwidgets::Weather savedforecast::parse(const uint8_t* data, const size_t size, const int64_t now) {
   using sleepwidgets::Weather;
   Weather weather;
   File file;
-  if (size != sizeof(file)) return weather;
-  memcpy(&file, data, sizeof(file));
-  if (file.magic != MAGIC || !file.hasPlace || !file.hasForecast) return weather;
+  if (!readFile(file, data, size) || !file.hasForecast) return weather;
   const int count = std::clamp<int>(file.days, 0, DAYS);
   if (count == 0 || !std::all_of(file.day, file.day + count, validDate)) return weather;
   weather.place.assign(file.place.name, strnlen(file.place.name, sizeof(file.place.name)));

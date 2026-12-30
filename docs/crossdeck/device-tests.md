@@ -80,6 +80,10 @@ features are at the top. What is known to be wrong is in [status.md](status.md).
 - Weather widget: choose it for Home. It shows the app's forecast, a tap opens the app,
   and after **Update now** and Back the widget shows the new one. Delete the app: the
   list of widgets no longer has Weather.
+- Weather by itself: with a forecast over an hour old, stay on Home for half a minute with
+  Wi-Fi in reach. *As of* changes, and taps work all the while. Then the same out of
+  reach, and once more opening a book just as it begins: the book opens without a long
+  wait. On the X4 too.
 - Widgets, on an X4 Pro: with the clock on the sleep screen, sleep for an hour off the
   charger and ten minutes on it. The time stays right, only the clock changes, and the
   power button wakes the reader each time. Then a night: write down the battery before

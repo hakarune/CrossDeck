@@ -71,8 +71,19 @@ The picture, the note and the shelf's collection are the same on both screens.
 Install **Weather** from the Store, open it once and choose a place. The widget then
 shows the forecast the app has saved.
 
-- **It never goes online by itself.** *As of* tells when the app last read the forecast.
-  To get a new one, open the app (on Home, choose the widget) and take **Update now**.
+- **It keeps itself up to date.** When the forecast is over an hour old and Home is on the
+  screen, CrossDeck looks for a Wi-Fi network you saved, fetches a new forecast and turns
+  Wi-Fi off again. *As of* tells when the forecast was read.
+- The X4 is switched off when asleep and its clock stands still, so it cannot tell how long
+  that was. There CrossDeck looks once each time the reader is switched on, after ten
+  seconds on Home. It sets the clock first and fetches only when an hour has passed. The
+  X4 and X3 then show *Loading* for a moment: Home starts afresh to get its memory back.
+- It never does so asleep, in a book or in an app. When no saved network is in reach it
+  tries again after 15 minutes. It leaves Wi-Fi alone below 20% battery, and while a
+  Bluetooth remote is on, as both need the same antenna.
+- Open-Meteo is told the place and nothing else, as by the app. To stop it, take the
+  widget off both screens. A new forecast at once: open the app (on Home, choose the
+  widget) and take **Update now**.
 - A forecast holds seven days. The widget starts with today's, so it stays useful for
   most of a week, and says so when all its days are over.
 - A reader whose clock was never set cannot tell which day it is, and shows the day the

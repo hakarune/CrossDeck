@@ -302,3 +302,39 @@ TEST(SavedForecast, NothingFromABrokenOrEmptyFile) {
   file.bytes[160] = 0;
   EXPECT_EQ(file.parse(DEC_22_NOON).state, Weather::State::None);
 }
+
+TEST(SavedForecast, IsRenewedFromOpenMeteosAnswer) {
+  SavedFile file;
+  const std::string url = savedforecast::addressIn(file.bytes, sizeof(file.bytes));
+  EXPECT_EQ(url.rfind("https://api.open-meteo.com/v1/forecast?latitude=", 0), 0u) << url;
+  const std::string answer = R"({"utc_offset_seconds":-21600,"current":{"time":"2026-12-30T08:30","interval":900,
+    "temperature_2m":-3.4,"weather_code":71,"is_day":1},"daily":{"time":["2026-12-30","2026-12-31"],
+    "weather_code":[71,3],"temperature_2m_max":[1.25,null],"temperature_2m_min":[-7.6,-9],
+    "precipitation_probability_max":[85,null]}})";
+  ASSERT_TRUE(savedforecast::renew(file.bytes, sizeof(file.bytes), answer));
+  constexpr int64_t READ = 1798641000;  // 2026-12-30 14:30 UTC
+  EXPECT_EQ(savedforecast::readAtIn(file.bytes, sizeof(file.bytes)), READ);
+  EXPECT_EQ(savedforecast::addressIn(file.bytes, sizeof(file.bytes)), url);
+  const Weather weather = file.parse(READ + 600);
+  ASSERT_EQ(weather.state, Weather::State::Ready);
+  ASSERT_EQ(weather.days.size(), 2u);
+  EXPECT_TRUE(weather.readToday);
+  EXPECT_EQ(weather.readHour, 8);
+  EXPECT_EQ(weather.readMinute, 30);
+  EXPECT_EQ(weather.days[0].sky, Sky::Snow);
+  EXPECT_EQ(weather.days[0].rain, 85);
+  EXPECT_EQ(weather.days[1].high, Weather::UNKNOWN);
+  EXPECT_EQ(weather.days[1].rain, Weather::UNKNOWN);
+}
+
+TEST(SavedForecast, ABadAnswerChangesNothing) {
+  SavedFile file;
+  uint8_t before[savedforecast::FILE_SIZE];
+  memcpy(before, file.bytes, sizeof(before));
+  for (const char* const answer :
+       {"", "<html>", "{}", R"({"error":true,"reason":"busy"})", R"({"current":{"time":"2026-12-30T08:30"},"daily":{}})",
+        R"({"current":{"time":"2026-12-30T08:30"},"daily":{"time":["soon"]}})", R"({"current":{"time":"2026-)"}) {
+    EXPECT_FALSE(savedforecast::renew(file.bytes, sizeof(file.bytes), answer)) << answer;
+    EXPECT_EQ(memcmp(before, file.bytes, sizeof(before)), 0) << answer;
+  }
+}

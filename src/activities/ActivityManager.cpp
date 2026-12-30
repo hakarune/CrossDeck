@@ -44,6 +44,7 @@
 #include "util/FullScreenMessageActivity.h"
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
 #include "activities/deck/DeckAppActivity.h"
+#include "util/ForecastUpdate.h"
 #include "util/PluginEvents.h"
 #endif
 
@@ -231,6 +232,9 @@ void ActivityManager::loop() {
   // including a change the activity requested in this pass.
   if (pendingAction != PendingAction::None) edgeLightSlide.cancel(mappedInput);
 #endif
+
+  // The next screen may want the memory, the card or Wi-Fi for itself.
+  if (pendingAction != PendingAction::None) forecastupdate::stop();
 
   while (pendingAction != PendingAction::None) {
     // The page turner's radio gives its heap back before the next screen allocates. Its teardown
