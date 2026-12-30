@@ -3,7 +3,7 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
-## Not released yet
+## 1.11.0 (2026-12-30)
 
 - **JPG and PNG pictures on the sleep screen.** Put them in `.sleep` as they are, next to
   your BMP files. The Picture widget shows them too. Photos straight from a phone work,
