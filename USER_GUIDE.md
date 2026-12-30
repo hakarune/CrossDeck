@@ -248,7 +248,7 @@ Books cannot be removed from your device through Calibre. Use the web interface 
 2. In LocalSend, choose **Send**, pick your books, and tap the reader in the list.
 3. On the reader, choose **Accept**.
 
-EPUB, TXT, MD, XTC and XTCH files are taken. If the reader is not in the list, see [what to try](docs/crossdeck/localsend.md#the-reader-is-not-in-the-list).
+EPUB, MOBI, AZW3, TXT, MD, XTC and XTCH files are taken. If the reader is not in the list, see [what to try](docs/crossdeck/localsend.md#the-reader-is-not-in-the-list).
 
 ### 3.5.3 Bluetooth
 

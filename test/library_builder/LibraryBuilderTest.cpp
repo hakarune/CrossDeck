@@ -55,6 +55,7 @@ TEST(LibraryBookFileTest, AcceptsBookFilesTheWalkLists) {
   EXPECT_TRUE(isLibraryBookFile("/a/b/c/readme.md"));
   EXPECT_TRUE(isLibraryBookFile("/Comics/issue.xtc"));
   EXPECT_TRUE(isLibraryBookFile("/Comics/issue.xtch"));
+  EXPECT_TRUE(isLibraryBookFile("/Books/kindle.azw3"));
   EXPECT_TRUE(isLibraryBookFile("/Books/./book.epub"));
 }
 

@@ -87,10 +87,9 @@ In the order they are meant to be built.
 4. **A Read Later app.** Built: wallabag and Readeck on your own server, or Readwise
    Reader with your own key. Articles are saved as books, so they have your fonts,
    highlights and notes. To try: the real services.
-5. **MOBI and AZW3 books**, without copy protection. Each is made into an EPUB on the
-   card once, so that search, notes and highlights work as in any book. libmobi
-   (LGPL-3.0 or later) is the first candidate; whether it fits the X4's memory is the
-   first thing to find out.
+5. **MOBI and AZW3 books**, without copy protection. Built ([guide](mobi.md)). To try:
+   books bought or made in many places, and the time the first opening takes on a real
+   X4.
 6. **Offline maps**, an app that shows a map pack made on a computer, as Encyclopedia
    does with Wikipedia. The packs come from OpenStreetMap's data, not from its tile
    servers, which do not allow offline downloads.

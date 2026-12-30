@@ -30,6 +30,8 @@ class Epub {
   std::string tocNavItem;
   // where is the EPUBfile?
   std::string filepath;
+  // The EPUB file that is read. Another file only for a MOBI book, which is unpacked into its cache.
+  std::string contentPath;
   // the base path for items in the EPUB file
   std::string contentBasePath;
   // Cache key based on filepath, source size, and modification time.
@@ -52,6 +54,8 @@ class Epub {
                        bool* noCoverPathFound = nullptr);
   bool generateThumbBmpForCover(int height, const std::string& coverImageHref) const;
   bool openProtection();
+  bool unpackMobi();
+  bool generateThumbBmpFromMobi(int height) const;
   bool parseTocNcxFile(ZipFile* sharedZip) const;
   bool parseTocNavFile(ZipFile* sharedZip) const;
   void discoverCssFilesFromZip(ZipFile* sharedZip = nullptr);

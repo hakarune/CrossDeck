@@ -13,7 +13,7 @@ behaves like LocalSend 1.19.1.
 3. The reader shows who wants to send. Choose Accept. The same device is not asked about again until you leave the
    screen.
 
-EPUB, TXT, MD, XTC and XTCH are taken, up to 512 MB each; pictures and messages are not. Books go to the card's `Books`
+EPUB, MOBI, AZW3, TXT, MD, XTC and XTCH are taken, up to 512 MB each; pictures and messages are not. Books go to the card's `Books`
 folder, or to the top of the card when it has none. A book whose name is there already is kept as it is and not sent
 again. Nothing is kept of half a book. The screen closes after ten minutes without use, and the X4 and X3 restart
 quickly on the way out, as they do after every use of Wi-Fi.

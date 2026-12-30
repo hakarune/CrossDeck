@@ -4,6 +4,7 @@
 #include <FsHelpers.h>
 #include <HalStorage.h>
 #include <Memory.h>
+#include <Mobi.h>
 #include <Txt.h>
 #include <Xtc.h>
 #include <ZipFile.h>
@@ -60,6 +61,12 @@ void readBookDetails(const std::string& path, BookDetails& out) {
     if (metadata.seriesIndex && *metadata.seriesIndex >= 0 && *metadata.seriesIndex < 6000) {
       out.number = static_cast<uint16_t>(std::lround(*metadata.seriesIndex * 10));
     }
+    return;
+  }
+  if (FsHelpers::hasMobiExtension(path)) {
+    // About a fifth of the text is tags.
+    mobi::Info info;
+    if (mobi::readInfo(path, info) == mobi::Result::Ok) out.words = info.textLength / 5 * 4 / PLAIN_BYTES_PER_WORD;
     return;
   }
   if (FsHelpers::hasXtcExtension(path)) {

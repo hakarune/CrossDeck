@@ -32,7 +32,7 @@ TEST(EqualsIgnoreAsciiCase, RespectsViewBoundsAndEmbeddedNulls) {
 }
 
 TEST(ReflowableBookExtension, IncludesTextFormatsAndExcludesImageBooks) {
-  for (const auto path : {"/Books/book.epub"sv, "book.TXT"sv, "book.mD"sv}) {
+  for (const auto path : {"/Books/book.epub"sv, "book.TXT"sv, "book.mD"sv, "book.Mobi"sv, "book.azw3"sv, "book.AZW"sv}) {
     EXPECT_TRUE(FsHelpers::hasReflowableBookExtension(path));
   }
   for (const auto path : {"book.xtc"sv, "book.XTCH"sv, "book.bmp"sv, "book.epub.bak"sv, ""sv}) {

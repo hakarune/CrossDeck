@@ -26,6 +26,7 @@ These have not been used on any real reader yet:
 | 1.7.0: [Home as widgets](widgets.md#on-home) | in an emulator, as an X4 Pro and as an X4 |
 | 1.7.0: more free memory for apps on the X4 and X3 | in an emulator, as an X4; not with real Wi-Fi |
 | 1.8.0: [the wood Bookshelf](home-screens.md#the-bookshelf-home) | in an emulator, as an X4 Pro and as an X4 |
+| Not released yet: [MOBI and AZW3](mobi.md) | on a computer, and in an emulator as an X4 Pro and as an X4; the time it takes with a real card is not measured |
 | Gamepads, keyboards and remotes outside a book | which button does what, on a computer; not a real device |
 
 What to try, and how, is in [device-tests.md](device-tests.md).
@@ -40,6 +41,7 @@ What to try, and how, is in [device-tests.md](device-tests.md).
 | Refresh modes, their shortcut, and Turbo on the X4 Pro | [refresh-modes.md](refresh-modes.md) |
 | Faster page turns and the timing log | [speed.md](speed.md) |
 | Wallpapers and their order | [wallpapers.md](wallpapers.md) |
+| MOBI and AZW3 books | [mobi.md](mobi.md) |
 | Books from LocalSend and over Bluetooth | [localsend.md](localsend.md), [bluetooth-transfer.md](bluetooth-transfer.md) |
 
 What may come next is in the [roadmap](roadmap.md).
