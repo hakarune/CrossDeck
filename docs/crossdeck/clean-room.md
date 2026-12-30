@@ -18,8 +18,19 @@ licence and may be used under its terms. Look at the licence of each plugin befo
 
 First comparison, the same day, with the interface on Dessen's `master`: all 59 of its calls
 are in CrossDeck's runtime with the same numbers, names and arguments, except `describe`,
-which only its desktop runner has. That compares the lists; no Dessen app has been run on
-CrossDeck yet.
+which only its desktop runner has. That compares the lists.
+
+On 2026-12-30 four ready-made apps of `eszter007/dessen-matcha-plugins` (MIT) were run on
+CrossDeck in an emulator. As an X4 Pro, Insights, Ticket (at the end of a book) and the
+Matcha home screen opened and worked but for book covers; Flashcards opened, but could not
+take in a word list. As an X4, Ticket worked. Two calls answer differently, going by how
+those apps use them:
+
+- `book_cover`: Dessen puts the width and the height (two 16-bit numbers) before the
+  picture and answers the bytes written. CrossDeck gives the picture alone and answers its
+  width.
+- `fs_write`: Dessen answers 0 when the file is written. CrossDeck answers its length, which
+  its own apps check.
 
 The runtime was finished under the rules below, which are kept as the record of how.
 

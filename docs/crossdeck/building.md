@@ -110,7 +110,7 @@ Texts are in `lib/I18n/translations/`, one file for each language. Add new ones 
 5. Make a GitHub release whose tag is exactly that version, such as `1.3.0`:
 
    ```sh
-   gh release create 1.3.0 --target main --latest --title "CrossDeck 1.3.0" --notes-file notes.md
+   gh release create 1.3.0 --target main --latest=false --title "CrossDeck 1.3.0" --notes-file notes.md
    ```
 
 6. The **Compile Release** workflow builds ten boards and attaches the files, in about
