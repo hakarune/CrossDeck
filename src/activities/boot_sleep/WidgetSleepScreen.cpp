@@ -18,6 +18,7 @@
 #include "CrossPointSettings.h"
 #include "activities/home/WidgetContent.h"
 #include "sync/ReadingSessionLog.h"
+#include "util/PictureFile.h"
 
 using sleepwidgets::Widget;
 
@@ -64,6 +65,7 @@ void drawAt(GfxRenderer& renderer, const int64_t minute, const bool ticking) {
   }
   content->load(widgetcontent::forSleep(), minute, ticking, nullptr);
   content->loadStats();
+  content->preparePicture(renderer, /*popup=*/false);
   content->draw(renderer, /*make=*/true);
 }
 }  // namespace
@@ -103,7 +105,7 @@ void widgetsleep::forEachPicture(const std::function<bool(const char* folder, co
       if (file.isDirectory()) continue;
       name[0] = '\0';
       file.getName(name.get(), NAME_SIZE);
-      if (name[0] == '\0' || name[0] == '.' || !FsHelpers::hasBmpExtension(name.get())) continue;
+      if (name[0] == '\0' || name[0] == '.' || !picturefile::hasPictureName(name.get())) continue;
       if (strlen(folder) + 1 + strlen(name.get()) >= NAME_SIZE) continue;
       if (!use(folder, name.get())) return;
     }

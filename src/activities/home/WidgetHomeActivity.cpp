@@ -16,11 +16,15 @@
 #include "RecentBooksStore.h"
 #include "ReadingStatsActivity.h"
 #include "activities/boot_sleep/WidgetSleepScreen.h"
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+#include "activities/deck/DeckAppActivity.h"
+#endif
 #include "activities/settings/WidgetSettingsActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "sync/ReadingSessionLog.h"
+#include "util/SavedForecast.h"
 
 using sleepwidgets::Box;
 using sleepwidgets::Widget;
@@ -124,6 +128,23 @@ void WidgetHomeActivity::editNote() {
   });
 }
 
+// The Weather app; without it, the way to the Library that a widget with nothing to open takes.
+void WidgetHomeActivity::openWeather() {
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+  const std::string folder = savedforecast::appFolder();
+  if (!folder.empty()) {
+    auto app = makeUniqueNoThrow<DeckAppActivity>(renderer, mappedInput, folder, tr(STR_WEATHER));
+    if (!app) {
+      LOG_ERR("HOME", "OOM: Weather app");
+      return;
+    }
+    startActivityForResult(std::move(app), [this](const ActivityResult&) { reload(); });
+    return;
+  }
+#endif
+  activityManager.goToLibrary();
+}
+
 // The page of a book: favorites and collections.
 void WidgetHomeActivity::showBook(const int spot) {
   if (spot < 0 || spot >= static_cast<int>(spots.size())) return;
@@ -184,6 +205,9 @@ void WidgetHomeActivity::activate(const int spot) {
       break;
     case Widget::Shelf:
       showShelf();
+      break;
+    case Widget::Weather:
+      openWeather();
       break;
     default:
       activityManager.goToLibrary();
@@ -268,6 +292,7 @@ void WidgetHomeActivity::requestUpdate(const bool immediate) {
 }
 
 void WidgetHomeActivity::compose() {
+  content.preparePicture(renderer, /*popup=*/true);
   content.loadStats();
   renderer.clearScreen();
   auto drawn = content.draw(renderer, /*make=*/false);

@@ -28,6 +28,7 @@ Each widget opens what it shows:
 | This Month | your reading stats |
 | Medals | all medals |
 | Note | the note, to change it |
+| Weather | the Weather app |
 | Clock, Picture | the Library |
 
 - **Hold a book** for its page, where you make it a favorite or put it into a
@@ -55,14 +56,30 @@ Each widget opens what it shows:
 | Recent Books | the last books you opened |
 | Shelf | the covers of one collection, newest first. Favorites, or one you choose under **Books on the Shelf**; Home and the sleep screen share it |
 | Medals | your latest reading medals |
-| Picture | one BMP picture from `.sleep` or `sleep`, or a different one each time |
+| Picture | one picture (JPG, PNG or BMP) from `.sleep` or `sleep`, or a different one each time |
 | Note | a few words of your own, such as who to call if the reader is found |
+| Weather | today's highest and lowest temperature, the sky, how likely rain is, and the days after. In the list only while the Weather app is installed |
 
 The note is kept in `/.sleep/note.txt`, so you can also write it on a computer: plain
 text, up to 300 bytes. The same place on the card holds your
 [wallpapers](wallpapers.md); a picture is cut to the shape of its widget.
 
 The picture, the note and the shelf's collection are the same on both screens.
+
+## The weather
+
+Install **Weather** from the Store, open it once and choose a place. The widget then
+shows the forecast the app has saved.
+
+- **It never goes online by itself.** *As of* tells when the app last read the forecast.
+  To get a new one, open the app (on Home, choose the widget) and take **Update now**.
+- A forecast holds seven days. The widget starts with today's, so it stays useful for
+  most of a week, and says so when all its days are over.
+- A reader whose clock was never set cannot tell which day it is, and shows the day the
+  forecast was read.
+- A sleeping screen keeps what it showed when the reader fell asleep. Only next to a
+  Clock, on the X4 Pro, is it drawn again on a new day.
+- Celsius or Fahrenheit is as set in the app.
 
 ## The clock
 

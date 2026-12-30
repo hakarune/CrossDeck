@@ -28,9 +28,6 @@ is finished is in the [changelog](../../CHANGELOG.md).
 
 ## Next
 
-- **JPG and PNG on the sleep screen and in the Picture widget.** Today both only take BMP
-  files and skip the others without a word. The firmware can already turn JPG and PNG into
-  BMP, as it does for book covers, so they should just work. No app, and no WebP or GIF.
 - The speed of starting up, the store and apps. Typing, menus and Home are measured in
   [speed.md](speed.md): what is left there is the panel's own half second.
 - The [tests on a reader](device-tests.md), on the X4 and X3 above all.
@@ -67,9 +64,8 @@ In the order they are meant to be built.
      languages other than English.
 2. **Widgets**, on the sleep screen in 1.6.0 and on Home in 1.7.0
    ([guide](widgets.md)). To measure on a real X4 Pro: what the clock costs the battery.
-   - Next: a **Weather** widget, offered only when the Weather app is installed. It shows
-     the forecast the app saved, and how old it is. To decide: whether it may go online by
-     itself to fetch a new one.
+   - The Weather widget shows the forecast the app saved. To decide: whether it may go
+     online by itself to fetch a new one.
 3. **A Tasks app** for the store: lists with checkboxes, due dates and repeats, kept as
    a `todo.txt` on the card, working with no account. Built. It syncs with a server of
    your own over CalDAV, which Vikunja, Nextcloud Tasks, Radicale and Baikal all speak.

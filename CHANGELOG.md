@@ -3,6 +3,16 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
+## Not released yet
+
+- **JPG and PNG pictures on the sleep screen.** Put them in `.sleep` as they are, next to
+  your BMP files. The Picture widget shows them too. Photos straight from a phone work,
+  up to 12 megapixels and more, and one taken with the phone on its side stands upright.
+  Each is converted once, so the first time takes longer.
+- **A Weather widget** for the sleep screen and for Home, offered when the Weather app is
+  installed. It shows the forecast the app saved: today, the days after, and when it was
+  read. On Home it opens the app.
+
 ## 1.10.0 (2026-12-29)
 
 - **Typing on the X4 Pro no longer loses letters.** Two thumbs that touched the screen at

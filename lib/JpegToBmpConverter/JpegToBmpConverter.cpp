@@ -10,6 +10,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 #include "BmpStreamWriter.h"
 
@@ -20,6 +21,9 @@ constexpr int MAX_MCU_HEIGHT = 16;
 constexpr size_t JPEG_DECODER_SIZE = 20 * 1024;
 constexpr size_t MIN_FREE_HEAP = JPEG_DECODER_SIZE + 32 * 1024;
 constexpr uint32_t FP_ONE = 1UL << 16;
+// Of the decoded picture; a larger one is decoded at a half or a quarter of its size.
+constexpr int MAX_IMAGE_WIDTH = 2048;
+constexpr int MAX_IMAGE_HEIGHT = 3072;
 
 // Static file pointer for JPEGDEC open callback.
 // Safe in single-threaded embedded context; never accessed concurrently.
@@ -240,7 +244,7 @@ int bmpDrawCallback(JPEGDRAW* pDraw) {
 // Internal implementation with configurable target size and bit depth
 bool JpegToBmpConverter::jpegFileToBmpStreamInternal(HalFile& jpegFile, Print& bmpOut, int targetWidth,
                                                      int targetHeight, bool oneBit, bool crop,
-                                                     bool originalThresholds) {
+                                                     bool originalThresholds, int* quarterTurns) {
   LOG_DBG("JPG", "Converting JPEG to %s BMP (target: %dx%d)", oneBit ? "1-bit" : "2-bit", targetWidth, targetHeight);
 
   if (ESP.getFreeHeap() < MIN_FREE_HEAP) {
@@ -269,21 +273,30 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(HalFile& jpegFile, Print& b
   const bool progressiveDecode = (jpeg->getJPEGType() == JPEG_MODE_PROGRESSIVE);
   // JPEGDEC forces progressive streams to JPEG_SCALE_EIGHTH in DecodeJPEG,
   // so callback coordinates and MCU buffering must use the reduced decode grid.
-  const int decodedSrcWidth = progressiveDecode ? ((srcWidth + 7) >> 3) : srcWidth;
-  const int decodedSrcHeight = progressiveDecode ? ((srcHeight + 7) >> 3) : srcHeight;
+  int scaleShift = progressiveDecode ? 3 : 0;
+  while (scaleShift < 2 && (srcWidth > MAX_IMAGE_WIDTH << scaleShift || srcHeight > MAX_IMAGE_HEIGHT << scaleShift)) {
+    ++scaleShift;
+  }
+  const int scaleRounding = (1 << scaleShift) - 1;
+  const int decodedSrcWidth = (srcWidth + scaleRounding) >> scaleShift;
+  const int decodedSrcHeight = (srcHeight + scaleRounding) >> scaleShift;
 
   LOG_DBG("JPG", "JPEG dimensions: %dx%d", srcWidth, srcHeight);
   if (progressiveDecode) {
     LOG_DBG("JPG", "Progressive JPEG decode uses 1/8 source: %dx%d", decodedSrcWidth, decodedSrcHeight);
   }
 
-  constexpr int MAX_IMAGE_WIDTH = 2048;
-  constexpr int MAX_IMAGE_HEIGHT = 3072;
-
-  if (srcWidth <= 0 || srcHeight <= 0 || srcWidth > MAX_IMAGE_WIDTH || srcHeight > MAX_IMAGE_HEIGHT) {
-    LOG_DBG("JPG", "Image too large or invalid (%dx%d), max supported: %dx%d", srcWidth, srcHeight, MAX_IMAGE_WIDTH,
-            MAX_IMAGE_HEIGHT);
+  if (srcWidth <= 0 || srcHeight <= 0 || decodedSrcWidth > MAX_IMAGE_WIDTH || decodedSrcHeight > MAX_IMAGE_HEIGHT) {
+    LOG_ERR("JPG", "Image too large or invalid (%dx%d)", srcWidth, srcHeight);
     return false;
+  }
+
+  if (quarterTurns) {
+    // Exif: 3 is upside down, 6 and 8 lie on a side; the mirrored ones next to them turn alike.
+    static constexpr int TURNS[9] = {0, 0, 0, 2, 2, 1, 1, 3, 3};
+    const int orientation = jpeg->getOrientation();
+    *quarterTurns = orientation >= 0 && orientation <= 8 ? TURNS[orientation] : 0;
+    if (*quarterTurns % 2 != 0) std::swap(targetWidth, targetHeight);
   }
 
   int outWidth;
@@ -346,7 +359,9 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(HalFile& jpegFile, Print& b
   jpeg->setPixelType(EIGHT_BIT_GRAYSCALE);
   jpeg->setUserPointer(&ctx);
 
-  rc = jpeg->decode(0, 0, 0);
+  // Progressive ones are set to an eighth by the decoder itself.
+  static constexpr int SCALES[] = {0, JPEG_SCALE_HALF, JPEG_SCALE_QUARTER, 0};
+  rc = jpeg->decode(0, 0, SCALES[scaleShift]);
 
   if (rc == 1 && ctx.smoothUpscale && !ctx.error) {
     finishSmoothUpscale(&ctx);
@@ -373,4 +388,12 @@ bool JpegToBmpConverter::jpegFileToBmpStream(HalFile& jpegFile, Print& bmpOut, b
 bool JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(HalFile& jpegFile, Print& bmpOut, int targetMaxWidth,
                                                          int targetMaxHeight) {
   return jpegFileToBmpStreamInternal(jpegFile, bmpOut, targetMaxWidth, targetMaxHeight, true, true);
+}
+
+int JpegToBmpConverter::jpegFileToBmpStreamForPlace(HalFile& jpegFile, Print& bmpOut, const int width, const int height,
+                                                    const bool oneBit, const bool crop, const bool originalThresholds) {
+  int quarterTurns = 0;
+  return jpegFileToBmpStreamInternal(jpegFile, bmpOut, width, height, oneBit, crop, originalThresholds, &quarterTurns)
+             ? quarterTurns
+             : -1;
 }

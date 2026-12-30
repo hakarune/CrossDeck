@@ -10,6 +10,7 @@
 #include "MedalArt.h"
 #include "ShelfViews.h"
 #include "ViewParts.h"
+#include "images/WeatherIcons.h"
 
 // Only the X4 Pro can wake itself to keep a clock going, so the others do not carry its digits.
 #if !defined(ARDUINO) || FREEINK_DEVICE_X4PRO
@@ -372,6 +373,177 @@ void drawMedals(const GfxRenderer& renderer, const Box& box, const Model& model)
   }
 }
 
+void drawSky(const GfxRenderer& renderer, const int x, const int y, const Sky sky, const bool large) {
+  if (sky == Sky::Unknown) return;
+  const int side = large ? WEATHER_ICON_LARGE : WEATHER_ICON_SMALL;
+  const uint8_t* const bits =
+      large ? WEATHER_ICONS_LARGE[static_cast<int>(sky)] : WEATHER_ICONS_SMALL[static_cast<int>(sky)];
+  for (int row = 0; row < side; ++row) {
+    const auto inked = [&](const int i) { return i < side && (bits[(row * side + i) / 8] & (0x80 >> (i % 8))) != 0; };
+    for (int from = 0; from < side; ++from) {
+      if (!inked(from)) continue;
+      int to = from;
+      while (inked(to)) ++to;
+      renderer.fillRect(x + from, y + row, to - from, 1);
+      from = to;
+    }
+  }
+}
+
+const char* skyName(const Sky sky) {
+  switch (sky) {
+    case Sky::Clear:
+      return tr(STR_WEATHER_CLEAR);
+    case Sky::PartlyCloudy:
+      return tr(STR_WEATHER_PARTLY_CLOUDY);
+    case Sky::Cloudy:
+      return tr(STR_WEATHER_CLOUDY);
+    case Sky::Fog:
+      return tr(STR_WEATHER_FOG);
+    case Sky::Drizzle:
+      return tr(STR_WEATHER_DRIZZLE);
+    case Sky::Rain:
+      return tr(STR_WEATHER_RAIN);
+    case Sky::Snow:
+      return tr(STR_WEATHER_SNOW);
+    case Sky::Thunderstorm:
+      return tr(STR_WEATHER_THUNDERSTORM);
+    default:
+      return "";
+  }
+}
+
+std::string temperature(const int value) {
+  return value == Weather::UNKNOWN ? std::string("--") : std::to_string(value) + "\xC2\xB0";
+}
+std::string range(const Weather::Day& day) { return temperature(day.high) + " / " + temperature(day.low); }
+
+std::string rainChance(const Weather::Day& day) {
+  if (day.rain == Weather::UNKNOWN) return "";
+  char text[64];
+  snprintf(text, sizeof(text), day.sky == Sky::Snow ? tr(STR_WEATHER_SNOW_CHANCE) : tr(STR_WEATHER_RAIN_CHANCE),
+           day.rain);
+  return text;
+}
+
+// "As of 9:15", with the date unless that is known to be today. The date alone where both do not fit.
+std::string readAt(const GfxRenderer& renderer, const Weather& weather, const bool twelveHour, const int width) {
+  char at[80];
+  const int hour = twelveHour ? (weather.readHour % 12 == 0 ? 12 : weather.readHour % 12) : weather.readHour;
+  snprintf(at, sizeof(at), twelveHour ? "%d:%02d %s" : "%02d:%02d", hour, weather.readMinute,
+           weather.readHour < 12 ? "AM" : "PM");
+  const std::string time = at;
+  const auto sentence = [&at](const std::string& when) {
+    snprintf(at, sizeof(at), tr(STR_WEATHER_AS_OF), when.c_str());
+    return std::string(at);
+  };
+  if (weather.readToday) return sentence(time);
+  snprintf(at, sizeof(at), tr(STR_DATE_MONTH_DAY), word(tr(STR_MONTHS), weather.readMonth - 1).c_str(),
+             weather.readDay);
+  const std::string date = at;
+  const std::string both = sentence(date + ", " + time);
+  return renderer.getTextWidth(SMALL_FONT_ID, both.c_str()) <= width ? both : sentence(date);
+}
+
+// The day's name where it fits, or its letter.
+std::string dayName(const GfxRenderer& renderer, const int font, const int weekday, const int width) {
+  std::string name = word(tr(STR_WEEKDAYS), weekday);
+  return renderer.getTextWidth(font, name.c_str()) <= width ? name : word(tr(STR_WEEKDAY_LETTERS), weekday);
+}
+
+void drawWeather(const GfxRenderer& renderer, const Box& box, const Model& model) {
+  const Weather& weather = model.weather;
+  if (weather.state != Weather::State::Ready || weather.days.empty()) {
+    message(renderer, box, weather.state == Weather::State::Old ? tr(STR_WEATHER_OLD) : tr(STR_WEATHER_NONE));
+    return;
+  }
+  const Weather::Day& now = weather.days.front();
+  const int later = static_cast<int>(weather.days.size()) - 1;
+  const int placeHeight = renderer.getLineHeight(UI_12_FONT_ID);
+  const int textHeight = renderer.getLineHeight(UI_10_FONT_ID);
+  const int smallHeight = renderer.getLineHeight(SMALL_FONT_ID);
+  const std::string today = word(tr(STR_WEEKDAYS), now.weekday);
+  const std::string temperatures = range(now);
+  const std::string chance = rainChance(now);
+  const std::string read = readAt(renderer, weather, model.clock.twelveHour,
+                                  box.w <= box.h ? box.w : box.w - WEATHER_ICON_LARGE - 20);
+
+  if (box.w <= box.h) {
+    centered(renderer, UI_12_FONT_ID, box, box.y, weather.place.c_str(), EpdFontFamily::BOLD);
+    int y = box.y + placeHeight;
+    centered(renderer, UI_10_FONT_ID, box, y, today.c_str());
+    y += textHeight + 8;
+    drawSky(renderer, box.x + (box.w - WEATHER_ICON_LARGE) / 2, y, now.sky, true);
+    y += WEATHER_ICON_LARGE + 8;
+    const int font = numberFont(renderer, temperatures.c_str(), box.w);
+    centeredNumber(renderer, box, y, font, temperatures.c_str());
+    y += numberHeight(renderer, font) + 6;
+    centered(renderer, UI_10_FONT_ID, box, y, skyName(now.sky));
+    y += textHeight;
+    centered(renderer, UI_10_FONT_ID, box, y, chance.c_str());
+    y += textHeight + 8;
+    const int bottom = box.bottom() - smallHeight;
+    centered(renderer, SMALL_FONT_ID, box, bottom, read.c_str());
+    // The days after: name, picture, temperatures.
+    constexpr int ROW = WEATHER_ICON_SMALL + 6;
+    const int rows = std::min(later, (bottom - 4 - y) / ROW);
+    for (int i = 1; i <= rows; ++i, y += ROW) {
+      const Weather::Day& day = weather.days[i];
+      const std::string text = range(day);
+      const int width = renderer.getTextWidth(SMALL_FONT_ID, text.c_str());
+      const int textY = y + (ROW - smallHeight) / 2;
+      renderer.drawText(SMALL_FONT_ID, box.right() - width, textY, text.c_str());
+      const int room = box.w - width - WEATHER_ICON_SMALL - 12;
+      drawSky(renderer, box.x + room + 6, y + 3, day.sky, false);
+      renderer.drawText(SMALL_FONT_ID, box.x, textY, dayName(renderer, SMALL_FONT_ID, day.weekday, room).c_str());
+    }
+    return;
+  }
+
+  // Wide: the picture with the words beside it, and the days after in a row. A low place keeps what fits.
+  const int daysHeight = 2 * smallHeight + WEATHER_ICON_SMALL + 4;
+  const bool heading = box.h >= placeHeight + 6 + WEATHER_ICON_LARGE;
+  const int headingHeight = heading ? placeHeight + 6 : 0;
+  const int columns = std::min(later, 5);
+  const bool days = columns > 0 && box.h >= headingHeight + WEATHER_ICON_LARGE + 8 + daysHeight;
+  const int space = box.h - headingHeight - WEATHER_ICON_LARGE - (days ? daysHeight : 0);
+  int y = box.y;
+  if (heading) {
+    const int width = renderer.getTextWidth(UI_10_FONT_ID, today.c_str());
+    renderer.drawText(UI_10_FONT_ID, box.right() - width, y + placeHeight - textHeight, today.c_str());
+    line(renderer, UI_12_FONT_ID, box.x, y, box.w - width - 12, weather.place.c_str(), EpdFontFamily::BOLD);
+    y += headingHeight;
+  }
+  y += std::max(0, days ? space / 3 : space / 2);
+  drawSky(renderer, box.x, y, now.sky, true);
+  const Box text{box.x + WEATHER_ICON_LARGE + 20, heading ? y : box.y, box.w - WEATHER_ICON_LARGE - 20, 0};
+  const int bottom = heading ? std::max(y + WEATHER_ICON_LARGE, days ? 0 : box.bottom()) : box.bottom();
+  int textY = text.y;
+  if (!heading) {
+    line(renderer, UI_12_FONT_ID, text.x, textY, text.w, weather.place.c_str(), EpdFontFamily::BOLD);
+    textY += placeHeight;
+  }
+  const int font = numberFont(renderer, temperatures.c_str(), text.w, heading ? 0 : 1);
+  number(renderer, font, text.x, textY, temperatures.c_str());
+  textY += numberHeight(renderer, font) + 4;
+  std::string words = skyName(now.sky);
+  if (!chance.empty()) words += (words.empty() ? "" : ", ") + chance;
+  if (textY + textHeight <= bottom) line(renderer, UI_10_FONT_ID, text.x, textY, text.w, words.c_str());
+  textY += textHeight;
+  if (textY + smallHeight <= bottom) line(renderer, SMALL_FONT_ID, text.x, textY, text.w, read.c_str());
+  if (!days) return;
+
+  const int top = box.bottom() - daysHeight;
+  const int width = box.w / columns;
+  for (int i = 0; i < columns; ++i) {
+    const Weather::Day& day = weather.days[i + 1];
+    const Box column{box.x + i * width + 2, top, width - 4, daysHeight};
+    centered(renderer, SMALL_FONT_ID, column, top, dayName(renderer, SMALL_FONT_ID, day.weekday, column.w).c_str());
+    drawSky(renderer, column.x + (column.w - WEATHER_ICON_SMALL) / 2, top + smallHeight + 2, day.sky, false);
+    centered(renderer, SMALL_FONT_ID, column, box.bottom() - smallHeight, range(day).c_str());
+  }
+}
+
 void drawNote(const GfxRenderer& renderer, const Box& box, const std::string& note) {
   if (note.empty()) {
     message(renderer, box, tr(STR_WIDGET_NO_NOTE));
@@ -551,6 +723,9 @@ std::vector<Spot> draw(const GfxRenderer& renderer, const Model& model, const Dr
         break;
       case Widget::Note:
         drawNote(renderer, box, model.note);
+        break;
+      case Widget::Weather:
+        drawWeather(renderer, box, model);
         break;
       default:
         break;

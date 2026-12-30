@@ -32,6 +32,7 @@
 #include "fontIds.h"
 #include "images/CrossDeckLogo120.h"
 #include "images/MoonIcon.h"
+#include "util/PictureFile.h"
 
 namespace {
 // Metalio: B/W sleep images use the full 0xF7 waveform instead of HALF (two
@@ -488,9 +489,11 @@ HalFile findNextSleepCandidate(HalFile& dir, const SleepRecentKind recentKind, c
     dirFile.getName(name, MAX_SLEEP_FILE_NAME_LEN);
     if (name[0] == '\0' || name[0] == '.') continue;
 
-    const bool isBmp = FsHelpers::hasBmpExtension(name);
-    const bool isPng = recentKind == SleepRecentKind::Overlay && FsHelpers::hasPngExtension(std::string_view{name});
-    if (!isBmp && !isPng) {
+    // An overlay needs see-through parts, which a JPG cannot have.
+    const bool supported = recentKind == SleepRecentKind::Overlay
+                               ? FsHelpers::hasBmpExtension(name) || FsHelpers::hasPngExtension(std::string_view{name})
+                               : picturefile::hasPictureName(name);
+    if (!supported) {
       LOG_DBG("SLP", "Skipping unsupported sleep image: %s", name);
       continue;
     }
@@ -500,8 +503,13 @@ HalFile findNextSleepCandidate(HalFile& dir, const SleepRecentKind recentKind, c
   return {};
 }
 
-bool isValidSleepCandidate(HalFile& file, const char* name) {
-  if (FsHelpers::hasPngExtension(std::string_view{name})) return isValidPngHeader(file);
+bool isValidSleepCandidate(HalFile& file, const char* name, const SleepRecentKind recentKind) {
+  if (recentKind == SleepRecentKind::Standard) {
+    const auto kind = picturefile::kindOf(file);
+    if (kind != picturefile::Kind::Bmp) return kind != picturefile::Kind::None;
+  } else if (FsHelpers::hasPngExtension(std::string_view{name})) {
+    return isValidPngHeader(file);
+  }
   Bitmap bitmap(file);
   return bitmap.parseHeaders() == BmpReaderError::Ok;
 }
@@ -639,7 +647,7 @@ bool selectRandomSleepFile(const char* firstDirPath, const char* secondDirPath, 
       auto file = openSleepCandidate(dirPath, localIndex, recentKind, name.get());
       if (!file) return !selectedPath.empty();
 
-      if (validCandidates || isValidSleepCandidate(file, name.get())) {
+      if (validCandidates || isValidSleepCandidate(file, name.get(), recentKind)) {
         const bool deferredLast = !selectedPath.empty();
         selectedPath.reserve(strlen(dirPath) + 1 + strlen(name.get()));
         selectedPath = dirPath;
@@ -676,7 +684,7 @@ bool selectRandomSleepFile(const char* firstDirPath, const char* secondDirPath, 
           for (uint16_t entry = 0; entry < directoryCounts[i]; ++entry, ++index) {
             auto candidate = findNextSleepCandidate(dir, recentKind, name.get());
             if (!candidate) return !selectedPath.empty();
-            if (index != lcgState && isValidSleepCandidate(candidate, name.get())) {
+            if (index != lcgState && isValidSleepCandidate(candidate, name.get(), recentKind)) {
               validCandidates[index / 8] |= candidateBit(index);
             }
           }
@@ -813,9 +821,40 @@ void SleepActivity::onEnter() {
   }
 }
 
-bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
+// A JPG or PNG, made into a BMP of the screen's size the first time.
+bool SleepActivity::renderConvertedSleepPicture(const std::string& path) const {
+  const bool thresholds = useOriginalCoverThresholds(renderer);
+  const bool crop = SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::CROP;
+  releaseSdFontCachesForDecode(renderer);
+  const auto copy =
+      picturefile::grayCopy(path, renderer.getScreenWidth(), renderer.getScreenHeight(), crop, thresholds,
+                            thresholds ? std::string("|t") + panelGrayLevelsTag() : "");
   HalFile file;
-  if (!Storage.openFileForRead("SLP", path, file)) return false;
+  if (copy.path.empty() || !Storage.openFileForRead("SLP", copy.path, file)) return false;
+  Bitmap bitmap(file);
+  if (bitmap.parseHeaders() != BmpReaderError::Ok) {
+    file.close();
+    Storage.remove(copy.path.c_str());
+    return false;
+  }
+  // A photo taken on its side is drawn on its side.
+  static constexpr GfxRenderer::Orientation TURNED[] = {GfxRenderer::Portrait, GfxRenderer::LandscapeCounterClockwise,
+                                                        GfxRenderer::PortraitInverted, GfxRenderer::LandscapeClockwise};
+  const auto before = renderer.getOrientation();
+  renderer.setOrientation(TURNED[copy.quarterTurns]);
+  renderBitmapSleepScreen(bitmap);
+  renderer.setOrientation(before);
+  return true;
+}
+
+bool SleepActivity::renderCustomSleepPicture(const std::string& path) const {
+
+  HalFile file;
+  if (!Storage.exists(path.c_str()) || !Storage.openFileForRead("SLP", path, file)) return false;
+  if (picturefile::kindOf(file) != picturefile::Kind::Bmp) {
+    file.close();
+    return renderConvertedSleepPicture(path);
+  }
   Bitmap source(file);
   if (source.parseHeaders() != BmpReaderError::Ok) return false;
   LOG_DBG("SLP", "Loading: %s", path.c_str());
@@ -866,16 +905,23 @@ bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
 
 void SleepActivity::renderCustomSleepScreen() const {
   // /sleep.bmp on the SD root takes priority over both custom sleep directories.
-  // CrossDeck: a sleep.bmp inside one of them then wins over the pictures beside it.
-  for (const char* path : {"/sleep.bmp", "/.sleep/sleep.bmp", "/sleep/sleep.bmp"}) {
-    if (renderCustomSleepBmp(path)) return;
+  // CrossDeck: a sleep.bmp inside one of them then wins over the pictures beside it. So does a JPG or PNG of the name.
+  for (const char* folder : {"/", "/.sleep/", "/sleep/"}) {
+    for (const char* name : {"sleep.bmp", "sleep.jpg", "sleep.jpeg", "sleep.png"}) {
+      if (renderCustomSleepPicture(std::string(folder) + name)) return;
+    }
   }
 
-  std::string selectedPath;
-  selectRandomSleepFile("/.sleep", "/sleep", SleepRecentKind::Standard, selectedPath);
-  if (!selectedPath.empty()) {
+  // A picture can turn out to be broken only while it is converted; the next one gets its turn then.
+  constexpr int TRIES = 3;
+  std::string triedPath;
+  for (int i = 0; i < TRIES; ++i) {
+    std::string selectedPath;
+    selectRandomSleepFile("/.sleep", "/sleep", SleepRecentKind::Standard, selectedPath);
+    if (selectedPath.empty() || selectedPath == triedPath) break;
     delay(100);
-    if (renderCustomSleepBmp(selectedPath)) return;
+    if (renderCustomSleepPicture(selectedPath)) return;
+    triedPath = std::move(selectedPath);
   }
 
   renderDefaultSleepScreen();

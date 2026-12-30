@@ -49,6 +49,9 @@ class Content {
   // The reading stats are large and only drawing needs them.
   void loadStats();
   void releaseStats();
+  // Before drawing: a JPG or PNG is made into a copy of the right size, which can take some seconds the first
+  // time. `popup` says so on the screen.
+  void preparePicture(const GfxRenderer& renderer, bool popup);
   // `make`: missing covers are made at once, however long it takes.
   std::vector<sleepwidgets::Spot> draw(const GfxRenderer& renderer, bool make);
   // The book a chosen spot stands for; "" for none.

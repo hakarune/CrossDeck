@@ -17,6 +17,7 @@
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
 #include "shelf/Collections.h"
+#include "util/SavedForecast.h"
 
 namespace fui = freeink::ui;
 using sleepwidgets::Layout;
@@ -45,6 +46,8 @@ StrId widgetName(const Widget widget) {
       return StrId::STR_NOTE;
     case Widget::Shelf:
       return StrId::STR_WIDGET_SHELF;
+    case Widget::Weather:
+      return StrId::STR_WEATHER;
     default:
       return StrId::STR_NONE_OPT;
   }
@@ -173,6 +176,8 @@ void WidgetSettingsActivity::chooseWidget(const int slot) {
   for (uint8_t i = 0; i < static_cast<uint8_t>(Widget::Count); ++i) {
     const auto widget = static_cast<Widget>(i);
     if (widget == Widget::Clock && !widgetsleep::clockSupported()) continue;
+    // It shows what the Weather app keeps, so without the app there is nothing to offer.
+    if (widget == Widget::Weather && widget != setup(home).slots[slot] && !savedforecast::appInstalled()) continue;
     if (widget == setup(home).slots[slot]) current = static_cast<int>(offered.size());
     offered.push_back(widget);
     names.emplace_back(I18N.get(widgetName(widget)));

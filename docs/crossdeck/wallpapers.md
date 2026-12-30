@@ -13,8 +13,8 @@ Each time the reader goes to sleep it shows the first of these that it finds:
 
 | | Where | What it is for |
 | --- | --- | --- |
-| 1 | `sleep.bmp` at the top of the card, outside every folder | a card or badge from the Cards app, for as long as you want it there |
-| 2 | `sleep.bmp` inside `.sleep`, or else inside `sleep` | the one wallpaper you always want to see |
+| 1 | a picture named `sleep` (`sleep.bmp`, `sleep.jpg`, `sleep.jpeg` or `sleep.png`) at the top of the card, outside every folder | a card or badge from the Cards app, for as long as you want it there |
+| 2 | one named `sleep` inside `.sleep`, or else inside `sleep` | the one wallpaper you always want to see |
 | 3 | any picture in `.sleep` and `sleep` | a shuffle: each is shown once before any comes back |
 
 ```
@@ -22,8 +22,8 @@ SD card
 |-- sleep.bmp            only while a card is on the sleep screen
 `-- .sleep
     |-- sleep.bmp        shown every time; rename it to have the shuffle
-    |-- 001-first.bmp
-    `-- 002-second.bmp
+    |-- 001-first.jpg
+    `-- 002-second.png
 ```
 
 The second line is CrossDeck's own, from 0.4.1. In CrossPoint and older versions
@@ -43,15 +43,24 @@ takes the card away and puts yours back.
 
 ## Pictures that work
 
-- BMP files, not compressed, best with 24-bit color. JPEG and PNG files are not
-  shown from these folders, also not when renamed to `.bmp`.
-- 480 x 800 fits the X4 and X4 Pro, and 528 x 792 the X3. Others are scaled, up
-  to 2048 x 3072.
+| | Up to | Not shown |
+| --- | --- | --- |
+| JPG (`.jpg`, `.jpeg`) | 8192 x 12288 dots | the rare kinds: arithmetic coding, lossless |
+| PNG | 4096 x 8192 dots | interlaced ones |
+| BMP | 2048 x 3072 dots | compressed ones |
+
+- 480 x 800 fits the X4 and X4 Pro, and 528 x 792 the X3. All others are scaled.
+- A photo taken with the phone on its side is turned upright, as the phone marked it.
+- A JPG or PNG is converted the first time it is shown, which takes some seconds and
+  longer for a large photo. The copy is kept in `/.crosspoint`; your own file is not
+  changed.
+- A *progressive* JPG, as some websites make them, is read at an eighth of its size and
+  looks softer. Saved again as a normal JPG it is sharp.
+- WebP and GIF files are passed over.
 
 A picture the reader cannot use is passed over without a message, and the next in
-the order is shown. So if `sleep.bmp` never appears, look at where it is, then at
-what kind of file it is: in Paint, **Save as > BMP picture, 24-bit** makes one
-that works.
+the order is shown. So if a picture never appears, look at where it is, then at
+what kind of file it is: in Paint, **Save as > JPEG picture** makes one that works.
 
 To turn a JPEG into the sleep picture on the reader itself, open it in **Browse
 Files** and hold the picture (or press Select), then confirm **Set Sleep Cover?**

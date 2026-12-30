@@ -22,6 +22,8 @@
 #include "shelf/Collections.h"
 #include "util/BookProgress.h"
 #include "util/LibraryIndexing.h"
+#include "util/PictureFile.h"
+#include "util/SavedForecast.h"
 
 using sleepwidgets::Box;
 using sleepwidgets::Layout;
@@ -29,8 +31,62 @@ using sleepwidgets::Spot;
 using sleepwidgets::Widget;
 
 namespace {
+// Pictures that could not be read, so that they are not tried over and over.
+std::vector<uint32_t> unreadable;
+
+bool isUnreadable(const std::string& path) {
+  return std::find(unreadable.begin(), unreadable.end(), readingstats::bookId(path.c_str())) != unreadable.end();
+}
+
+// A finished copy of just over the box's size: its middle, dot by dot.
+bool drawDottedCopy(const GfxRenderer& renderer, const Box& box, const picturefile::Copy& copy) {
+  HalFile file;
+  if (!Storage.openFileForRead("SLP", copy.path, file)) return false;
+  Bitmap bitmap(file);
+  if (bitmap.parseHeaders() != BmpReaderError::Ok) return false;
+  const bool sideways = copy.quarterTurns % 2 != 0;
+  const int w = std::min(bitmap.getWidth(), sideways ? box.h : box.w);
+  const int h = std::min(bitmap.getHeight(), sideways ? box.w : box.h);
+  const int left = (bitmap.getWidth() - w) / 2;
+  const int top = (bitmap.getHeight() - h) / 2;
+  const auto raw = makeUniqueNoThrow<uint8_t[]>(bitmap.getRowBytes());
+  const auto gray = makeUniqueNoThrow<uint8_t[]>(bitmap.getWidth());
+  if (!raw || !gray) {
+    LOG_ERR("SLP", "OOM: widget picture");
+    return false;
+  }
+  for (int y = 0; y < h; ++y) {
+    if (bitmap.readRowGray(top + y, gray.get(), raw.get()) != BmpReaderError::Ok) return false;
+    for (int x = 0; x < w; ++x) {
+      if (gray[left + x] >= 128) continue;
+      switch (copy.quarterTurns) {
+        case 1:
+          renderer.drawPixel(box.x + h - 1 - y, box.y + x);
+          break;
+        case 2:
+          renderer.drawPixel(box.x + w - 1 - x, box.y + h - 1 - y);
+          break;
+        case 3:
+          renderer.drawPixel(box.x + y, box.y + w - 1 - x);
+          break;
+        default:
+          renderer.drawPixel(box.x + x, box.y + y);
+          break;
+      }
+    }
+    if ((y & 63) == 63) vTaskDelay(1);
+  }
+  return true;
+}
+
+bool isBmp(const std::string& path) {
+  HalFile file;
+  return Storage.openFileForRead("SLP", path, file) && picturefile::kindOf(file) == picturefile::Kind::Bmp;
+}
+
 // Fills the box with the middle of the picture, in black and white dots.
 bool drawPicture(const GfxRenderer& renderer, const Box& box, const std::string& path) {
+  if (!isBmp(path)) return drawDottedCopy(renderer, box, picturefile::dottedCopy(path, box.w, box.h));
   HalFile file;
   if (!Storage.openFileForRead("SLP", path, file)) return false;
   Bitmap bitmap(file);
@@ -82,12 +138,16 @@ bool drawPicture(const GfxRenderer& renderer, const Box& box, const std::string&
 }
 
 std::string pictureToShow() {
-  if (SETTINGS.widgetPicture[0] != '\0' && Storage.exists(SETTINGS.widgetPicture)) return SETTINGS.widgetPicture;
+  if (SETTINGS.widgetPicture[0] != '\0' && Storage.exists(SETTINGS.widgetPicture) &&
+      !isUnreadable(SETTINGS.widgetPicture)) {
+    return SETTINGS.widgetPicture;
+  }
   // Each one replaces the pick so far with a chance of one in those seen: all are equally likely.
   std::string pick;
   uint32_t seen = 0;
   widgetsleep::forEachPicture([&](const char* folder, const char* name) {
-    if (esp_random() % ++seen == 0) pick = std::string(folder) + "/" + name;
+    std::string path = std::string(folder) + "/" + name;
+    if (!isUnreadable(path) && esp_random() % ++seen == 0) pick = std::move(path);
     return true;
   });
   return pick;
@@ -183,6 +243,7 @@ void widgetcontent::Content::load(const Setup& setup, const int64_t minute, cons
     model.currentBook = readingstats::bookId(paths.front().c_str());
     model.progress = loadBookProgress(paths.front());
   }
+  if (setup.has(Widget::Weather)) model.weather = savedforecast::load(minute);
   if (setup.has(Widget::Note)) model.note = widgetsleep::readNote();
   if (setup.has(Widget::Picture) && picture.empty()) picture = pictureToShow();
 }
@@ -197,6 +258,32 @@ void widgetcontent::Content::loadStats() {
 void widgetcontent::Content::releaseStats() {
   model.stats = nullptr;
   loaded.stats.reset();
+}
+
+void widgetcontent::Content::preparePicture(const GfxRenderer& renderer, const bool popup) {
+  if (picture.empty() || std::find(model.slots.begin(), model.slots.end(), Widget::Picture) == model.slots.end()) {
+    return;
+  }
+  const auto places = model.area.w > 0
+                          ? sleepwidgets::boxes(model.area, model.layout)
+                          : sleepwidgets::boxes(renderer.getScreenWidth(), renderer.getScreenHeight(), model.layout);
+  constexpr int TRIES = 3;
+  bool told = !popup;
+  for (int attempt = 0; attempt < TRIES && !picture.empty() && !isBmp(picture); ++attempt) {
+    bool good = true;
+    for (int i = 0; i < sleepwidgets::SLOTS && good; ++i) {
+      if (model.slots[i] != Widget::Picture) continue;
+      const Box& box = places[i];
+      if (!told && !picturefile::hasDottedCopy(picture, box.w, box.h)) {
+        GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
+        told = true;
+      }
+      good = !picturefile::dottedCopy(picture, box.w, box.h).path.empty();
+    }
+    if (good) return;
+    unreadable.push_back(readingstats::bookId(picture.c_str()));
+    picture = pictureToShow();
+  }
 }
 
 std::vector<Spot> widgetcontent::Content::draw(const GfxRenderer& renderer, const bool make) {

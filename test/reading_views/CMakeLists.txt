@@ -25,6 +25,7 @@ add_library(ReadingScreens STATIC
   ${REPO_ROOT}/src/components/SleepWidgets.cpp
   ${REPO_ROOT}/src/shelf/ShelfFile.cpp
   ${REPO_ROOT}/src/stats/ReadingStats.cpp
+  ${REPO_ROOT}/src/util/SavedForecastFile.cpp
   ${REPO_ROOT}/lib/EpdFont/EpdFont.cpp
   ${REPO_ROOT}/lib/EpdFont/EpdFontFamily.cpp
   ${REPO_ROOT}/lib/EpdFont/FontDecompressor.cpp

@@ -174,7 +174,8 @@ file works on every supported reader.
 - **Bluetooth controls everywhere (X4 Pro).** A gamepad, keyboard or page remote
   works on Home, in the store, in settings and in games, not only in books.
 - **Wallpapers.** Keep pictures in `.sleep` on the card and they take turns on the
-  sleep screen, or name one `sleep.bmp` to always show it. A loyalty card or badge
+  sleep screen, or name one `sleep.jpg` to always show it.
+  JPG, PNG and BMP all work, photos from a phone too. A loyalty card or badge
   can wait there too. See [docs/crossdeck/wallpapers.md](docs/crossdeck/wallpapers.md).
   Or show your reading in [widgets](docs/crossdeck/widgets.md) instead.
 - **Books without a cable.** Over Wi-Fi, from Calibre, from an OPDS library,

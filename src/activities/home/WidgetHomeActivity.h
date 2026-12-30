@@ -50,6 +50,7 @@ class WidgetHomeActivity final : public Activity {
   void openStats(int page);
   void openWidgets();
   void editNote();
+  void openWeather();
 
  public:
   explicit WidgetHomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,

@@ -717,8 +717,8 @@ When using **Custom**, **Cover**, **Cover + Custom** or **Cover + Transparent**,
 
 To use custom sleep images, set the sleep screen mode to **Custom** or **Cover + Custom**, then place images on the SD card:
 
-- **Many pictures that take turns:** Create a folder named `.sleep` (or `sleep`) at the top of the SD card and put any number of `.bmp` images inside. Each is shown once before any comes back.
-- **One picture, every time:** Name it `sleep.bmp` inside that folder.
+- **Many pictures that take turns:** Create a folder named `.sleep` (or `sleep`) at the top of the SD card and put any number of `.jpg`, `.png` or `.bmp` images inside. Each is shown once before any comes back.
+- **One picture, every time:** Name it `sleep.jpg` (or `.png`, `.bmp`) inside that folder.
 - **Above all others:** A `sleep.bmp` at the top of the card, outside every folder. The Cards app puts a loyalty card or badge here while you want it on the sleep screen.
 
 More about the order, and which pictures work, is in [Wallpapers](docs/crossdeck/wallpapers.md).
@@ -736,7 +736,7 @@ Transparent overlay files are intentionally separate from normal sleep images. R
 
 > [!TIP]
 > For best results:
-> - For non-transparent **Custom** mode, use uncompressed BMP files with 24-bit color depth.
+> - For non-transparent **Custom** mode, any JPG or PNG will do, photos from a phone too. BMP files have to be uncompressed.
 > - For **Transparent** mode, use a PNG or uncompressed 32-bit BGRA BMP for per-pixel alpha, or a regular BMP for white-as-transparent artwork.
 > - X4: Use a resolution of 480x800 pixels to match the device's screen resolution.
 > - X3: Use a resolution of 528x792 pixels to match the device's screen resolution.

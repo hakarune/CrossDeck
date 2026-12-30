@@ -3,9 +3,11 @@
 #include <gtest/gtest.h>
 
 #include <cstdlib>
+#include <cstring>
 #include <string>
 
 #include "src/components/SleepWidgets.h"
+#include "src/util/SavedForecast.h"
 
 using namespace sleepwidgets;
 using namespace readingstats;
@@ -63,6 +65,19 @@ Model model(const ReadingStats& stats, const Layout layout, const Widget a, cons
   return m;
 }
 
+Weather forecast(const int days) {
+  Weather w;
+  w.state = Weather::State::Ready;
+  w.place = "Llanfairpwllgwyngyll by the Sea";
+  constexpr Sky SKIES[] = {Sky::PartlyCloudy, Sky::Thunderstorm, Sky::Snow, Sky::Rain, Sky::Fog, Sky::Drizzle, Sky::Clear};
+  for (int i = 0; i < days; ++i) w.days.push_back({(3 + i) % 7, SKIES[i], -12 + i, -25 + i, 10 * i});
+  w.readMonth = 9;
+  w.readDay = 28;
+  w.readHour = 9;
+  w.readMinute = 5;
+  return w;
+}
+
 // Text stays inside a widget's own box, and off other text.
 void expectClean(const GfxRenderer& gfx, const Model& m, const std::string& name) {
   EXPECT_EQ(gfx.outside, 0) << name;
@@ -112,13 +127,17 @@ TEST(SleepWidgets, EveryWidgetFitsEveryPlace) {
                                 {Widget::Note, Widget::Book, Widget::Medals},
                                 {Widget::Shelf, Widget::Recent, Widget::Book},
                                 {Widget::Book, Widget::Shelf, Widget::Month},
-                                {Widget::Recent, Widget::Medals, Widget::Shelf}};
+                                {Widget::Recent, Widget::Medals, Widget::Shelf},
+                                {Widget::Weather, Widget::Clock, Widget::Recent},
+                                {Widget::Clock, Widget::Weather, Widget::Shelf},
+                                {Widget::Month, Widget::Book, Widget::Weather}};
   for (const Screen& screen : SCREENS) {
     for (int layout = 0; layout < static_cast<int>(Layout::Count); ++layout) {
       for (size_t set = 0; set < std::size(SETS); ++set) {
         const std::string name = std::string("sleep-") + screen.name + "-" + std::to_string(layout) + "-" + std::to_string(set);
         Model m = model(full, static_cast<Layout>(layout), SETS[set][0], SETS[set][1], SETS[set][2]);
         m.clock.twelveHour = set % 2 == 0;
+        m.weather = forecast(7);
         GfxRenderer gfx(screen.width, screen.height);
         const auto art = [](GfxRenderer& to) {
           return [&to](const Box& box, int) {
@@ -156,6 +175,7 @@ TEST(SleepWidgets, EveryWidgetFitsEveryPlace) {
         m.books.clear();
         m.shelf.clear();
         m.note.clear();
+        m.weather = {};
         m.progress = -1;
         m.clock.known = set % 2 == 0;
         m.clock.ticking = false;
@@ -178,4 +198,107 @@ TEST(SleepWidgets, ALongNoteStaysInItsBox) {
   draw(gfx, m, [](const Box&, int) { return false; });
   expectClean(gfx, m, "long note");
   EXPECT_FALSE(gfx.texts.empty());
+}
+
+TEST(SleepWidgets, TheForecastFitsOnItsLastDaysAndWithGaps) {
+  ReadingStats stats;
+  for (const Screen& screen : SCREENS) {
+    for (int layout = 0; layout < static_cast<int>(Layout::Count); ++layout) {
+      for (int days = 1; days <= 7; ++days) {
+        Model m = model(stats, static_cast<Layout>(layout), Widget::Weather, Widget::Weather, Widget::Weather);
+        m.weather = forecast(days);
+        m.weather.readToday = days == 7;
+        if (days == 2) m.weather.days[0] = {3, Sky::Unknown, Weather::UNKNOWN, Weather::UNKNOWN, Weather::UNKNOWN};
+        GfxRenderer gfx(screen.width, screen.height);
+        const auto spots = draw(gfx, m, [](const Box&, int) { return false; });
+        EXPECT_EQ(spots.size(), 3u);
+        const std::string name = std::string("weather-") + screen.name + "-" + std::to_string(layout) + "-" + std::to_string(days);
+        expectClean(gfx, m, name);
+        save(gfx, name);
+      }
+    }
+  }
+}
+
+namespace {
+// weather.sav byte by byte, as the Weather app's structs lie in memory.
+struct SavedFile {
+  uint8_t bytes[savedforecast::FILE_SIZE] = {};
+  void put16(const size_t at, const int value) {
+    bytes[at] = static_cast<uint8_t>(value);
+    bytes[at + 1] = static_cast<uint8_t>(value >> 8);
+  }
+  void put32(const size_t at, const int32_t value) {
+    put16(at, value & 0xFFFF);
+    put16(at + 2, value >> 16);
+  }
+  SavedFile() {
+    put32(0, 0x31485457);
+    bytes[4] = bytes[5] = 1;
+    memcpy(bytes + 8, "Berlin", 6);
+    bytes[153] = 9;
+    bytes[154] = 15;
+    put32(156, 3600);
+    bytes[160] = 7;
+    for (int i = 0; i < 7; ++i) {
+      const size_t at = 162 + i * 12;
+      put16(at, 2026);
+      bytes[at + 2] = 12;
+      bytes[at + 3] = static_cast<uint8_t>(22 + i);
+      put16(at + 4, i == 0 ? 2 : 61);
+      put16(at + 6, 55 - i * 20);
+      put16(at + 8, -15 - i * 20);
+      put16(at + 10, i == 1 ? -9999 : i * 10);
+    }
+  }
+  Weather parse(const int64_t now) const { return savedforecast::parse(bytes, sizeof(bytes), now); }
+};
+constexpr int64_t DEC_22_NOON = 1797940800;  // 2026-12-22 12:00 UTC, a Tuesday
+}  // namespace
+
+TEST(SavedForecast, StartsWithToday) {
+  const SavedFile file;
+  const Weather first = file.parse(DEC_22_NOON);
+  ASSERT_EQ(first.state, Weather::State::Ready);
+  EXPECT_EQ(first.place, "Berlin");
+  EXPECT_TRUE(first.readToday);
+  EXPECT_EQ(first.readHour, 9);
+  EXPECT_EQ(first.readMinute, 15);
+  ASSERT_EQ(first.days.size(), 7u);
+  EXPECT_EQ(first.days[0].weekday, 2);
+  EXPECT_EQ(first.days[0].sky, Sky::PartlyCloudy);
+  EXPECT_EQ(first.days[0].high, 6);  // 5.5, away from zero, as in the app
+  EXPECT_EQ(first.days[0].low, -2);
+  EXPECT_EQ(first.days[1].rain, Weather::UNKNOWN);
+
+  const Weather later = file.parse(DEC_22_NOON + 3 * 86400);
+  ASSERT_EQ(later.days.size(), 4u);
+  EXPECT_FALSE(later.readToday);
+  EXPECT_EQ(later.days[0].weekday, 5);
+  EXPECT_EQ(later.readDay, 22);
+
+  // Past midnight there, an hour before it is here.
+  EXPECT_EQ(file.parse(DEC_22_NOON + 11 * 3600 + 1800).days.size(), 6u);
+  EXPECT_EQ(file.parse(DEC_22_NOON + 7 * 86400).state, Weather::State::Old);
+  EXPECT_EQ(file.parse(0).days.size(), 7u);
+}
+
+TEST(SavedForecast, FahrenheitAsInTheApp) {
+  SavedFile file;
+  file.bytes[6] = 1;
+  EXPECT_EQ(file.parse(DEC_22_NOON).days[0].high, 42);
+  EXPECT_EQ(file.parse(DEC_22_NOON).days[0].low, 29);
+}
+
+TEST(SavedForecast, NothingFromABrokenOrEmptyFile) {
+  SavedFile file;
+  EXPECT_EQ(savedforecast::parse(file.bytes, 100, DEC_22_NOON).state, Weather::State::None);
+  file.bytes[5] = 0;  // a place, not yet a forecast
+  EXPECT_EQ(file.parse(DEC_22_NOON).state, Weather::State::None);
+  file.bytes[5] = 1;
+  file.bytes[164] = 40;  // no such month
+  EXPECT_EQ(file.parse(DEC_22_NOON).state, Weather::State::None);
+  file.bytes[164] = 12;
+  file.bytes[160] = 0;
+  EXPECT_EQ(file.parse(DEC_22_NOON).state, Weather::State::None);
 }
