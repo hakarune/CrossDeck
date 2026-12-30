@@ -29,7 +29,7 @@ it, and runs 67 free apps and games that you add from a store on the reader.
 
 <p align="center"><a href="docs/screenshots/README.md"><b>More screenshots: every screen, 54 pictures</b></a></p>
 
-**Version 1.9.0.** CrossDeck works on a real Xteink X4 Pro with no issues, and so do
+**Version 1.10.0.** CrossDeck works on a real Xteink X4 Pro with no issues, and so do
 the apps and games it installs. What is still to be tried on the X4
 and X3, and the known issues, are in [the status page](docs/crossdeck/status.md).
 

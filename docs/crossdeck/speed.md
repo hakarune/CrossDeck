@@ -237,7 +237,7 @@ Measured in the same way, in the emulator. A real reader has not been measured y
 emulator cannot press with two fingers at once: that part is covered by
 `test/typing_touch/` only.
 
-| X4 Pro | 1.9.0 | now |
+| X4 Pro | 1.9.0 | 1.10.0 |
 | --- | --- | --- |
 | Buttons for selected text | 1328 ms | 557 ms |
 | From Recent to Home while covers are being made | three refreshes, 1957 ms | one, 1099 ms |

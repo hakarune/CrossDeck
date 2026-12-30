@@ -3,7 +3,7 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
-## Not released yet
+## 1.10.0 (2026-12-29)
 
 - **Typing on the X4 Pro no longer loses letters.** Two thumbs that touched the screen at
   the same moment cost both letters. Each finger now counts for itself, the screen draws

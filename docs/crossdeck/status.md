@@ -1,6 +1,6 @@
 # CrossDeck status
 
-Version 1.9.0, 2026-12-29. What changed in each version is in the
+Version 1.10.0, 2026-12-29. What changed in each version is in the
 [changelog](../../CHANGELOG.md).
 
 ## Where it stands
@@ -27,6 +27,7 @@ These have not been used on any real reader yet:
 | 1.7.0: more free memory for apps on the X4 and X3 | in an emulator, as an X4; not with real Wi-Fi |
 | 1.8.0: [the wood Bookshelf](home-screens.md#the-bookshelf-home) | in an emulator, as an X4 Pro and as an X4 |
 | 1.9.0: [MOBI and AZW3](mobi.md) | on a computer, and in an emulator as an X4 Pro and as an X4; the time it takes with a real card is not measured |
+| 1.10.0: typing with several fingers, and the shorter menu | the menu and fast typing in an emulator, as an X4 Pro and as an X4; two fingers at once only in a test on a computer |
 | Gamepads, keyboards and remotes outside a book | which button does what, on a computer; not a real device |
 
 What to try, and how, is in [device-tests.md](device-tests.md).
