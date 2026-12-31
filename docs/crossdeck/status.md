@@ -1,6 +1,6 @@
 # CrossDeck status
 
-Version 1.14.0, 2026-12-31. What changed in each version is in the
+Version 1.15.0, 2026-12-31. What changed in each version is in the
 [changelog](../../CHANGELOG.md).
 
 ## Where it stands
@@ -35,6 +35,7 @@ These have not been used on any real reader yet:
 | 1.14.0: the end cards, saved as pictures or not | in an emulator, as an X4 Pro, an X4 and an X3 |
 | 1.14.0: the end card of an app, saved as a picture | in an emulator, as an X4 Pro and an X4, with Ticket |
 | 1.14.0: whole pictures in the Picture widget | in an emulator, as an X4 Pro |
+| 1.15.0: the new Book Pass, its QR code and boarding pass code | in an emulator, as an X4 Pro, an X4 and an X3; read by a barcode reader on a computer |
 | Gamepads, keyboards and remotes outside a book | which button does what, on a computer; not a real device |
 
 What to try, and how, is in [device-tests.md](device-tests.md).
