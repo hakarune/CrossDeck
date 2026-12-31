@@ -1,6 +1,6 @@
 # CrossDeck status
 
-Version 1.13.0, 2026-12-31. What changed in each version is in the
+Version 1.14.0, 2026-12-31. What changed in each version is in the
 [changelog](../../CHANGELOG.md).
 
 ## Where it stands
@@ -32,6 +32,9 @@ These have not been used on any real reader yet:
 | 1.12.0: [the Weather widget updating itself](widgets.md#the-weather) | in an emulator, as an X4 Pro and as an X4 |
 | 1.13.0: [widgets that grow, Reading Stats](widgets.md), the new Medals and Current Book widgets | in an emulator, as an X4 Pro |
 | 1.13.0: book covers for apps made for Dessen | in an emulator, as an X4 Pro, an X4 and an X3 |
+| 1.14.0: the end cards, saved as pictures or not | in an emulator, as an X4 Pro, an X4 and an X3 |
+| 1.14.0: the end card of an app, saved as a picture | in an emulator, as an X4 Pro and an X4, with Ticket |
+| 1.14.0: whole pictures in the Picture widget | in an emulator, as an X4 Pro |
 | Gamepads, keyboards and remotes outside a book | which button does what, on a computer; not a real device |
 
 What to try, and how, is in [device-tests.md](device-tests.md).

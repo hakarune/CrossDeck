@@ -261,11 +261,7 @@ void ReaderActivity::updateEndOfBook() {
     requestUpdate();
     return;
   }
-  // The last page is read: count it now, so that this book and its medal show.
-  bool fromChip = false;
-  const int64_t epoch = readingSessionLog::clockNow(&fromChip);
-  readerSession.onRenderComplete(millis(), epoch, fromChip, getProgressBasisPoints());
-  flushReaderSession();
+  countLastPage();
   releasePages();
 
   bookmoments::EndingModel model;
@@ -285,6 +281,29 @@ void ReaderActivity::updateEndOfBook() {
   endOfBookOptionsReady.store(true, std::memory_order_release);
   requestUpdate();
 }
+
+// The last page is read: count it now, so that this book and its medal show.
+void ReaderActivity::countLastPage() {
+  bool fromChip = false;
+  const int64_t epoch = readingSessionLog::clockNow(&fromChip);
+  readerSession.onRenderComplete(millis(), epoch, fromChip, getProgressBasisPoints());
+  flushReaderSession();
+}
+
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+std::string ReaderActivity::endCardPicture(const std::string& app) {
+  RenderLock lock(*this);
+  countLastPage();
+  releasePages();
+  bookmoments::EndingModel model;
+  model.title = getBookTitle();
+  {
+    const auto loaded = readingStatsStore::load();
+    if (loaded.stats) EndOfBookOptions::addReading(model, *loaded.stats, loaded.today, bookPath);
+  }
+  return EndOfBookOptions::pictureFor(model, app.c_str());
+}
+#endif
 
 bool ReaderActivity::endOfBookMenuActive() const {
   return isAtEndOfBook() && endOfBookOptionsReady.load(std::memory_order_acquire) && endOfBookOptions->menuActive();
@@ -315,7 +334,7 @@ bool ReaderActivity::handleEndOfBookMenu(const bool suppressConfirmRelease) {
       return true;
     case EndOfBookOptions::Action::OpenApp:
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
-      if (!activityManager.openEndCardApp(bookPath)) requestUpdate();
+      if (!activityManager.openEndCardApp(*this)) requestUpdate();
 #endif
       return true;
     case EndOfBookOptions::Action::Busy:

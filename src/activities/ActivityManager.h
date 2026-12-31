@@ -19,6 +19,7 @@
 
 class Activity;    // forward declaration
 class RenderLock;  // forward declaration
+class ReaderActivity;
 
 enum class HomeMenuItem { NONE, FILE_BROWSER, LIBRARY, PLUGINS, OPDS_BROWSER, FILE_TRANSFER, SETTINGS_MENU, SHELF_GAMES, SHELF_APPS, SHELF_KIDS, TOOLS };
 
@@ -110,7 +111,7 @@ class ActivityManager {
   void goToShelf(const char* tag, const char* title);
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
   // Over the reader, the app chosen for the end of a book. False when there is none.
-  bool openEndCardApp(const std::string& book);
+  bool openEndCardApp(ReaderActivity& reader);
 #endif
   void goToReader(std::string path, bool allowFastInitialRefresh = false);
   void goToSleep(bool fromTimeout = false);

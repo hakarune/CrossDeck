@@ -45,6 +45,7 @@ class DeckServices {
   bool followsTouch = false;
   bool refreshRequested = false;
   bool refreshFull = false;
+  bool presented = false;  // the app has shown something
   bool wifiUsed = false;  // wifi_connect turned Wi-Fi on
   int32_t exitCode = 0;
 
@@ -202,6 +203,10 @@ class DeckServices {
   int32_t call_reading_stats(uint32_t stats_addr, uint32_t stats_len);
   int32_t call_sound(uint32_t hz, uint32_t ms);
   int32_t call_touch();
+
+  bool showsHints() const {
+    return hintHeight > 0 && (hintLabels[0][0] || hintLabels[1][0] || hintLabels[2][0] || hintLabels[3][0]);
+  }
 
  private:
   // Wi-Fi takes about 40 KB. Where that leaves too little for the fonts it is

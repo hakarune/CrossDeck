@@ -131,8 +131,9 @@ void ActivityManager::renderTaskLoop() {
 }
 
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
-bool ActivityManager::openEndCardApp(const std::string& book) {
+bool ActivityManager::openEndCardApp(ReaderActivity& reader) {
   if (SETTINGS.endCardApp[0] == '\0') return false;
+  const std::string& book = reader.bookPathForEvents();
   for (const auto& offered : pluginevents::endCardApps()) {
     if (offered.name != SETTINGS.endCardApp) continue;
 #if !defined(BOARD_HAS_PSRAM)
@@ -152,6 +153,7 @@ bool ActivityManager::openEndCardApp(const std::string& book) {
       LOG_ERR("ACT", "OOM: end-of-book Deck app");
       return false;
     }
+    if (SETTINGS.endCardSave) app->savePictureAs(reader.endCardPicture(offered.name));
     pushActivity(std::move(app));
     return true;
   }
@@ -179,7 +181,7 @@ void ActivityManager::loop() {
       deckEndHookReader = currentActivity.get();
       pluginevents::Var vars[] = {{"book", reader->bookPathForEvents().c_str()}};
       pluginevents::emit(pluginevents::Event::ReaderEnd, vars, 1);
-      if (openEndCardApp(reader->bookPathForEvents())) return;
+      if (openEndCardApp(*reader)) return;
     }
   }
 #endif

@@ -17,9 +17,9 @@ class EndCardSettingsActivity final : public UiListActivity {
  private:
   enum Row { StyleRow, FirstPart, SaveRow = FirstPart + 5, Preview, Reset, ROW_COUNT };
 
-  // An app decides itself what stands on its card: only the style and the way back are left.
-  int listCount() const override { return appTitle.empty() ? ROW_COUNT : 2; }
-  int rowAt(int index) const { return appTitle.empty() || index == StyleRow ? index : Reset; }
+  // An app decides itself what stands on its card: no parts and no preview then.
+  int listCount() const override { return appTitle.empty() ? ROW_COUNT : 3; }
+  int rowAt(int index) const { return appTitle.empty() || index == StyleRow ? index : index == 1 ? SaveRow : Reset; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   bool handleCustomInput() override;

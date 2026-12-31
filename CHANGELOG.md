@@ -3,7 +3,7 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
-## Not released yet
+## 1.14.0 (2026-12-31)
 
 - **An end card when you finish a book**: a Book Pass with the cover, the dates, your
   reading time and any new medal, or a Large Cover. The screen with the list is still
@@ -11,6 +11,7 @@ What changed in each version, newest first. The files are on the
   card, a preview, and a way back to the default.
 - **Collect your end cards.** With Save as Picture on, the card of every book you finish is
   kept in the `End Cards` folder of the SD card, as a BMP that any computer opens.
+  That goes for the end cards of apps and games too.
 - **Apps offer an end card and no longer take over.** The first time you finish a book
   after installing one, CrossDeck asks whether to use it.
 - **The Picture widget shows the whole picture**, as large as its place allows. It used to

@@ -588,6 +588,8 @@ app and a mode in the plugin's `device.json`:
   listed under Settings, Reader, End Card, and the reader is asked about it once, at the
   end of the next book. Chosen, it opens in place of the firmware's own end card, which
   is still there when the app closes. A game may offer one the same way.
+  With Save as Picture on, the firmware saves what the app shows once it has waited 1.5
+  seconds for input, or at the first input. The app need not do anything for it.
 
 ## Background
 

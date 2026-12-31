@@ -4,6 +4,7 @@
 #include <BitmapHelpers.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
+#include <HalDisplay.h>
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -107,7 +108,7 @@ bool ScreenshotUtil::saveFramebufferAsBmp(const char* filename, const GfxRendere
 }
 
 bool ScreenshotUtil::saveRegionAsBmp(const char* filename, const GfxRenderer& renderer, int left, int top, int width,
-                                     int height) {
+                                     int height, const bool asShown) {
   const uint8_t* framebuffer = renderer.getFrameBuffer();
   if (!framebuffer) {
     return false;
@@ -124,6 +125,7 @@ bool ScreenshotUtil::saveRegionAsBmp(const char* filename, const GfxRenderer& re
   const int panelHeight = renderer.getDisplayHeight();
   const int stride = renderer.getDisplayWidthBytes();
   const auto orientation = renderer.getOrientation();
+  const uint8_t turned = asShown && display.isInverted() ? 1 : 0;
 
   const uint32_t rowSizePadded = (width + 31) / 32 * 4;
   auto rowBuffer = makeUniqueNoThrow<uint8_t[]>(rowSizePadded);
@@ -186,7 +188,7 @@ bool ScreenshotUtil::saveRegionAsBmp(const char* filename, const GfxRenderer& re
           break;
       }
       int fbIndex = srcY * stride + (srcX / 8);
-      uint8_t pixel = (framebuffer[fbIndex] >> (7 - (srcX % 8))) & 0x01;
+      uint8_t pixel = (framebuffer[fbIndex] >> (7 - (srcX % 8)) & 0x01) ^ turned;
       rowBuffer[outX / 8] |= pixel << (7 - (outX % 8));
     }
     if (file.write(rowBuffer.get(), rowSizePadded) != rowSizePadded) {

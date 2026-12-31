@@ -837,7 +837,9 @@ After the last page you get an end card. Choose it in **Settings → Reader → 
 
 Dates, reading time, highlights, the medal and the next book can each be left off, and **Preview** shows the result with your last book. Reading time and the first day are known for books read on CrossDeck from their beginning.
 
-**Save as Picture** keeps the card of every book you finish, without the buttons, in the `End Cards` folder of the SD card: `012-The-Marvelous-Land-of-Oz-pass.bmp` for your twelfth book. (A reader whose clock was never set does not know the number and leaves it off.) It is off until you turn it on. Each card is saved once, as it first showed. For one you finished before, open the book and go past its last page. Delete a picture to have it made again. Cards of installed apps are not saved.
+**Save as Picture** keeps the card of every book you finish, without the buttons, in the `End Cards` folder of the SD card: `012-The-Marvelous-Land-of-Oz-pass.bmp` for your twelfth book. (A reader whose clock was never set does not know the number and leaves it off.) It is off until you turn it on. Each card is saved once, as it first showed. For one you finished before, open the book and go past its last page. Delete a picture to have it made again.
+
+The card of an installed app is saved too, under the name of the app, as `012-The-Marvelous-Land-of-Oz-ticket.bmp`. It is the whole screen as the app first shows it, with the app's own buttons, and dark in night mode.
 
 **Reset to Default** brings back the Book Pass with everything on it, and turns Save as Picture off. Pictures you saved stay.
 

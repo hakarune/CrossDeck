@@ -93,6 +93,11 @@ class ReaderActivity : public Activity {
   bool handleEndOfBookPageTurn(bool prevTriggered, bool nextTriggered);
   // Gets the ending ready when the book ends, on the loop task: it reads files and counts the session.
   void updateEndOfBook();
+  void countLastPage();
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+  // Where to save the card an app is about to show, "" when it is there already. Counts the book first.
+  std::string endCardPicture(const std::string& app);
+#endif
   virtual void releasePages() {}  // makes room for the cover at the end of the book
   virtual int highlightCount() const { return 0; }
   virtual void openNotesFromEnd() {}

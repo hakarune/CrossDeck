@@ -123,18 +123,26 @@ void EndOfBookOptions::addReading(bookmoments::EndingModel& model, const reading
   }
 }
 
+std::string EndOfBookOptions::pictureFor(const bookmoments::EndingModel& book, const char* kind) {
+  char title[100];
+  FsHelpers::sanitizePathComponentForFat32(book.title.empty() ? "book" : book.title.c_str(), title, sizeof(title));
+  char number[12] = "";
+  if (book.number > 0) snprintf(number, sizeof(number), "%03d-", static_cast<int>(book.number));
+  char path[180];
+  snprintf(path, sizeof(path), "/End Cards/%s%s-%s.bmp", number, title, kind);
+  return Storage.exists(path) ? std::string() : std::string(path);
+}
+
 void EndOfBookOptions::keepPicture() {
   if (!SETTINGS.endCardSave) return;
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+  // The app's card is the one to keep; this one only stands behind it.
+  const auto apps = pluginevents::endCardApps();
+  if (std::any_of(apps.begin(), apps.end(), [](const auto& app) { return app.name == SETTINGS.endCardApp; })) return;
+#endif
   static constexpr const char* KINDS[] = {"pass", "cover", "list"};
   static_assert(std::size(KINDS) == static_cast<size_t>(endcards::Style::Count));
-  char title[100];
-  FsHelpers::sanitizePathComponentForFat32(model.book.title.empty() ? "book" : model.book.title.c_str(), title,
-                                           sizeof(title));
-  char number[12] = "";
-  if (model.book.number > 0) snprintf(number, sizeof(number), "%03d-", static_cast<int>(model.book.number));
-  char path[140];
-  snprintf(path, sizeof(path), "/End Cards/%s%s-%s.bmp", number, title, KINDS[static_cast<size_t>(style)]);
-  if (!Storage.exists(path)) picturePath = path;
+  picturePath = pictureFor(model.book, KINDS[static_cast<size_t>(style)]);
 }
 
 // Called with the card in the frame buffer, before anything is drawn over it.

@@ -28,6 +28,8 @@ class DeckAppActivity final : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   bool skipLoopDelay() override;
+  // As an end card: saves what the app shows first as a picture there. "" for none.
+  void savePictureAs(std::string path) { picturePath = std::move(path); }
   RemoteUse remoteUse() const override { return RemoteUse::App; }
 
  private:
@@ -54,6 +56,9 @@ class DeckAppActivity final : public Activity {
   int savedClip[4] = {0, 0, 0, 0};
   GfxRenderer::Orientation savedOrientation = GfxRenderer::Orientation::Portrait;
 
+  std::string picturePath;
+  unsigned long waitingSince = 0;
+
   unsigned long backHeldSince = 0;
   bool confirmDown = false;
   bool confirmLongSent = false;
@@ -67,6 +72,7 @@ class DeckAppActivity final : public Activity {
   void drawMessage();
   bool pollInput(uint32_t& event);
   void endApp();
+  void savePicture();
   void restoreClip();
   void freeMemory();
 };

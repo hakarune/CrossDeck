@@ -281,6 +281,7 @@ void DeckServices::draw_hints() {
 }
 
 void DeckServices::present(bool full) {
+  presented = true;
   draw_hints();
   if (followsTouch) {
     // The activity refreshes on the render task,

@@ -33,6 +33,9 @@ class EndOfBookOptions : private UiAppHost {
   static void addReading(bookmoments::EndingModel& model, const readingstats::ReadingStats& stats, int32_t today,
                          const std::string& bookPath);
 
+  // Where the picture of a book's card goes, "" if there is one already.
+  static std::string pictureFor(const bookmoments::EndingModel& model, const char* kind);
+
   // Saves the card in /End Cards when it is first drawn, if the reader wants that. After load().
   // A picture that is there already stays: later the medal is no longer new.
   void keepPicture();

@@ -24,12 +24,15 @@
 #include "components/UITheme.h"
 #include "deck_types.h"
 #include "fontIds.h"
+#include "util/ScreenshotUtil.h"
 
 namespace {
 
 constexpr unsigned long DECK_BACK_EXIT_MS = 1000;
 constexpr unsigned long DECK_CONFIRM_LONG_MS = 700;
 constexpr unsigned long DECK_MESSAGE_MS = 3000;
+// An app that waits this long has finished drawing.
+constexpr unsigned long DECK_SETTLED_MS = 1500;
 
 uint32_t packTap(uint32_t type, int x, int y) {
   const uint32_t ux = static_cast<uint32_t>(x < 0 ? 0 : (x > 4095 ? 4095 : x));
@@ -239,6 +242,21 @@ void DeckAppActivity::render(RenderLock&&) {
 
 bool DeckAppActivity::skipLoopDelay() { return phase == Phase::Running; }
 
+void DeckAppActivity::savePicture() {
+  const bool waiting = phase == Phase::WaitEvent || phase == Phase::WaitTimeout;
+  if (picturePath.empty() || !services || !services->presented || !waiting) return;
+  if (refreshing.load(std::memory_order_acquire)) return;
+  RenderLock lock;
+  const int height = services->safeH - (services->showsHints() ? services->hintHeight : 0);
+  if (ScreenshotUtil::saveRegionAsBmp(picturePath.c_str(), renderer, services->safeX, services->safeY, services->safeW,
+                                      height, /*asShown=*/true)) {
+    LOG_DBG("DECK", "Saved %s", picturePath.c_str());
+  } else {
+    LOG_ERR("DECK", "Could not save %s", picturePath.c_str());
+  }
+  picturePath.clear();
+}
+
 void DeckAppActivity::endApp() {
   if (services) {
     services->clearBackArea();
@@ -359,6 +377,7 @@ void DeckAppActivity::loop() {
     if (backHeldSince == 0) backHeldSince = millis();
     if (millis() - backHeldSince >= DECK_BACK_EXIT_MS) {
       LOG_INF("DECK", "Back held: ending %s", title.c_str());
+      savePicture();
       endApp();
       return;
     }
@@ -368,6 +387,8 @@ void DeckAppActivity::loop() {
 
   uint32_t event = 0;
   if (!services->hasQueuedEvent() && pollInput(event)) services->pushEvent(event);
+  // Before the first input changes the screen, or once the screen stands still.
+  if (!picturePath.empty() && (services->hasQueuedEvent() || millis() - waitingSince >= DECK_SETTLED_MS)) savePicture();
 
   if (phase == Phase::WaitEvent || phase == Phase::WaitTimeout) {
     uint32_t queued = 0;
@@ -522,6 +543,7 @@ void DeckAppActivity::loop() {
     return;
   }
 
+  waitingSince = millis();
   if (services->waitKind == DeckServices::WaitKind::Event) {
     phase = Phase::WaitEvent;
   } else if (services->waitKind == DeckServices::WaitKind::Timeout) {
