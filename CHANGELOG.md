@@ -8,7 +8,8 @@ What changed in each version, newest first. The files are on the
 - **The Book Pass has a new layout.** The dates stand at the top, with the year, and a QR
   code beside the cover leads a phone to the book on Goodreads, StoryGraph or Open Library.
   Settings, Reader, End Card has the choice, or none.
-- **Without a new medal the pass has a real barcode**, with a line below it. Scan it and see.
+- **Without a new medal the pass has a real boarding pass code**, with a line below it. Scan
+  it and see.
 - **Books whose file gives the ISBN alone**, without calling it one, have it recognized.
 - **QR codes for texts of 79 to 114 characters**, and some longer ones, could not be scanned.
 

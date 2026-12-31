@@ -839,7 +839,7 @@ Dates, reading time, highlights, the medal and the next book can each be left of
 
 **Book Pass QR Code** picks where the code leads: Goodreads, StoryGraph, Open Library, or nowhere. It goes by the ISBN in the book's file, or searches for the title and author if there is none. The reader sends nothing itself; only the phone that scans the code goes online.
 
-Without a new medal, the pass ends in a barcode. It is a real one. Android's Google Lens or any barcode app can read it.
+Without a new medal, the pass ends in a code like the one on a boarding pass (PDF417). It is a real one. Google Lens or a barcode app that knows PDF417 can read it.
 
 **Save as Picture** keeps the card of every book you finish, without the buttons, in the `End Cards` folder of the SD card: `012-The-Marvelous-Land-of-Oz-pass.bmp` for your twelfth book. (A reader whose clock was never set does not know the number and leaves it off.) It is off until you turn it on. Each card is saved once, as it first showed. For one you finished before, open the book and go past its last page. Delete a picture to have it made again.
 

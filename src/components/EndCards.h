@@ -43,7 +43,7 @@ struct Layout {
   Box code;           // the QR code, whole squares; no width: none
   int codeRight = 0;  // how far its caption may go
   Box stub;                          // the part of a pass that tears off
-  Box bars;                          // the barcode; no width: a medal is there
+  Box bars;                          // the code on the stub; no width: a medal is there
   std::array<Box, BUTTONS> buttons;  // no width: not there
   bool lying = false;                // wider than high
 };
@@ -52,8 +52,5 @@ struct Layout {
 Layout layout(const GfxRenderer& renderer, const Box& area, Style style, const Model& model);
 // Everything but the cover and the QR code.
 void draw(const GfxRenderer& renderer, const Layout& layout, Style style, const Model& model, Button selected);
-
-// What the barcode of a book says when it is scanned, in as much room as there is.
-const char* hiddenMessage(uint32_t code, int width);
 
 }  // namespace endcards

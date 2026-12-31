@@ -5,11 +5,11 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <cstring>
 #include <iterator>
 #include <vector>
 
 #include "MedalArt.h"
+#include "PassCodes.h"
 #include "ViewParts.h"
 #include "fontIds.h"
 #include "stats/ReadingStats.h"
@@ -32,7 +32,7 @@ constexpr int MEDAL_SIZE = 64;
 constexpr int MIN_SQUARE = 3;  // smaller ones a phone may not read
 constexpr int MAX_SQUARE = 5;
 constexpr int CODE_GAP = 6;
-constexpr int BAR = 2;  // the thinnest line of the barcode
+constexpr int SQUARE = 2;  // of the code on the stub
 
 struct Stat {
   std::string value;
@@ -163,57 +163,33 @@ void drawDates(const GfxRenderer& renderer, const Box& box, const bookmoments::E
   drawBookSign(renderer, middle - SIGN / 2, y - SIGN / 3, SIGN, true);
 }
 
-// Code 128, set B: the widths of the lines and gaps of each sign, from the space on.
-constexpr char CODE_SIGNS[][7] = {
-    "212222", "222122", "222221", "121223", "121322", "131222", "122213", "122312", "132212", "221213", "221312",
-    "231212", "112232", "122132", "122231", "113222", "123122", "123221", "223211", "221132", "221231", "213212",
-    "223112", "312131", "311222", "321122", "321221", "312212", "322112", "322211", "212123", "212321", "232121",
-    "111323", "131123", "131321", "112313", "132113", "132311", "211313", "231113", "231311", "112133", "112331",
-    "132131", "113123", "113321", "133121", "313121", "211331", "231131", "213113", "213311", "213131", "311123",
-    "311321", "331121", "312113", "312311", "332111", "314111", "221411", "431111", "111224", "111422", "121124",
-    "121421", "141122", "141221", "112214", "112412", "122114", "122411", "142112", "142211", "241211", "221114",
-    "413111", "241112", "134111", "111242", "121142", "121241", "114212", "124112", "124211", "411212", "421112",
-    "421211", "212141", "214121", "412121", "111143", "111341", "131141", "114113", "114311", "411113", "411311",
-    "113141", "114131", "311141", "411131", "211412", "211214"};
-constexpr int CODE_START = 104;
-constexpr char CODE_STOP[] = "2331112";
-constexpr int CODE_SIGN_WIDTH = 11;
-
-int codeWidth(const char* text) { return BAR * (CODE_SIGN_WIDTH * (static_cast<int>(strlen(text)) + 2) + 13); }
-
-// For whoever scans a pass. Plain letters only, that is what the code can say.
-constexpr const char* HIDDEN[] = {"Encore!",         "Well read!",      "Plot twist!",     "Novel idea",
-                                  "Read on!",        "You found me!",   "One more page?!", "To be continued",
-                                  "Hi, bookworm!",   "Call me Ishmael", "Here be dragons", "Read. Repeat.",
-                                  "Shelf esteem!",   "Book hangover?",  "Sequel, please!", "I was once a tree",
-                                  "Tea and a book?", "No spoilers!",    "Just 5 more min", "Bravo, reader!"};
-
-// A barcode that can be scanned, in the middle of the box; `upright` runs from top to bottom.
-void drawCode(const GfxRenderer& renderer, const Box& box, const char* text, const bool upright) {
-  const int length = codeWidth(text);
-  int at = (upright ? box.y : box.x) + ((upright ? box.h : box.w) - length) / 2;
-  const auto put = [&](const char* widths) {
-    for (int i = 0; widths[i] != '\0'; ++i) {
-      const int width = BAR * (widths[i] - '0');
-      if (i % 2 == 0) {
-        if (upright) {
-          renderer.fillRect(box.x, at, box.w, width);
+// A PDF417 code in the middle of the box, `turned` to run from top to bottom.
+void drawCode(const GfxRenderer& renderer, const Box& box, const uint32_t seed, const bool turned) {
+  const auto& code = turned ? passcodes::TALL[seed % std::size(passcodes::TALL)]
+                            : passcodes::WIDE[seed % std::size(passcodes::WIDE)];
+  const int squares = turned ? passcodes::TALL_SQUARES : passcodes::WIDE_SQUARES;
+  const int rowBytes = (squares + 7) / 8;
+  const int rowHeight = (turned ? box.w : box.h) / code.rows;
+  const int along = (turned ? box.y : box.x) + ((turned ? box.h : box.w) - squares * SQUARE) / 2;
+  const int across = (turned ? box.x : box.y) + ((turned ? box.w : box.h) - code.rows * rowHeight) / 2;
+  for (int row = 0; row < code.rows; ++row) {
+    const uint8_t* const bits = code.bits + row * rowBytes;
+    const auto black = [bits](const int i) { return (bits[i / 8] >> (7 - i % 8)) & 1; };
+    for (int from = 0; from < squares;) {
+      int to = from + 1;
+      while (to < squares && black(to) == black(from)) ++to;
+      if (black(from)) {
+        const int start = along + from * SQUARE;
+        const int length = (to - from) * SQUARE;
+        if (turned) {  // a quarter to the right: the first row is the rightmost
+          renderer.fillRect(across + (code.rows - 1 - row) * rowHeight, start, rowHeight, length);
         } else {
-          renderer.fillRect(at, box.y, width, box.h);
+          renderer.fillRect(start, across + row * rowHeight, length, rowHeight);
         }
       }
-      at += width;
+      from = to;
     }
-  };
-  put(CODE_SIGNS[CODE_START]);
-  int sum = CODE_START;
-  for (int i = 0; text[i] != '\0'; ++i) {
-    const int sign = text[i] - ' ';
-    put(CODE_SIGNS[sign]);
-    sum += sign * (i + 1);
   }
-  put(CODE_SIGNS[sum % 103]);
-  put(CODE_STOP);
 }
 
 // One of the lines printed below it, always the same for a book.
@@ -315,7 +291,7 @@ void drawPass(const GfxRenderer& renderer, const Layout& layout, const Model& mo
     return;
   }
   const Box& bars = layout.bars;
-  drawCode(renderer, bars, hiddenMessage(book.code, layout.lying ? bars.h : bars.w), layout.lying);
+  drawCode(renderer, bars, book.code, layout.lying);
   if (!layout.lying) centered(renderer, UI_10_FONT_ID, in, bars.bottom() + 4, stubLine(book.code).c_str());
 }
 
@@ -392,17 +368,6 @@ void drawButton(const GfxRenderer& renderer, const Box& box, const char* label, 
            EpdFontFamily::BOLD, !selected);
 }
 }  // namespace
-
-const char* hiddenMessage(const uint32_t code, const int width) {
-  int fitting = 0;
-  for (const char* message : HIDDEN) fitting += codeWidth(message) <= width ? 1 : 0;
-  if (fitting == 0) return "42";
-  int left = static_cast<int>(code % static_cast<uint32_t>(fitting));
-  for (const char* message : HIDDEN) {
-    if (codeWidth(message) <= width && left-- == 0) return message;
-  }
-  return "42";
-}
 
 void keepParts(Model& model, const uint8_t parts) {
   if (!(parts & Part::Dates)) model.book.firstDay = model.book.lastDay = readingstats::NO_DAY;
@@ -481,7 +446,7 @@ Layout layout(const GfxRenderer& renderer, const Box& area, const Style style, c
     out.codeRight = out.text.right();
     if (model.book.medal < 0) {
       const Box& stub = out.stub;
-      out.bars = out.lying ? Box{stub.x + stub.w / 4, stub.y + 14, stub.w / 2, stub.h - 28}
+      out.bars = out.lying ? Box{stub.x + stub.w / 4, stub.y + 10, stub.w / 2, stub.h - 20}
                            : Box{stub.x + PADDING, stub.y + 14, stub.w - 2 * PADDING, stub.h - 28 - smallHeight};
     }
     if (model.codeSquares <= 0 || model.site.empty()) return out;

@@ -3,9 +3,12 @@
 #include <gtest/gtest.h>
 
 #include <cstdlib>
+#include <iterator>
 #include <string>
 
 #include "src/components/EndCards.h"
+#include "src/components/PassCodes.h"
+#include "src/fontIds.h"
 #include "src/stats/ReadingStats.h"
 #include "src/util/BookLink.h"
 
@@ -88,8 +91,8 @@ TEST(EndCards, FitEveryScreen) {
             const Box at{a.x, a.y, a.w, a.h};
             EXPECT_TRUE(inside(at, area)) << a.text;
             EXPECT_TRUE(apart(at, out.cover)) << a.text;
-            if (out.code.w > 0) EXPECT_TRUE(apart(at, out.code)) << a.text;
-            if (out.bars.w > 0) EXPECT_TRUE(apart(at, out.bars)) << a.text;
+            EXPECT_TRUE(out.code.w == 0 || apart(at, out.code)) << a.text;
+            EXPECT_TRUE(out.bars.w == 0 || apart(at, out.bars)) << a.text;
             for (size_t j = 0; j < i; ++j) {
               const auto& b = gfx.texts[j];
               EXPECT_TRUE(apart(at, Box{b.x, b.y, b.w, b.h})) << a.text << " / " << b.text;
@@ -110,15 +113,30 @@ TEST(EndCards, FitEveryScreen) {
   }
 }
 
-TEST(EndCards, HiddenMessagesFitTheirBarcode) {
-  for (uint32_t code = 0; code < 100; ++code) {
-    for (const int width : {60, 200, 290, 416, 464, 700}) {
-      const std::string message = hiddenMessage(code, width);
-      ASSERT_FALSE(message.empty());
-      if (width >= 200) EXPECT_LE(static_cast<int>(message.size()) * 22 + 70, width);
+TEST(EndCards, EveryCodeAndLineOfTheStubFits) {
+  Model model = modelOf(1);
+  for (const Screen& screen : SCREENS) {
+    const Box area{MARGIN, MARGIN, screen.width - 2 * MARGIN, screen.height - screen.bottom - 2 * MARGIN};
+    for (uint32_t message = 0; message < std::size(passcodes::WIDE); ++message) {
+      model.book.code = message;
+      GfxRenderer gfx(screen.width, screen.height);
+      const Layout out = layout(gfx, area, Style::Pass, model);
+      const auto& code = out.lying ? passcodes::TALL[message] : passcodes::WIDE[message];
+      EXPECT_LE((out.lying ? passcodes::TALL_SQUARES : passcodes::WIDE_SQUARES) * 2, out.lying ? out.bars.h : out.bars.w);
+      EXPECT_GE((out.lying ? out.bars.w : out.bars.h) / code.rows, 6);  // three squares, or it does not scan
+      draw(gfx, out, Style::Pass, model, Button::Next);
+      save(gfx, std::string("code-") + screen.name + "-" + std::to_string(message));
+      if (out.lying) continue;
+      const std::string lines = tr(STR_END_CARD_STUB_LINES);
+      for (size_t from = 0;;) {
+        const size_t end = lines.find('|', from);
+        const std::string one = lines.substr(from, end - from);
+        EXPECT_LE(gfx.getTextWidth(UI_10_FONT_ID, one.c_str()), out.bars.w) << one;
+        if (end == std::string::npos) break;
+        from = end + 1;
+      }
     }
   }
-  EXPECT_STREQ(hiddenMessage(7, 416), hiddenMessage(7, 416));
 }
 
 TEST(BookLink, LeadsToTheBook) {
