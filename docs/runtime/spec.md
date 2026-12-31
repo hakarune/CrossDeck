@@ -584,8 +584,10 @@ app and a mode in the plugin's `device.json`:
   next time it runs.
 - `launch`: the same, and the firmware opens the app at once (not for
   `sleep.enter`).
-- On `reader.end`, `"replaces": "end of book"` opens the app instead of the
-  firmware's end-of-book menu.
+- On `reader.end`, `"replaces": "end of book"` offers the app as an end card. It is
+  listed under Settings, Reader, End Card, and the reader is asked about it once, at the
+  end of the next book. Chosen, it opens in place of the firmware's own end card, which
+  is still there when the app closes. A game may offer one the same way.
 
 ## Background
 

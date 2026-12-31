@@ -5,17 +5,20 @@
 #include <vector>
 
 #include "components/BookMoments.h"
+#include "components/EndCards.h"
+#include "components/OptionPopup.h"
 #include "components/UiAppHost.h"
 
 class GfxRenderer;
 class MappedInputManager;
 
 // The end of a book for the EPUB and XTC readers: the book with what reading it
-// came to, and under it where to go next: the next book of its series, the books
-// after it in its folder, its notes, or Home.
+// came to, and where to go next: the next book of its series, the books after it
+// in its folder, its notes, or Home. A card for the whole screen with buttons, or
+// a low one over a list (endcards::Style::List).
 class EndOfBookOptions : private UiAppHost {
  public:
-  enum class Action { None, Redraw, OpenBook, OpenNotes, GoHome, LastPage };
+  enum class Action { None, Busy, Redraw, OpenBook, OpenNotes, GoHome, LastPage, OpenApp };
 
   static constexpr size_t MAX_SUGGESTIONS = 3;
 
@@ -24,6 +27,16 @@ class EndOfBookOptions : private UiAppHost {
   // Looks for the next books and makes the cover. Call once, before the reader
   // publishes the object to its render task; nothing loaded changes afterwards.
   void load(const std::string& bookPath, bookmoments::EndingModel model);
+
+  // What the reading log knows of the book, for the model. `today` is when it was
+  // finished if the log cannot tell.
+  static void addReading(bookmoments::EndingModel& model, const readingstats::ReadingStats& stats, int32_t today,
+                         const std::string& bookPath);
+
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+  // Asks once for each installed app that offers an end card whether to use it. After load().
+  void askAboutNewCard();
+#endif
 
   // The rows always own the reader's input: Home is one of them.
   bool menuActive() const { return rowCount > 0; }
@@ -34,7 +47,7 @@ class EndOfBookOptions : private UiAppHost {
   // openPath when the result is OpenBook. Returns Action::None when nothing relevant was
   // pressed; callers continue their normal input path (keeping long-press Back to the
   // file browser working).
-  Action handleMenuInput(const MappedInputManager& input, std::string* openPath);
+  Action handleMenuInput(MappedInputManager& input, std::string* openPath);
 
   // Draws the full end screen onto a cleared buffer.
   void render(GfxRenderer& renderer, const MappedInputManager& input);
@@ -46,9 +59,21 @@ class EndOfBookOptions : private UiAppHost {
   void addRow(std::string label, Action action, std::string path = {});
   Action open(int row, std::string* openPath) const;
   bookmoments::EndingLayout layoutTop(int& listTop) const;
+  bool isCard() const { return style != endcards::Style::List; }
+  endcards::Layout layoutCard() const;
+  Action handleCardInput(const MappedInputManager& input, std::string* openPath);
+  Action press(endcards::Button button, std::string* openPath) const;
+  void drawCover(const endcards::Box& box) const;
 
   GfxRenderer& renderer;
-  bookmoments::EndingModel model;
+  endcards::Style style = endcards::Style::Pass;
+  endcards::Model model;
+  std::string nextPath;
+  // Where the card's buttons were last drawn; the loop task reads them once `drawn` is set.
+  std::array<endcards::Box, endcards::BUTTONS> buttons{};
+  std::atomic<bool> drawn{false};
+  OptionPopup popup;
+  bool appChosen = false;
   std::string cover;
   // Main-task selection updates may overlap a repaint on the render task.
   std::atomic<int> selector{0};

@@ -1,0 +1,203 @@
+#include "EndCardSettingsActivity.h"
+
+#include <GfxRenderer.h>
+#include <I18n.h>
+#include <Logging.h>
+#include <Memory.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <iterator>
+
+#include "CrossPointSettings.h"
+#include "MappedInputManager.h"
+#include "RecentBooksStore.h"
+#include "activities/reader/EndOfBookOptions.h"
+#include "components/EndCards.h"
+#include "components/UITheme.h"
+#include "stats/ReadingStatsStore.h"
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+#include "util/PluginEvents.h"
+#endif
+
+namespace fui = freeink::ui;
+
+namespace {
+constexpr StrId STYLE_NAMES[] = {StrId::STR_END_CARD_PASS, StrId::STR_END_CARD_COVER, StrId::STR_END_CARD_LIST};
+static_assert(std::size(STYLE_NAMES) == static_cast<size_t>(endcards::Style::Count));
+
+struct PartRow {
+  StrId name;
+  uint8_t part;
+};
+constexpr PartRow PARTS[] = {{StrId::STR_END_CARD_DATES, endcards::Part::Dates},
+                             {StrId::STR_END_CARD_TIME, endcards::Part::Time},
+                             {StrId::STR_END_CARD_SHOW_HIGHLIGHTS, endcards::Part::Highlights},
+                             {StrId::STR_END_CARD_MEDAL, endcards::Part::Medal},
+                             {StrId::STR_END_CARD_NEXT_BOOK, endcards::Part::Next}};
+
+StrId styleName() { return STYLE_NAMES[std::min<size_t>(SETTINGS.endCard, std::size(STYLE_NAMES) - 1)]; }
+
+// The card as the last opened book would have it, until any button or tap.
+class EndCardPreviewActivity final : public Activity {
+ public:
+  EndCardPreviewActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
+      : Activity("EndCardPreview", renderer, mappedInput), card(renderer) {}
+  void onEnter() override {
+    Activity::onEnter();
+    {
+      RenderLock lock(*this);
+      load();
+    }
+    requestUpdate();
+  }
+  void loop() override {
+    using Button = MappedInputManager::Button;
+    bool done = mappedInput.wasScreenTouchReleased();
+    for (const Button button : {Button::Back, Button::Confirm, Button::NavPrevious, Button::NavNext}) {
+      done = done || mappedInput.wasReleased(button);
+    }
+    if (done) finish();
+  }
+  void render(RenderLock&&) override {
+    renderer.clearScreen();
+    card.render(renderer, mappedInput);
+    renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+  }
+
+ private:
+  void load() {
+    bookmoments::EndingModel model;
+    std::string path;
+    if (RECENT_BOOKS.getCount() > 0) {
+      const auto& book = RECENT_BOOKS.getBooks().front();
+      path = book.path;
+      model.title = book.title;
+      model.author = book.author;
+    }
+    if (model.title.empty()) model.title = "CrossDeck";
+    {
+      const auto loaded = readingStatsStore::load();
+      if (loaded.stats) EndOfBookOptions::addReading(model, *loaded.stats, loaded.today, path);
+      if (model.number == 0) model.number = loaded.stats ? loaded.stats->finishedBooks() + 1 : 1;
+    }
+    // Every part of it shows, with made-up numbers for what this book does not have yet.
+    if (model.seconds < 60) {
+      model.seconds = 9 * 3600 + 25 * 60;
+      model.days = 12;
+      if (model.lastDay != readingstats::NO_DAY) model.firstDay = model.lastDay - (model.days - 1);
+    }
+    model.highlights = 7;
+    model.medal = 0;  // the first book
+    card.load(path, std::move(model));
+  }
+
+  EndOfBookOptions card;
+};
+}  // namespace
+
+EndCardSettingsActivity::EndCardSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
+    : UiListActivity("EndCardSettings", renderer, mappedInput) {}
+
+const char* EndCardSettingsActivity::headerTitle() const { return tr(STR_END_CARD); }
+
+void EndCardSettingsActivity::onEnter() {
+  loadApps();
+  UiListActivity::onEnter();
+}
+
+void EndCardSettingsActivity::loadApps() {
+  appNames.clear();
+  appTitles.clear();
+  appTitle.clear();
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+  // One may have been installed or removed since the last look.
+  pluginevents::refreshSubscriptions();
+  for (const auto& app : pluginevents::endCardApps()) {
+    appNames.push_back(app.name);
+    appTitles.push_back(pluginevents::endCardTitle(app));
+    if (app.name == SETTINGS.endCardApp) appTitle = appTitles.back();
+  }
+#endif
+}
+
+bool EndCardSettingsActivity::handleCustomInput() {
+  return optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
+}
+
+void EndCardSettingsActivity::activateIndex(const int index) {
+  if (optionPopup.isActive()) return;
+  nav.selected = index;
+  app.clearTapFlash();
+  if (index == StyleRow) {
+    chooseStyle();
+  } else if (index == Preview) {
+    openPreview();
+    return;
+  } else {
+    SETTINGS.endCardParts ^= PARTS[index - FirstPart].part;
+    SETTINGS.saveToFile();
+  }
+  requestUpdate();
+}
+
+void EndCardSettingsActivity::chooseStyle() {
+  std::vector<std::string> names;
+  for (const StrId name : STYLE_NAMES) names.emplace_back(I18N.get(name));
+  names.insert(names.end(), appTitles.begin(), appTitles.end());
+  int current = std::min<int>(SETTINGS.endCard, std::size(STYLE_NAMES) - 1);
+  for (size_t i = 0; i < appNames.size(); ++i) {
+    if (appNames[i] == SETTINGS.endCardApp) current = static_cast<int>(std::size(STYLE_NAMES) + i);
+  }
+  optionPopup.show(StrId::STR_END_CARD, std::move(names), current, [this](const int chosen) {
+    const int appIndex = chosen - static_cast<int>(std::size(STYLE_NAMES));
+    if (appIndex < 0) {
+      SETTINGS.endCard = static_cast<uint8_t>(chosen);
+      SETTINGS.endCardApp[0] = '\0';
+      appTitle.clear();
+    } else {  // endCard stays: it is shown when the app is gone or does not open
+      snprintf(SETTINGS.endCardApp, sizeof(SETTINGS.endCardApp), "%s", appNames[appIndex].c_str());
+      appTitle = appTitles[appIndex];
+    }
+    SETTINGS.saveToFile();
+  });
+}
+
+void EndCardSettingsActivity::openPreview() {
+  auto preview = makeUniqueNoThrow<EndCardPreviewActivity>(renderer, mappedInput);
+  if (!preview) {
+    LOG_ERR("SET", "OOM: end card preview");
+    return;
+  }
+  startActivityForResult(std::move(preview), [this](const ActivityResult&) {
+    renderer.promoteNextRefresh(HalDisplay::HALF_REFRESH);
+    requestUpdate();
+  });
+}
+
+void EndCardSettingsActivity::buildScreen(UiScreen& screen) {
+  screen.setContentMarginFromScreen(fullWidthContentMargin());
+  for (int i = 0; i < listCount(); ++i) {
+    const bool part = i >= FirstPart && i < Preview;
+    items[i].label = I18N.get(i == StyleRow ? StrId::STR_STYLE : part ? PARTS[i - FirstPart].name : StrId::STR_PREVIEW);
+    items[i].actionValue = static_cast<int16_t>(i);
+    items[i].value = nullptr;
+    if (part) GUI.setCheckboxRow(items[i], SETTINGS.endCardParts & PARTS[i - FirstPart].part);
+  }
+  items[StyleRow].value = appTitle.empty() ? I18N.get(styleName()) : appTitle.c_str();
+
+  fui::ListProps props = makeListProps();
+  props.items = items;
+  props.count = listCount();
+  props.action = ACTION_ROW;
+  props.valueInset = 8;
+  props.labelText = screen.theme().smallText;
+  props.labelText.maxLines = 2;
+  syncListViewport(screen, props);
+  screen.list(props);
+}
+
+void EndCardSettingsActivity::render(RenderLock&& lock) {
+  if (optionPopup.processRender(renderer, mappedInput)) return;
+  UiListActivity::render(std::move(lock));
+}

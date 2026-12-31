@@ -274,6 +274,12 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t homeWidgetLayout = 0;
   uint8_t homeWidgetSlots[3] = {3, 8, 2};
   char widgetShelf[41] = "";
+  // The end of a book: CrossDeck's own card (endcards::Style and ::Part), the app that takes its
+  // place ("" for none), and the apps the reader was asked about (pluginevents::EndCardApp::id).
+  uint8_t endCard = 0;
+  uint8_t endCardParts = 31;
+  char endCardApp[24] = "";
+  uint32_t endCardsAsked[8] = {};
   // Status bar settings
   uint8_t statusBarChapterPageCount = 1;
   uint8_t statusBarBookProgressPercentage = 1;

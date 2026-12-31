@@ -62,14 +62,25 @@ TEST(AppEventHooks, SleepEnterNeverLaunches) {
   EXPECT_NE(Storage.files["/plugins/a/app-events.jsonl"].find("sleep.enter"), std::string::npos);
 }
 
-TEST(AppEventHooks, ReaderEndReplacesEndOfBook) {
+TEST(AppEventHooks, EndCardsAreOfferedNotOpened) {
   setup(R"({"events":{"reader.end":{"app":"app.bin","mode":"launch","replaces":"end of book"}}})");
   std::string dir, title;
-  EXPECT_TRUE(pluginevents::appHookReplacesEndOfBook(dir, title));
-  EXPECT_EQ(dir, "/plugins/a");
+  const auto apps = pluginevents::endCardApps();
+  ASSERT_EQ(apps.size(), 1u);
+  EXPECT_EQ(apps[0].name, "a");
+  EXPECT_EQ(apps[0].dir, "/plugins/a");
+  EXPECT_NE(apps[0].id, 0u);
+  EXPECT_EQ(pluginevents::endCardTitle(apps[0]), "a");
+  Storage.files["/plugins/a/manifest.json"] = R"({"title":"Ticket","version":"1.0.0"})";
+  EXPECT_EQ(pluginevents::endCardTitle(apps[0]), "Ticket");
   pluginevents::emit(pluginevents::Event::ReaderEnd, nullptr, 0);
   EXPECT_FALSE(pluginevents::takePendingAppLaunch(dir, title));
   EXPECT_NE(Storage.files["/plugins/a/app-events.jsonl"].find("reader.end"), std::string::npos);
+}
+
+TEST(AppEventHooks, OtherHooksOfferNoEndCard) {
+  setup(R"({"events":{"reader.end":{"app":"app.bin"},"reader.exit":{"app":"app.bin","replaces":"end of book"}}})");
+  EXPECT_TRUE(pluginevents::endCardApps().empty());
 }
 
 TEST(AppEventHooks, RequestHandlerStillUsesOutbox) {

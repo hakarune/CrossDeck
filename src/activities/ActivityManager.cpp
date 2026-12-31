@@ -130,6 +130,35 @@ void ActivityManager::renderTaskLoop() {
   }
 }
 
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+bool ActivityManager::openEndCardApp(const std::string& book) {
+  if (SETTINGS.endCardApp[0] == '\0') return false;
+  for (const auto& offered : pluginevents::endCardApps()) {
+    if (offered.name != SETTINGS.endCardApp) continue;
+#if !defined(BOARD_HAS_PSRAM)
+    // Without PSRAM such an app shows a cover that is already made, and a book opened from its
+    // folder may have none yet.
+    {
+      RenderLock lock;
+      constexpr int COVER_HEIGHT = 300;
+      const std::string cover = homecover::pattern(book);
+      if (!cover.empty() && !homecover::failed(book) && !homecover::existsAny(cover)) {
+        homecover::make(book, COVER_HEIGHT);
+      }
+    }
+#endif
+    auto app = makeUniqueNoThrow<DeckAppActivity>(renderer, mappedInput, offered.dir, offered.name);
+    if (!app) {
+      LOG_ERR("ACT", "OOM: end-of-book Deck app");
+      return false;
+    }
+    pushActivity(std::move(app));
+    return true;
+  }
+  return false;  // no longer installed
+}
+#endif
+
 void ActivityManager::loop() {
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
   if (pendingAction == PendingAction::None && (!currentActivity || currentActivity->name != "DeckApp")) {
@@ -150,29 +179,7 @@ void ActivityManager::loop() {
       deckEndHookReader = currentActivity.get();
       pluginevents::Var vars[] = {{"book", reader->bookPathForEvents().c_str()}};
       pluginevents::emit(pluginevents::Event::ReaderEnd, vars, 1);
-      std::string appDir;
-      std::string appTitle;
-      if (pluginevents::appHookReplacesEndOfBook(appDir, appTitle)) {
-#if !defined(BOARD_HAS_PSRAM)
-        // Without PSRAM such an app shows a cover that is already made, and a book opened from its
-        // folder may have none yet.
-        {
-          RenderLock lock;
-          constexpr int COVER_HEIGHT = 300;
-          const std::string book = reader->bookPathForEvents();
-          const std::string cover = homecover::pattern(book);
-          if (!cover.empty() && !homecover::failed(book) && !homecover::existsAny(cover)) {
-            homecover::make(book, COVER_HEIGHT);
-          }
-        }
-#endif
-        auto app = makeUniqueNoThrow<DeckAppActivity>(renderer, mappedInput, appDir, appTitle);
-        if (app) {
-          pushActivity(std::move(app));
-          return;
-        }
-        LOG_ERR("ACT", "OOM: end-of-book Deck app");
-      }
+      if (openEndCardApp(reader->bookPathForEvents())) return;
     }
   }
 #endif

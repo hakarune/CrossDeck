@@ -154,7 +154,7 @@ features are at the top. What is known to be wrong is in [status.md](status.md).
     matching `reading_sessions.jsonl` totals.
   - Event hooks: a `device.json` under an app folder with `events` `app` hooks
     writes `app-events.jsonl` in the app's folder; mode `launch` opens the app;
-    `reader.end` replaces end of book.
+    `reader.end` offers an end card: asked about once, and opened once chosen.
 - Runtime phase 4:
   - With Wi-Fi saved: `wifi_connect` joins the last network; without Wi-Fi it
     returns `DSN_ERR_IO`. Pressing Back or Home during the join returns

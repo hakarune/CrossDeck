@@ -44,7 +44,7 @@ Copy makeCopy(const std::string& path, const int width, const int height, const 
   int turns = 0;
   if (kind == Kind::Jpeg) {
     turns = JpegToBmpConverter::jpegFileToBmpStreamForPlace(file, out, width, height, oneBit, crop, originalThresholds);
-  } else if (!(oneBit ? PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(file, out, width, height)
+  } else if (!(oneBit ? PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(file, out, width, height, crop)
                       : PngToBmpConverter::pngFileToBmpStream(file, out, crop, originalThresholds))) {
     turns = -1;
   }
@@ -57,9 +57,7 @@ Copy makeCopy(const std::string& path, const int width, const int height, const 
   return named(base, turns);
 }
 
-constexpr char DOTTED[] = "|2";  // counted up when the converters change, so that old copies are not used
-// The converters round down, so a little more is asked for.
-constexpr int SPARE = 2;
+constexpr char DOTTED[] = "|3";  // counted up when the converters change, so that old copies are not used
 }  // namespace
 
 bool picturefile::hasPictureName(const std::string_view name) { return FsHelpers::hasImageExtension(name); }
@@ -80,12 +78,12 @@ picturefile::Copy picturefile::grayCopy(const std::string& path, const int width
 }
 
 picturefile::Copy picturefile::dottedCopy(const std::string& path, const int width, const int height) {
-  return makeCopy(path, width + SPARE, height + SPARE, /*oneBit=*/true, /*crop=*/true, /*originalThresholds=*/false,
+  return makeCopy(path, width, height, /*oneBit=*/true, /*crop=*/false, /*originalThresholds=*/false,
                   DOTTED);
 }
 
 bool picturefile::hasDottedCopy(const std::string& path, const int width, const int height) {
   HalFile file;
   return Storage.openFileForRead("PIC", path, file) &&
-         !findCopy(baseName(file, path, width + SPARE, height + SPARE, DOTTED)).path.empty();
+         !findCopy(baseName(file, path, width, height, DOTTED)).path.empty();
 }

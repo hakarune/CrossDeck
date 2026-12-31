@@ -26,7 +26,7 @@ struct Copy {
 // it, otherwise the whole picture fits in. `tag` stands for all else that `originalThresholds` depends on.
 Copy grayCopy(const std::string& path, int width, int height, bool crop, bool originalThresholds,
               const std::string& tag);
-// Of a JPG or PNG, in black and white dots, just large enough to fill width x height. Has: it is made already.
+// Of a JPG or PNG, in black and white dots: the whole picture, as large as width x height allows. Has: it is made already.
 bool hasDottedCopy(const std::string& path, int width, int height);
 Copy dottedCopy(const std::string& path, int width, int height);
 

@@ -108,6 +108,10 @@ class ActivityManager {
   void goToTools();
   void goToNotes();
   void goToShelf(const char* tag, const char* title);
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+  // Over the reader, the app chosen for the end of a book. False when there is none.
+  bool openEndCardApp(const std::string& book);
+#endif
   void goToReader(std::string path, bool allowFastInitialRefresh = false);
   void goToSleep(bool fromTimeout = false);
   void goToBoot();

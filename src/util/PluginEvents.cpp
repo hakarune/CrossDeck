@@ -591,16 +591,28 @@ bool takePendingAppLaunch(std::string& dir, std::string& title) {
   return true;
 }
 
-bool appHookReplacesEndOfBook(std::string& dir, std::string& title) {
-  const uint8_t bit = eventBit(Event::ReaderEnd);
+std::vector<EndCardApp> endCardApps() {
+  std::vector<EndCardApp> apps;
   for (const auto& sub : subscribers) {
-    if (sub.name[0] != '\0' && (sub.appReplacesMask & bit)) {
-      dir = sub.dir;
-      title = sub.name;
-      return true;
+    if (sub.name[0] != '\0' && (sub.appReplacesMask & eventBit(Event::ReaderEnd))) {
+      apps.push_back({sub.name, sub.dir, metaKeyHash(sub.name)});
     }
   }
-  return false;
+  return apps;
+}
+
+std::string endCardTitle(const EndCardApp& app) {
+  std::string raw;
+  if (Storage.readFileToString("PEVT", app.dir + "/manifest.json", MAX_MANIFEST_SIZE, raw)) {
+    JsonDocument filter;
+    filter["title"] = true;
+    JsonDocument doc;
+    if (deserializeJson(doc, raw, DeserializationOption::Filter(filter)) == DeserializationError::Ok) {
+      const char* title = doc["title"] | "";
+      if (title[0] != '\0') return title;
+    }
+  }
+  return app.name;
 }
 #endif
 

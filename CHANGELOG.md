@@ -3,6 +3,17 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
+## Not released yet
+
+- **An end card when you finish a book**: a Book Pass with the cover, the dates, your
+  reading time and any new medal, or a Large Cover. The screen with the list is still
+  there as Book and List. Settings, Reader, End Card has the choice, what stands on the
+  card, and a preview.
+- **Apps offer an end card and no longer take over.** The first time you finish a book
+  after installing one, CrossDeck asks whether to use it.
+- **The Picture widget shows the whole picture**, as large as its place allows. It used to
+  cut off what did not fit.
+
 ## 1.13.0 (2026-12-31)
 
 - **Apps made for Dessen work better.** They get book covers, and those that save files, like

@@ -32,6 +32,7 @@ enum class SettingAction {
   DownloadDictionaries,
   Widgets,
   HomeWidgets,
+  EndCard,
   TextSettings,
   Plugins,
   KeyboardLayouts,

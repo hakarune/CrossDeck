@@ -35,6 +35,7 @@
 #include "StatusBarSettingsActivity.h"
 #include "TapZonesSettingsActivity.h"
 #include "TextSettingsActivity.h"
+#include "EndCardSettingsActivity.h"
 #include "WidgetSettingsActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/ConfirmationActivity.h"
@@ -209,6 +210,7 @@ void SettingsActivity::rebuildSettings() {
     addAction(SettingsSection::General, StrId::STR_CLOCK, SettingAction::ClockSettings);
   }
   addAction(SettingsSection::Reader, StrId::STR_CUSTOMISE_STATUS_BAR, SettingAction::CustomiseStatusBar);
+  addAction(SettingsSection::Reader, StrId::STR_END_CARD, SettingAction::EndCard);
   addAction(SettingsSection::Reader, StrId::STR_CLEAR_READING_CACHE, SettingAction::ClearCache);
 
   addAction(SettingsSection::Library, StrId::STR_LIBRARY_REBUILD, SettingAction::RefreshLibrary);
@@ -563,6 +565,9 @@ void SettingsActivity::toggleSelectedSetting() {
         break;
       case SettingAction::HomeWidgets:
         openWidgets(/*justChosen=*/false, /*home=*/true);
+        break;
+      case SettingAction::EndCard:
+        startActivityForResult(std::make_unique<EndCardSettingsActivity>(renderer, mappedInput), resultHandler);
         break;
       case SettingAction::TextSettings:
         startActivityForResult(std::make_unique<TextSettingsActivity>(renderer, mappedInput, &sdFontSystem.registry(),

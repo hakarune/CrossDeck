@@ -137,6 +137,23 @@ class PngToBmpTest : public ::testing::Test {
   }
 };
 
+TEST_F(PngToBmpTest, FitsWholeInAPlaceUnlessCropped) {
+  const Bytes png = makePng(8, GRAY, scanlines(Bytes(WIDTH * HEIGHT, 100), 8));
+  constexpr int places[][2] = {{WIDTH * 4, HEIGHT}, {WIDTH, HEIGHT * 4}, {WIDTH * 3, HEIGHT * 5}};
+  for (const auto& place : places) {
+    for (const bool crop : {false, true}) {
+      ASSERT_NO_FATAL_FAILURE(openPng(png));
+      Output output;
+      ASSERT_TRUE(PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(file, output, place[0], place[1], crop));
+      const int w = static_cast<int>(le32(output.bytes, 18));
+      const int h = std::abs(static_cast<int>(le32(output.bytes, 22)));
+      EXPECT_EQ(w <= place[0] && h <= place[1], !crop) << w << "x" << h;
+      // It touches the place on one side at least.
+      if (!crop) EXPECT_TRUE(w >= place[0] - 1 || h >= place[1] - 1) << w << "x" << h;
+    }
+  }
+}
+
 TEST_F(PngToBmpTest, SeeThroughPartsAreWhite) {
   // Black in every pixel, from see-through to solid.
   constexpr std::array<uint8_t, 3> alpha{0, 128, 255};

@@ -56,7 +56,7 @@ bool JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(HalFile&, Print& out, i
 bool PngToBmpConverter::pngFileToBmpStream(HalFile&, Print& out, bool crop, bool originalThresholds) {
   return fakeConvert(coverRequest("png", crop, originalThresholds), out);
 }
-bool PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(HalFile&, Print& out, int width, int height) {
+bool PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(HalFile&, Print& out, int width, int height, bool) {
   return fakeConvert(thumbRequest("png", width, height), out);
 }
 bool GifToBmpConverter::gifFileToBmpStream(HalFile&, Print& out, bool crop, bool originalThresholds) {

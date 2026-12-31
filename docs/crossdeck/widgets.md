@@ -69,7 +69,8 @@ when the other is None.
 
 The note is kept in `/.sleep/note.txt`, so you can also write it on a computer: plain
 text, up to 300 bytes. The same place on the card holds your
-[wallpapers](wallpapers.md); a picture is cut to the shape of its widget.
+[wallpapers](wallpapers.md); the whole picture is shown, as large as the
+widget allows.
 
 The picture, the note and the shelf's collection are the same on both screens.
 

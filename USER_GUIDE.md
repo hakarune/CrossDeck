@@ -828,7 +828,16 @@ When you open an EPUB you have not read for three days or more, a page reminds y
 
 ### The End of a Book
 
-After the last page you see the cover, how long you read the book and over how many days, how many highlights you made, and a medal if you just earned one. Below are the next book in the series, other books from the same folder, and Home. The next in the series is known once the **Bookshelf** home screen has been used, as that is what reads the series of your books.
+After the last page you get an end card. Choose it in **Settings → Reader → End Card**:
+
+- **Book Pass** (default): the cover, when you started and finished, how long you read and over how many days, your highlights, and a medal if you just earned one.
+- **Large Cover**: the same, with the cover as large as it can be.
+- **Book and List**: a small cover above a list of what to read next.
+- **An installed app** that brings an end card. CrossDeck asks about a new one once, the first time you finish a book. If you later remove the app, you get CrossDeck's card again.
+
+Dates, reading time, highlights, the medal and the next book can each be left off, and **Preview** shows the result with your last book. Reading time and the first day are known for books read on CrossDeck from their beginning.
+
+The buttons lead to the next book, back to the last page, to your notes and Home. The next book is the next of its series, or else the one after it in its folder. The next in the series is known once the **Bookshelf** home screen has been used, as that is what reads the series of your books.
 
 ### Chapter Navigation
 

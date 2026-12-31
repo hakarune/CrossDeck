@@ -38,6 +38,10 @@ struct EndingModel {
   int days = 0;
   int highlights = 0;
   int medal = -1;  // earned with this book
+  int32_t firstDay = readingstats::NO_DAY;
+  int32_t lastDay = readingstats::NO_DAY;
+  uint32_t number = 0;  // which book it is among those finished, 0 when unknown
+  uint32_t code = 1;    // a number of its own, for the lines printed on a pass
 };
 
 struct EndingLayout {

@@ -274,15 +274,13 @@ void ReaderActivity::updateEndOfBook() {
   model.highlights = highlightCount();
   {
     const auto loaded = readingStatsStore::load();
-    readingstats::ReadingStats::BookReading reading;
-    if (loaded.stats && loaded.stats->bookReading(readingstats::bookId(bookPath.c_str()), reading) &&
-        reading.fromStart && reading.firstDay != readingstats::NO_DAY) {
-      model.seconds = reading.seconds;
-      model.days = reading.lastDay - reading.firstDay + 1;
-    }
+    if (loaded.stats) EndOfBookOptions::addReading(model, *loaded.stats, loaded.today, bookPath);
     if (loaded.stats && loaded.stats->earnedCount() > medalsAtOpen) model.medal = loaded.stats->newestMedal();
   }
   endOfBookOptions->load(bookPath, std::move(model));
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+  endOfBookOptions->askAboutNewCard();
+#endif
   endOfBookOptionsReady.store(true, std::memory_order_release);
   requestUpdate();
 }
@@ -313,6 +311,13 @@ bool ReaderActivity::handleEndOfBookMenu(const bool suppressConfirmRelease) {
       return true;
     case EndOfBookOptions::Action::Redraw:
       requestUpdate();
+      return true;
+    case EndOfBookOptions::Action::OpenApp:
+#if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
+      if (!activityManager.openEndCardApp(bookPath)) requestUpdate();
+#endif
+      return true;
+    case EndOfBookOptions::Action::Busy:
       return true;
     case EndOfBookOptions::Action::None:
       return false;

@@ -38,15 +38,21 @@ bool isUnreadable(const std::string& path) {
   return std::find(unreadable.begin(), unreadable.end(), readingstats::bookId(path.c_str())) != unreadable.end();
 }
 
-// A finished copy of just over the box's size: its middle, dot by dot.
-bool drawDottedCopy(const GfxRenderer& renderer, const Box& box, const picturefile::Copy& copy) {
+// w x h in the middle of a place.
+Box middleOf(const Box& place, const int w, const int h) {
+  return Box{place.x + (place.w - w) / 2, place.y + (place.h - h) / 2, w, h};
+}
+
+// A finished copy that fits in the box, dot by dot in its middle.
+bool drawDottedCopy(const GfxRenderer& renderer, const Box& place, const picturefile::Copy& copy) {
   HalFile file;
   if (!Storage.openFileForRead("SLP", copy.path, file)) return false;
   Bitmap bitmap(file);
   if (bitmap.parseHeaders() != BmpReaderError::Ok) return false;
   const bool sideways = copy.quarterTurns % 2 != 0;
-  const int w = std::min(bitmap.getWidth(), sideways ? box.h : box.w);
-  const int h = std::min(bitmap.getHeight(), sideways ? box.w : box.h);
+  const int w = std::min(bitmap.getWidth(), sideways ? place.h : place.w);
+  const int h = std::min(bitmap.getHeight(), sideways ? place.w : place.h);
+  const Box box = middleOf(place, sideways ? h : w, sideways ? w : h);
   const int left = (bitmap.getWidth() - w) / 2;
   const int top = (bitmap.getHeight() - h) / 2;
   const auto raw = makeUniqueNoThrow<uint8_t[]>(bitmap.getRowBytes());
@@ -84,9 +90,9 @@ bool isBmp(const std::string& path) {
   return Storage.openFileForRead("SLP", path, file) && picturefile::kindOf(file) == picturefile::Kind::Bmp;
 }
 
-// Fills the box with the middle of the picture, in black and white dots.
-bool drawPicture(const GfxRenderer& renderer, const Box& box, const std::string& path) {
-  if (!isBmp(path)) return drawDottedCopy(renderer, box, picturefile::dottedCopy(path, box.w, box.h));
+// The whole picture, as large as the place allows, in black and white dots.
+bool drawPicture(const GfxRenderer& renderer, const Box& place, const std::string& path) {
+  if (!isBmp(path)) return drawDottedCopy(renderer, place, picturefile::dottedCopy(path, place.w, place.h));
   HalFile file;
   if (!Storage.openFileForRead("SLP", path, file)) return false;
   Bitmap bitmap(file);
@@ -94,15 +100,16 @@ bool drawPicture(const GfxRenderer& renderer, const Box& box, const std::string&
     LOG_ERR("SLP", "Not a BMP picture: %s", path.c_str());
     return false;
   }
-  int sourceW = bitmap.getWidth();
-  int sourceH = bitmap.getHeight();
-  if (static_cast<int64_t>(sourceW) * box.h > static_cast<int64_t>(sourceH) * box.w) {
-    sourceW = std::max<int>(1, static_cast<int64_t>(sourceH) * box.w / box.h);
+  const int sourceW = bitmap.getWidth();
+  const int sourceH = bitmap.getHeight();
+  int w = place.w;
+  int h = place.h;
+  if (static_cast<int64_t>(sourceW) * h > static_cast<int64_t>(sourceH) * w) {
+    h = std::max<int>(1, static_cast<int64_t>(sourceH) * w / sourceW);
   } else {
-    sourceH = std::max<int>(1, static_cast<int64_t>(sourceW) * box.h / box.w);
+    w = std::max<int>(1, static_cast<int64_t>(sourceW) * h / sourceH);
   }
-  const int left = (bitmap.getWidth() - sourceW) / 2;
-  const int top = (bitmap.getHeight() - sourceH) / 2;
+  const Box box = middleOf(place, w, h);
 
   const auto raw = makeUniqueNoThrow<uint8_t[]>(bitmap.getRowBytes());
   const auto gray = makeUniqueNoThrow<uint8_t[]>(bitmap.getWidth());
@@ -118,13 +125,13 @@ bool drawPicture(const GfxRenderer& renderer, const Box& box, const std::string&
     const int to = std::max(from + 1, (y + 1) * sourceH / box.h);
     std::fill_n(sums.get(), box.w, 0U);
     for (int row = from; row < to; ++row) {
-      if (row != loaded && bitmap.readRowGray(top + row, gray.get(), raw.get()) != BmpReaderError::Ok) return false;
+      if (row != loaded && bitmap.readRowGray(row, gray.get(), raw.get()) != BmpReaderError::Ok) return false;
       loaded = row;
       for (int x = 0; x < box.w; ++x) {
         const int first = x * sourceW / box.w;
         const int last = std::max(first + 1, (x + 1) * sourceW / box.w);
         uint32_t sum = 0;
-        for (int i = first; i < last; ++i) sum += gray[left + i];
+        for (int i = first; i < last; ++i) sum += gray[i];
         sums[x] += sum / (last - first);
       }
     }
