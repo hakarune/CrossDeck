@@ -186,8 +186,11 @@ void DeckAppActivity::onEnter() {
     if (Storage.readFileToString("DECK", appDir + "/manifest.json", 8192, manifest)) {
       JsonDocument filter;
       filter["tags"] = true;
+      filter["deck"] = true;
       JsonDocument doc;
       if (deserializeJson(doc, manifest, DeserializationOption::Filter(filter)) == DeserializationError::Ok) {
+        // Apps made for CrossDeck say so with "deck" (spec 9.1); a paged image is only ever ours.
+        services->dessenApp = doc["deck"].isNull() && plan.code_size == 0;
         for (JsonVariantConst tag : doc["tags"].as<JsonArrayConst>()) {
           const char* name = tag.as<const char*>();
           if (name && std::strcmp(name, "launcher") == 0) {

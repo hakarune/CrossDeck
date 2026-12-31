@@ -91,8 +91,7 @@ In the order they are meant to be built.
   read again.
 - Signed catalogs.
 - Reading CrossPoint Plugin Hub catalogs in the store.
-- **Dessen apps.** Those tried run, except where two calls answer differently
-  ([clean-room.md](clean-room.md)). To do: give Dessen's apps its answers, without changing
-  them for CrossDeck's own. A home screen app opens from Apps, not in place of Home.
+- **Dessen apps.** Those tried run ([clean-room.md](clean-room.md)). A home screen app opens
+  from Apps, not in place of Home.
 
 The emulators and the Z-machine are too heavy for an interpreter and stay out.

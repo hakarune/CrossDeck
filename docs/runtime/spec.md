@@ -553,9 +553,18 @@ An app is a folder in one of CrossPoint's plugin roots (`/plugins/`,
 | `requires` | no | any of `touch`, `buttons`, `psram`. A board without one does not offer the app; a touch screen counts as `buttons` too, since it can do everything the keys do. An unknown word means "not runnable here" |
 | `tags` | no | **CrossDeck:** which shelves list it: `game`, `app`, `kids`, `reading`, `tool`, and any others a shelf asks for; `launcher` marks a home launcher app (4.3) |
 | `website`, `authors`, `contributors`, `icon` | no | for the store's detail page |
-| `deck` | no | **CrossDeck:** `min_runtime`, the lowest `deck_version` it needs |
+| `deck` | yes, for CrossDeck | **CrossDeck:** `min_runtime`, the lowest `deck_version` it needs. Also says that the app was made for CrossDeck, see below |
 
 Dessen ignores `tags` and `deck`, and CrossDeck ignores keys it does not know.
+
+**Apps made for Dessen.** Two calls answer differently there, and its apps rely on it. An app
+whose manifest has no `deck` gets Dessen's answers; one with `deck`, without a readable
+manifest or with a paged image (1.6) gets the ones in section 4.
+
+| Call | With `deck` | Without |
+| --- | --- | --- |
+| `fs_write` | the length written | 0 |
+| `book_cover` | the rows; the width in pixels | the width and the height (`u16` each, little-endian), then the rows; all the bytes written |
 
 ### 9.2 Event hooks
 

@@ -29,6 +29,8 @@ class DeckServices {
   int panelW = 0, panelH = 0;
   int hintHeight = 0;
   bool hasPsram = false;
+  // An app made for Dessen, which answers fs_write and book_cover differently (spec.md 9.1).
+  bool dessenApp = false;
   uint32_t refreshModeValue = 2;  // normal until refresh modes land (step 3)
 
   enum class WaitKind : uint8_t { None, Event, Timeout };

@@ -23,7 +23,7 @@ which only its desktop runner has. That compares the lists.
 On 2026-12-30 four ready-made apps of `eszter007/dessen-matcha-plugins` (MIT) were run on
 CrossDeck in an emulator. As an X4 Pro, Insights, Ticket (at the end of a book) and the
 Matcha home screen opened and worked but for book covers; Flashcards opened, but could not
-take in a word list. As an X4, Ticket worked. Two calls answer differently, going by how
+take in a word list. As an X4, Ticket worked. Two calls answered differently, going by how
 those apps use them:
 
 - `book_cover`: Dessen puts the width and the height (two 16-bit numbers) before the
@@ -31,6 +31,12 @@ those apps use them:
   width.
 - `fs_write`: Dessen answers 0 when the file is written. CrossDeck answers its length, which
   its own apps check.
+
+Since then an app without `deck` in its manifest gets Dessen's answers to both
+([spec.md](../runtime/spec.md), 9.1). Tried again as an X4 Pro: covers in Ticket and Matcha,
+and Flashcards takes in a word list and keeps its progress. On a reader without PSRAM Ticket
+does not ask for the cover: it looks for it in `/.crosspoint/`, which apps may not read, and
+shows a black box.
 
 The runtime was finished under the rules below, which are kept as the record of how.
 

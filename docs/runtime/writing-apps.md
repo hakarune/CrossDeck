@@ -227,6 +227,12 @@ CrossDeck lists apps on shelves by the `tags` in their manifests: `game`,
 { "tags": ["game", "kids"] }
 ```
 
+## Say that it is made for CrossDeck
+
+Always put `"deck": { "min_runtime": "1.0" }` in the manifest. An app without `deck` is taken
+for one made for Dessen, and `dsn_fs_write` and `dsn_book_cover` then answer as Dessen does
+([spec.md](spec.md), 9.1).
+
 ## Testing
 
 Every app keeps a test the build runs:

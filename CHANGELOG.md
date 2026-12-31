@@ -3,6 +3,11 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
+## Not released yet
+
+- **Apps made for Dessen work better.** They get book covers, and those that save files, like
+  its Flashcards, no longer think that saving failed. CrossDeck's own apps work as before.
+
 ## 1.12.0 (2026-12-30)
 
 - **The Weather widget keeps itself up to date.** When its forecast is over an hour old

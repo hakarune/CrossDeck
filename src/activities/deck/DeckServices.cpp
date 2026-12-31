@@ -844,7 +844,7 @@ int32_t DeckServices::call_fs_write(uint32_t path_addr, uint32_t path_len, uint3
     }
   }
   file.close();
-  return static_cast<int32_t>(data_len);
+  return dessenApp ? 0 : static_cast<int32_t>(data_len);
 }
 
 int32_t DeckServices::call_fs_delete(uint32_t path_addr, uint32_t path_len) {
@@ -1714,14 +1714,20 @@ int32_t DeckServices::call_book_cover(uint32_t path_addr, uint32_t path_len, uin
   const int srcHeight = bmp.getHeight();
   if (width <= 0 || srcHeight <= 0) return DSN_ERR_FORMAT;
   const uint32_t rowBytes = (static_cast<uint32_t>(width) + 7u) / 8u;
-  const uint64_t need = static_cast<uint64_t>(rowBytes) * height;
+  // A Dessen app gets the width and the height, 16 bits each, before the rows.
+  const uint32_t head = dessenApp ? 4 : 0;
+  const uint64_t need = head + static_cast<uint64_t>(rowBytes) * height;
   if (need > pixels_len) return DSN_ERR_TOO_BIG;
   // Temporary row buffers for the BMP reader (row buffer and one grayscale row).
   auto scratch = makeUniqueNoThrow<uint8_t[]>(static_cast<size_t>(bmp.getRowBytes()) + static_cast<size_t>(width));
   if (!scratch) return DSN_ERR_IO;
   uint8_t* rowBuffer = scratch.get();
   uint8_t* gray = scratch.get() + bmp.getRowBytes();
-  uint8_t* out = vm.mem + pixels_addr;
+  if (dessenApp) {
+    write_u16(pixels_addr, static_cast<uint16_t>(width));
+    write_u16(pixels_addr + 2, static_cast<uint16_t>(height));
+  }
+  uint8_t* out = vm.mem + pixels_addr + head;
   for (uint32_t y = 0; y < height; ++y) {
     const int srcY = static_cast<int>((static_cast<uint64_t>(y) * srcHeight) / height);
     if (bmp.readRowGray(srcY, gray, rowBuffer) != BmpReaderError::Ok) return DSN_ERR_FORMAT;
@@ -1731,7 +1737,7 @@ int32_t DeckServices::call_book_cover(uint32_t path_addr, uint32_t path_len, uin
       if (gray[x] < 128) rowOut[x >> 3] |= static_cast<uint8_t>(0x80u >> (x & 7));
     }
   }
-  return width;
+  return dessenApp ? static_cast<int32_t>(need) : width;
 }
 
 int32_t DeckServices::call_reading_stats(uint32_t stats_addr, uint32_t stats_len) {
