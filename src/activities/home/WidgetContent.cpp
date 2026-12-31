@@ -235,8 +235,8 @@ void widgetcontent::Content::load(const Setup& setup, const int64_t minute, cons
   for (const RecentBook& book : RECENT_BOOKS.getBooks()) {
     if (RecentBooksStore::isMissing(book)) continue;
     paths.push_back(book.path);
-    model.books.push_back(
-        {book.title.empty() ? book.path.substr(book.path.find_last_of('/') + 1) : book.title, book.author});
+    const bool named = book.title.find_first_not_of(" \t\r\n") != std::string::npos;
+    model.books.push_back({named ? book.title : book.path.substr(book.path.find_last_of('/') + 1), book.author});
     if (paths.size() == sleepwidgets::MAX_RECENT) break;
   }
   if (!paths.empty()) {
@@ -265,8 +265,9 @@ void widgetcontent::Content::preparePicture(const GfxRenderer& renderer, const b
     return;
   }
   const auto places = model.area.w > 0
-                          ? sleepwidgets::boxes(model.area, model.layout)
-                          : sleepwidgets::boxes(renderer.getScreenWidth(), renderer.getScreenHeight(), model.layout);
+                          ? sleepwidgets::boxes(model.area, model.layout, model.slots)
+                          : sleepwidgets::boxes(renderer.getScreenWidth(), renderer.getScreenHeight(), model.layout,
+                                                model.slots);
   constexpr int TRIES = 3;
   bool told = !popup;
   for (int attempt = 0; attempt < TRIES && !picture.empty() && !isBmp(picture); ++attempt) {

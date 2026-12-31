@@ -35,8 +35,9 @@ those apps use them:
 Since then an app without `deck` in its manifest gets Dessen's answers to both
 ([spec.md](../runtime/spec.md), 9.1). Tried again as an X4 Pro: covers in Ticket and Matcha,
 and Flashcards takes in a word list and keeps its progress. On a reader without PSRAM Ticket
-does not ask for the cover: it looks for it in `/.crosspoint/`, which apps may not read, and
-shows a black box.
+does not ask for the cover: it looks for it in `/.crosspoint/`. Apps may read the covers and
+titles there and nothing else ([spec.md](../runtime/spec.md), 7), and CrossDeck makes the cover
+before it opens the end-of-book app when there is none yet.
 
 The runtime was finished under the rules below, which are kept as the record of how.
 

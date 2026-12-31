@@ -795,6 +795,7 @@ int32_t DeckServices::call_fs_list(uint32_t path_addr, uint32_t path_len, uint32
     const size_t n = entry.getName(name, sizeof(name));
     if (n == 0) continue;
     if (std::strcmp(name, ".") == 0 || std::strcmp(name, "..") == 0) continue;
+    if (!deck_lists_name(appDir.c_str(), pathBuf, name)) continue;
     const uint32_t extra = static_cast<uint32_t>(n) + 1u + (entry.isDirectory() ? 1u : 0u);
     if (extra > entries_len - total) return DSN_ERR_TOO_BIG;
     total += extra;
@@ -806,6 +807,7 @@ int32_t DeckServices::call_fs_list(uint32_t path_addr, uint32_t path_len, uint32
     const size_t n = entry.getName(name, sizeof(name));
     if (n == 0) continue;
     if (std::strcmp(name, ".") == 0 || std::strcmp(name, "..") == 0) continue;
+    if (!deck_lists_name(appDir.c_str(), pathBuf, name)) continue;
     std::memcpy(vm.mem + entries_addr + offset, name, n);
     offset += static_cast<uint32_t>(n);
     if (entry.isDirectory()) vm.mem[entries_addr + offset++] = '/';

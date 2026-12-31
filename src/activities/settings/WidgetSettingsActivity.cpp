@@ -48,6 +48,8 @@ StrId widgetName(const Widget widget) {
       return StrId::STR_WIDGET_SHELF;
     case Widget::Weather:
       return StrId::STR_WEATHER;
+    case Widget::Stats:
+      return StrId::STR_READING_STATS;
     default:
       return StrId::STR_NONE_OPT;
   }

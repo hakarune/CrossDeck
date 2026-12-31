@@ -57,7 +57,7 @@ Copy makeCopy(const std::string& path, const int width, const int height, const 
   return named(base, turns);
 }
 
-constexpr char DOTTED[] = "|1";
+constexpr char DOTTED[] = "|2";  // counted up when the converters change, so that old copies are not used
 // The converters round down, so a little more is asked for.
 constexpr int SPARE = 2;
 }  // namespace
@@ -76,7 +76,7 @@ picturefile::Kind picturefile::kindOf(HalFile& file) {
 
 picturefile::Copy picturefile::grayCopy(const std::string& path, const int width, const int height, const bool crop,
                                         const bool originalThresholds, const std::string& tag) {
-  return makeCopy(path, width, height, /*oneBit=*/false, crop, originalThresholds, (crop ? "|c" : "|f") + tag);
+  return makeCopy(path, width, height, /*oneBit=*/false, crop, originalThresholds, (crop ? "|c2" : "|f2") + tag);
 }
 
 picturefile::Copy picturefile::dottedCopy(const std::string& path, const int width, const int height) {

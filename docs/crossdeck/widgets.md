@@ -25,7 +25,7 @@ Each widget opens what it shows:
 | --- | --- |
 | Current Book, or any cover | the book |
 | Shelf, away from the covers | all of the shelf's books that fit a list |
-| This Month | your reading stats |
+| This Month, Reading Stats | your reading stats |
 | Medals | all medals |
 | Note | the note, to change it |
 | Weather | the Weather app |
@@ -46,16 +46,23 @@ Each widget opens what it shows:
 | **Two on top, one below** | two tall ones side by side, a wide one under them |
 | **One on top, two below** | a wide one, two tall ones under it |
 
+**Fewer than three:** choose **None** for a place, and the widget before it grows into it.
+With Current Book, Picture, None the picture is twice as high. With a single widget it
+fills the screen, for a picture or a book as large as Home allows. An empty first place
+goes to the next widget. In the layouts with two side by side, one takes the whole row
+when the other is None.
+
 ## The widgets
 
 | Widget | What it shows |
 | --- | --- |
 | Clock | the time, large, and the date. X4 Pro only |
 | This Month | each day's reading as a heat map, hours read, books finished, days in a row |
-| Current Book | cover, title, how far you are, and today's reading |
+| Reading Stats | today, the last 7 days, days in a row, books finished, time read, and your averages. In a large place also the last two weeks, day by day |
+| Current Book | cover, title, author, how far you are and the time left, and on Home **Keep Reading**. Where there is room, today's reading |
 | Recent Books | the last books you opened |
 | Shelf | the covers of one collection, newest first. Favorites, or one you choose under **Books on the Shelf**; Home and the sleep screen share it |
-| Medals | your latest reading medals |
+| Medals | your newest medal, the next one, and how close it is |
 | Picture | one picture (JPG, PNG or BMP) from `.sleep` or `sleep`, or a different one each time |
 | Note | a few words of your own, such as who to call if the reader is found |
 | Weather | today's highest and lowest temperature, the sky, how likely rain is, and the days after. In the list only while the Weather app is installed |

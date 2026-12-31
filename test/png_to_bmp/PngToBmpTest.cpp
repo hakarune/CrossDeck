@@ -104,7 +104,7 @@ class PngToBmpTest : public ::testing::Test {
       std::ofstream stream(path, std::ios::binary);
       ASSERT_TRUE(stream.write(reinterpret_cast<const char*>(png.data()), png.size()));
     }
-    ASSERT_TRUE(file.open(path.c_str(), "rb"));
+    ASSERT_TRUE(file.open(path.string().c_str(), "rb"));
   }
 
   void convert(const Bytes& png, Output& output, bool thumbnail) {
@@ -153,6 +153,28 @@ TEST_F(PngToBmpTest, SeeThroughPartsAreWhite) {
     expectSameBmp(makePng(8, RGBA, scanlines(rgba, 8, WIDTH * 4)), gray, thumbnail);
     expectSameBmp(makePng(8, 4, scanlines(grayAlpha, 8, WIDTH * 2)), gray, thumbnail);
     expectSameBmp(makePng(2, INDEXED, scanlines(indexes, 2), black, alpha), gray, thumbnail);
+  }
+}
+
+TEST_F(PngToBmpTest, TheOneSeeThroughColorIsWhite) {
+  // Black is the see-through color; other colors, and black without it, stay.
+  Bytes rgb, deepRgb, packed, gray, packedGray;
+  for (int i = 0; i < WIDTH * HEIGHT; ++i) {
+    const bool black = i % 3 == 0;
+    const uint8_t shade = black ? 0 : i % 3 == 1 ? 85 : 170;
+    rgb.insert(rgb.end(), {shade, shade, shade});
+    // 16 bits: the lower byte alone tells the second shade from the see-through one.
+    for (int c = 0; c < 3; ++c) deepRgb.insert(deepRgb.end(), {0, static_cast<uint8_t>(black ? 0 : 1)});
+    packed.push_back(i % 3);
+    gray.push_back(black ? 255 : shade);
+    packedGray.push_back(black ? 255 : 0);
+  }
+  constexpr std::array<uint8_t, 6> key{};
+  const std::span<const uint8_t> grayKey = std::span<const uint8_t>{key}.first(2);
+  for (const bool thumbnail : {false, true}) {
+    expectSameBmp(makePng(8, RGB, scanlines(rgb, 8, WIDTH * 3), {}, key), gray, thumbnail);
+    expectSameBmp(makePng(16, RGB, scanlines(deepRgb, 8, WIDTH * 6), {}, key), packedGray, thumbnail);
+    expectSameBmp(makePng(2, GRAY, scanlines(packed, 2), {}, grayKey), gray, thumbnail);
   }
 }
 

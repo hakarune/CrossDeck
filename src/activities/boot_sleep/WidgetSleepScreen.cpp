@@ -47,7 +47,8 @@ bool batteryAllowsTicks() {
 
 void drawClocks(const GfxRenderer& renderer, const sleepwidgets::Clock& clock) {
   const auto setup = widgetcontent::forSleep();
-  const auto places = sleepwidgets::boxes(renderer.getScreenWidth(), renderer.getScreenHeight(), setup.layout);
+  const auto places = sleepwidgets::boxes(renderer.getScreenWidth(), renderer.getScreenHeight(), setup.layout,
+                                           setup.slots);
   for (int i = 0; i < sleepwidgets::SLOTS; ++i) {
     if (setup.slots[i] != Widget::Clock) continue;
     renderer.fillRect(places[i].x, places[i].y, places[i].w, places[i].h, false);

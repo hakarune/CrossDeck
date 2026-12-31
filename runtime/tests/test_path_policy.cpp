@@ -55,8 +55,31 @@ int main() {
   expect(app, "/.crosspoint/settings.json", Denied, Denied);
   expect(app, "/.crosspoint/wifi.json", Denied, Denied);
   expect(app, "/.crosspoint/opds.json", Denied, Denied);
-  expect(app, "/.crosspoint", Denied, Denied);
-  expect(app, "/.crosspoint/", Denied, Denied);
+  expect(app, "/.crosspoint/epub_1_2_3/progress.bin", Denied, Denied);
+  expect(app, "/.crosspoint/epub_1_2_3/thumb_.bmp", Denied, Denied);
+  expect(app, "/.crosspoint/epub_1_2_3/thumb_9/x.bmp", Denied, Denied);
+  expect(app, "/.crosspoint/epub_1_2_3/sections/1.bin", Denied, Denied);
+  expect(app, "/.crosspoint/epub_1x/book.bin", Denied, Denied);
+  expect(app, "/.crosspoint/epub_", Denied, Denied);
+  expect(app, "/.crosspoint/keystore", Denied, Denied);
+  expect(app, "/.crosspoint/epub_1_2_3/../wifi.json", Invalid, Invalid);
+
+  // The books' covers and titles, and the way there: read yes, write no.
+  expect(app, "/.crosspoint", Ok, Denied);
+  expect(app, "/.crosspoint/", Ok, Denied);
+  expect(app, "/.crosspoint/epub_1_2_3", Ok, Denied);
+  expect(app, "/.crosspoint/epub_1_2_3/", Ok, Denied);
+  expect(app, "/.crosspoint/epub_123/book.bin", Ok, Denied);
+  expect(app, "/.crosspoint/epub_1_2_3/thumb_300.bmp", Ok, Denied);
+  // Their folders list nothing else.
+  CHECK(deck_lists_name(app, "/.crosspoint", "epub_1_2_3"));
+  CHECK(deck_lists_name(app, "/.crosspoint/", "reading_sessions.jsonl"));
+  CHECK(!deck_lists_name(app, "/.crosspoint", "wifi.json"));
+  CHECK(!deck_lists_name(app, "/.CROSSPOINT", "settings.json"));
+  CHECK(deck_lists_name(app, "/.crosspoint/epub_1_2_3", "thumb_300.bmp"));
+  CHECK(!deck_lists_name(app, "/.crosspoint/epub_1_2_3", "progress.bin"));
+  CHECK(!deck_lists_name(app, "/.crosspoint/plugins", "other"));
+  CHECK(deck_lists_name(app, "/Books", "wifi.json"));
   expect(app, "/.CROSSPOINT/wifi.json", Denied, Denied);
   expect(app, "/.crosspoint/reading_sessions.jsonl.bak", Denied, Denied);
   expect(app, "/.crosspoint/cache/reading_sessions.jsonl", Denied, Denied);

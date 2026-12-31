@@ -7,6 +7,17 @@ What changed in each version, newest first. The files are on the
 
 - **Apps made for Dessen work better.** They get book covers, and those that save files, like
   its Flashcards, no longer think that saving failed. CrossDeck's own apps work as before.
+  Its end-of-book Ticket shows the cover on the X4 and X3 too. For that, apps may read the
+  covers and titles CrossDeck keeps of your books, and still nothing else of its folder.
+- **Widgets grow.** Choose None for a place and the widget before it takes the room: a
+  picture over two thirds of Home, or one widget over all of it.
+- **A Reading Stats widget**, with the numbers of the Reading home and, in a large place,
+  the last two weeks.
+- **The Medals widget** shows what the Reading home does: your newest medal or that there
+  is none yet, the next one, and how close it is.
+- **The Current Book widget** has a Keep Reading button on Home and more room for the title.
+- **PNG pictures with one see-through color** had black in its place. It is white now, as
+  in other see-through pictures.
 
 ## 1.12.0 (2026-12-30)
 

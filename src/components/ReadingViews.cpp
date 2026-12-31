@@ -377,6 +377,63 @@ void drawHome(const GfxRenderer& renderer, const HomeLayout& layout, const HomeM
   statRow(renderer, Box{box.x + 4, box.y + 6, box.w - 8, box.h - 12}, totals, 4);
 }
 
+void drawSummary(const GfxRenderer& renderer, const Box box, const ReadingStats& stats, const int32_t today) {
+  const bool clock = today != NO_DAY;
+  const auto known = [clock](std::string text) { return clock ? std::move(text) : std::string(UNKNOWN); };
+  const int streak = clock ? stats.streak(today) : 0;
+  const Stat day{known(medalart::duration(clock ? stats.secondsOn(today) : 0)), tr(STR_STATS_TODAY)};
+  const Stat run{known(std::to_string(streak)), daysCaption(streak)};
+  const Stat totals[] = {
+      {std::to_string(stats.finishedBooks()), tr(STR_STATS_FINISHED)},
+      {medalart::duration(stats.totalSeconds()), tr(STR_STATS_READ)},
+      {known(medalart::duration(clock ? stats.averageSecondsPerDay(today) : 0)), tr(STR_STATS_A_DAY)},
+      {known(tenths(clock ? stats.booksPerMonthTenths(today) : 0)), tr(STR_STATS_A_MONTH)},
+  };
+  const int rowHeight = statRowHeight(renderer);
+
+  if (box.w < 300) {  // one under the other
+    const Stat all[] = {day, run, totals[0], totals[1], totals[2], totals[3]};
+    const int count = std::clamp(box.h / (rowHeight + 4), 1, static_cast<int>(std::size(all)));
+    const int step = box.h / count;
+    for (int i = 0; i < count; ++i) {
+      statRow(renderer, Box{box.x, box.y + i * step + (step - rowHeight) / 2, box.w, rowHeight}, &all[i], 1);
+    }
+    return;
+  }
+
+  const Stat now[] = {
+      day,
+      {known(medalart::duration(clock ? stats.secondsInLastDays(today, 7) : 0)), tr(STR_STATS_LAST_7_DAYS)},
+      run,
+  };
+  if (box.h < 2 * rowHeight + 6) {
+    statRow(renderer, Box{box.x, box.y + (box.h - rowHeight) / 2, box.w, rowHeight}, totals, 4);
+    return;
+  }
+  constexpr int LEAST_CHART = 60;
+  const int headingHeight = renderer.getLineHeight(UI_12_FONT_ID);
+  const int spare = box.h - 2 * rowHeight;
+  const int gap = std::clamp(spare / 14, 10, 24);
+  const bool chart = spare >= headingHeight + LEAST_CHART + 2 * gap;
+  const int edge = chart ? 0 : spare / 4;
+  statRow(renderer, Box{box.x, box.y + edge, box.w, rowHeight}, now, 3);
+  statRow(renderer, Box{box.x, box.bottom() - edge - rowHeight, box.w, rowHeight}, totals, 4);
+  if (!chart) return;
+  const int y = box.y + rowHeight + gap;
+  line(renderer, UI_12_FONT_ID, box.x, y, box.w * 2 / 3, tr(STR_STATS_LAST_14_DAYS), EpdFontFamily::BOLD);
+  const int bottom = box.bottom() - rowHeight - gap;
+  if (clock) {
+    drawChart(renderer, Box{box.x, y + headingHeight / 4, box.w, bottom - y - headingHeight / 4 - 2}, stats, today);
+    return;
+  }
+  int textY = y + headingHeight + 4;
+  for (const auto& text : renderer.wrappedText(UI_10_FONT_ID, tr(STR_STATS_NO_CLOCK), box.w,
+                                               std::max(1, (bottom - textY) / renderer.getLineHeight(UI_10_FONT_ID)))) {
+    renderer.drawText(UI_10_FONT_ID, box.x, textY, text.c_str());
+    textY += renderer.getLineHeight(UI_10_FONT_ID);
+  }
+}
+
 void drawPage(const GfxRenderer& renderer, const Box area, const ReadingStats& stats, const int32_t today,
               const int page) {
   const Box body{area.x + 16, area.y, area.w - 32, area.h - PAGER_HEIGHT};

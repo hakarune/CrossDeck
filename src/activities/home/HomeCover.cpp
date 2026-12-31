@@ -9,6 +9,7 @@
 #include <Xtc.h>
 
 #include <algorithm>
+#include <cstring>
 #include <vector>
 
 #include "components/UITheme.h"
@@ -35,6 +36,18 @@ std::string homecover::pattern(const std::string& bookPath) {
 
 bool homecover::exists(const std::string& pattern, const int height) {
   return !pattern.empty() && Storage.exists(UITheme::getCoverThumbPath(pattern, height).c_str());
+}
+
+bool homecover::existsAny(const std::string& pattern) {
+  const size_t slash = pattern.find_last_of('/');
+  if (slash == std::string::npos) return false;
+  HalFile folder = Storage.open(pattern.substr(0, slash).c_str());
+  if (!folder || !folder.isDirectory()) return false;
+  char name[32];
+  for (HalFile file = folder.openNextFile(); file; file = folder.openNextFile()) {
+    if (file.getName(name, sizeof(name)) > 0 && strncmp(name, "thumb_", 6) == 0) return true;
+  }
+  return false;
 }
 
 bool homecover::failed(const std::string& bookPath) {

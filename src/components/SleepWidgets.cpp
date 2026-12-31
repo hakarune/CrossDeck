@@ -29,6 +29,10 @@ constexpr int MARGIN = 14;
 constexpr int GAP = 12;
 constexpr int PADDING = 14;
 constexpr int CORNER = 12;
+constexpr int KEEP_READING_HEIGHT = 32;
+
+// A place that took in its neighbors: as wide as the screen, and high.
+bool isLarge(const Box& box) { return box.w >= 380 && box.h >= box.w * 3 / 4; }
 
 // "Sunday Monday ...": the word at `index`.
 std::string word(const char* list, int index) {
@@ -147,8 +151,8 @@ void drawMonth(const GfxRenderer& renderer, const Box& box, const Model& model) 
     message(renderer, box, tr(STR_STATS_NO_CLOCK));
     return;
   }
-  const bool wide = box.w > box.h;
-  const int cell = wide ? box.h / 7 : std::min(box.w / 7, 34);
+  const bool large = isLarge(box);
+  const bool wide = box.w > box.h && !large;
   const int headingHeight = renderer.getLineHeight(UI_12_FONT_ID);
   const int captionHeight = renderer.getLineHeight(UI_10_FONT_ID);
   const std::string name = word(tr(STR_MONTHS), model.clock.month - 1);
@@ -158,6 +162,22 @@ void drawMonth(const GfxRenderer& renderer, const Box& box, const Model& model) 
       std::to_string(model.stats->booksFinishedInLastDays(model.today, model.clock.day)), std::to_string(streak)};
   const char* const captions[] = {tr(STR_STATS_READ), tr(STR_STATS_FINISHED),
                                   streak == 1 ? tr(STR_STATS_DAY_IN_A_ROW) : tr(STR_STATS_DAYS_IN_A_ROW)};
+  if (large) {
+    const int rowHeight = numberHeight(renderer, NUMBER_FONTS[1]) + captionHeight;
+    const int cell = std::min(box.w / 7, (box.h - headingHeight - 8 - 16 - rowHeight) / 7);
+    int y = box.y + (box.h - headingHeight - 8 - 7 * cell - 16 - rowHeight) / 2;
+    centered(renderer, UI_12_FONT_ID, box, y, name.c_str(), EpdFontFamily::BOLD);
+    y += headingHeight + 8;
+    calendar(renderer, Box{box.x, y, box.w, 7 * cell}, model, cell);
+    y += 7 * cell + 16;
+    for (int i = 0; i < 3; ++i) {
+      const Box column{box.x + i * box.w / 3 + 2, y, box.w / 3 - 4, rowHeight};
+      centeredNumber(renderer, column, y, NUMBER_FONTS[1], values[i].c_str());
+      centered(renderer, UI_10_FONT_ID, column, y + rowHeight - captionHeight, captions[i]);
+    }
+    return;
+  }
+  const int cell = wide ? box.h / 7 : std::min(box.w / 7, 34);
   Box numbers;
   if (wide) {
     calendar(renderer, Box{box.x, box.y, 7 * cell, box.h}, model, cell);
@@ -201,48 +221,68 @@ void drawBook(const GfxRenderer& renderer, const Box& box, const Model& model, c
   const Book& book = model.books.front();
   const int titleHeight = renderer.getLineHeight(UI_12_FONT_ID);
   const int smallHeight = renderer.getLineHeight(UI_10_FONT_ID);
-  const bool wide = box.w > box.h;
+  // The cover stands beside the words, or above them in a high place.
+  const bool beside = box.w > box.h || (isLarge(box) && box.h * 10 <= box.w * 13);
   const uint32_t left = model.stats ? model.stats->secondsLeft(model.currentBook, model.progress) : 0;
-  const bool today = model.stats && model.today != NO_DAY;
-  // The fewer facts are known, the more of a long title fits.
-  const int facts = (model.progress >= 0) + (left > 0) + today;
-  int factsHeight = BAR_HEIGHT + 6 + facts * smallHeight;
+  const bool home = model.area.w > 0;  // asleep there is nothing to press
 
-  Box text;
-  if (wide) {
-    const Box art_{box.x, box.y, box.h * 3 / 5, box.h};
-    cover(renderer, art_, model, 0, art);
-    text = Box{art_.right() + 18, box.y, box.right() - art_.right() - 18, box.h};
-    // A low place, as on a small Home, has room for the share alone.
-    if (facts > 1 && text.h < titleHeight + smallHeight + 8 + factsHeight) factsHeight = BAR_HEIGHT + 6 + smallHeight;
-  } else {
-    const int height = std::min(box.w * 5 / 3, box.h - factsHeight - 2 * titleHeight - smallHeight - 24);
-    const Box art_{box.x + (box.w - height * 3 / 5) / 2, box.y, height * 3 / 5, height};
-    cover(renderer, art_, model, 0, art);
-    text = Box{box.x, art_.bottom() + 12, box.w, box.bottom() - art_.bottom() - 12};
+  Box place{box.x, box.y, 0, 0};
+  if (beside) {
+    place.w = std::min(box.h * 3 / 5, box.w * 45 / 100);
+    place.h = place.w * 5 / 3;
+    place.y += (box.h - place.h) / 2;
   }
-  const int titleLines = std::clamp((text.h - factsHeight - smallHeight - 8) / titleHeight, 1, 3);
+  const Box beside_{place.right() + 18, place.y, box.right() - place.right() - 18, place.h};
+  const int width = beside ? beside_.w : box.w;
+
+  // How far: in one line where it fits, or the share alone in a narrow place.
+  std::vector<std::string> facts;
+  if (model.progress >= 0) facts.push_back(std::to_string(model.progress) + "%");
+  if (left > 0) {
+    const std::string text = medalart::duration(left) + " " + tr(STR_STATS_LEFT_IN_BOOK);
+    const std::string both = facts.empty() ? text : facts.front() + ", " + text;
+    if (!facts.empty() && renderer.getTextWidth(UI_10_FONT_ID, both.c_str()) <= width) {
+      facts.front() = both;
+    } else {
+      facts.push_back(text);
+    }
+  }
+  if (model.stats && model.today != NO_DAY) {
+    facts.push_back(medalart::duration(model.stats->secondsOn(model.today)) + " " + tr(STR_STATS_TODAY));
+  }
+  const auto lowerHeight = [&] {
+    return BAR_HEIGHT + 4 + static_cast<int>(facts.size()) * smallHeight + (home ? 5 + KEEP_READING_HEIGHT : 0);
+  };
+  // The title comes first: what it and the author leave is for the facts.
+  const int room = beside ? beside_.h : box.h - std::min(box.w, 220);
+  while (facts.size() > 1 && titleHeight + smallHeight + 8 + lowerHeight() > room) facts.pop_back();
+
+  Box text = beside_;
+  if (!beside) {
+    place.h = std::min(box.w * 5 / 3, box.h - lowerHeight() - 2 * titleHeight - smallHeight - 24);
+    place.w = place.h * 3 / 5;
+    place.x = box.x + (box.w - place.w) / 2;
+    text = Box{box.x, place.bottom() + 12, box.w, box.bottom() - place.bottom() - 12};
+  }
+  cover(renderer, place, model, 0, art);
+
+  const int lower = lowerHeight();
+  const int titleLines = std::clamp((text.h - lower - smallHeight - 6) / titleHeight, 1, 4);
   const int y = wrapped(renderer, UI_12_FONT_ID, text, text.y, book.title, titleLines, EpdFontFamily::BOLD);
   if (!book.author.empty()) line(renderer, UI_10_FONT_ID, text.x, y, text.w, book.author.c_str());
 
-  int factsY = text.bottom() - factsHeight;
-  bar(renderer, Box{text.x, factsY, text.w, BAR_HEIGHT}, std::max(0, model.progress), 100);
-  factsY += BAR_HEIGHT + 6;
-  if (model.progress >= 0) {
-    line(renderer, UI_10_FONT_ID, text.x, factsY, text.w, (std::to_string(model.progress) + "%").c_str(),
-         EpdFontFamily::BOLD);
+  int lowerY = text.bottom() - lower;
+  bar(renderer, Box{text.x, lowerY, text.w, BAR_HEIGHT}, std::max(0, model.progress), 100);
+  lowerY += BAR_HEIGHT + 4;
+  for (size_t i = 0; i < facts.size(); ++i, lowerY += smallHeight) {
+    line(renderer, UI_10_FONT_ID, text.x, lowerY, text.w, facts[i].c_str(),
+         i == 0 && model.progress >= 0 ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
   }
-  if (model.progress >= 0) factsY += smallHeight;
-  if (factsY + (facts - 1) * smallHeight > text.bottom()) return;
-  if (left > 0) {
-    line(renderer, UI_10_FONT_ID, text.x, factsY, text.w,
-         (medalart::duration(left) + " " + tr(STR_STATS_LEFT_IN_BOOK)).c_str());
-    factsY += smallHeight;
-  }
-  if (today) {
-    line(renderer, UI_10_FONT_ID, text.x, factsY, text.w,
-         (medalart::duration(model.stats->secondsOn(model.today)) + " " + tr(STR_STATS_TODAY)).c_str());
-  }
+  if (!home) return;
+  const Box button{text.x, text.bottom() - KEEP_READING_HEIGHT, text.w, KEEP_READING_HEIGHT};
+  renderer.fillRoundedRect(button.x, button.y, button.w, button.h, 8, Black);
+  centered(renderer, UI_10_FONT_ID, Box{button.x + 6, button.y, button.w - 12, button.h},
+           button.y + (button.h - smallHeight) / 2, tr(STR_KEEP_READING), EpdFontFamily::BOLD, false);
 }
 
 void drawRecent(const GfxRenderer& renderer, const Box& box, const Model& model, const DrawArt& art,
@@ -251,8 +291,25 @@ void drawRecent(const GfxRenderer& renderer, const Box& box, const Model& model,
     message(renderer, box, tr(STR_NO_OPEN_BOOK));
     return;
   }
-  const bool wide = box.w > box.h;
-  if (!wide) {
+  const int books = std::min<int>(MAX_RECENT, model.books.size());
+  if (isLarge(box) && books > 1) {  // two by two
+    const int titleHeight = renderer.getLineHeight(UI_10_FONT_ID);
+    const int rows = (books + 1) / 2;
+    const int column = (box.w - GAP) / 2;
+    const int row = (box.h - (rows - 1) * GAP) / rows;
+    const int height = std::min((column - 8) * 5 / 3, row - 8 - titleHeight);
+    for (int i = 0; i < books; ++i) {
+      // One left over stands in the middle.
+      const int x = box.x + (i == books - 1 && books % 2 != 0 ? (box.w - column) / 2 : i % 2 * (column + GAP));
+      const int y = box.y + i / 2 * (row + GAP) + (row - height - 8 - titleHeight) / 2;
+      const Box spot{x + (column - height * 3 / 5) / 2, y, height * 3 / 5, height};
+      cover(renderer, spot, model, i, art);
+      spots.push_back(Spot{spot, Widget::Recent, i});
+      centered(renderer, UI_10_FONT_ID, Box{x, y, column, row}, spot.bottom() + 8, model.books[i].title.c_str());
+    }
+    return;
+  }
+  if (box.w <= box.h) {
     const int titleHeight = renderer.getLineHeight(UI_12_FONT_ID);
     const int smallHeight = renderer.getLineHeight(UI_10_FONT_ID);
     const int height = std::min(box.w * 5 / 3, box.h - 3 * titleHeight - smallHeight - 12);
@@ -264,7 +321,7 @@ void drawRecent(const GfxRenderer& renderer, const Box& box, const Model& model,
     centered(renderer, UI_10_FONT_ID, box, y, model.books[0].author.c_str());
     return;
   }
-  const int count = std::min<int>(MAX_RECENT, model.books.size());
+  const int count = books;
   const int smallHeight = renderer.getLineHeight(SMALL_FONT_ID);
   constexpr int SPACE = 12;
   const int width = std::min((box.w - (MAX_RECENT - 1) * SPACE) / MAX_RECENT, (box.h - 8 - 2 * smallHeight) * 3 / 5);
@@ -291,17 +348,33 @@ void drawShelf(const GfxRenderer& renderer, const Box& box, const Model& model, 
     message(renderer, Box{box.x, box.y + label + BOARD, box.w, box.h - label - BOARD}, tr(STR_WIDGET_SHELF_EMPTY));
     return;
   }
-  const bool wide = box.w > box.h;
+  const bool large = isLarge(box);
+  const bool wide = box.w > box.h && !large;
   int height = box.h - label - BOARD;
   int width = height * 3 / 5;
   int boards = 1;
-  if (!wide) {
+  int perBoard = 2;
+  if (large) {
+    // As many to a board as makes the covers fill the most.
+    int most = 0;
+    for (int columns = 2; columns <= 4; ++columns) {
+      const int w = std::min((box.w - (columns - 1) * SPACE) / columns, height * 3 / 5);
+      const int h = w * 5 / 3;
+      const int rows = std::clamp((box.h - label + SPACE) / (h + BOARD + SPACE), 1, (count + columns - 1) / columns);
+      const int filled = std::min(count, rows * columns) * w * h;
+      if (filled <= most) continue;
+      most = filled;
+      width = w;
+      height = h;
+      boards = rows;
+      perBoard = columns;
+    }
+  } else if (!wide) {
     width = std::min(width, (box.w - SPACE) / 2);
     height = width * 5 / 3;
     boards = std::max(1, (box.h - label + SPACE) / (height + BOARD + SPACE));
     boards = std::min(boards, (count + 1) / 2);
   }
-  int perBoard = 2;
   if (wide) {
     perBoard = std::max(1, (box.w + SPACE) / (width + SPACE));
     // One more when a little less height makes room for it.
@@ -331,46 +404,72 @@ void drawShelf(const GfxRenderer& renderer, const Box& box, const Model& model, 
   }
 }
 
+// The newest medal, or that there is none, and how far the next one has come: as on the Reading home.
 void drawMedals(const GfxRenderer& renderer, const Box& box, const Model& model) {
   if (!model.stats) return;
-  const bool wide = box.w > box.h;
-  const int most = wide ? 3 : 2;
-  int shown[3];
-  int count = 0;
-  // The latest first; the newest one is known even among those of one day.
-  if (model.stats->newestMedal() >= 0) shown[count++] = model.stats->newestMedal();
-  while (count < most) {
-    int next = -1;
-    for (int i = 0; i < readingstats::MEDAL_COUNT; ++i) {
-      if (!model.stats->earned(i) || std::find(shown, shown + count, i) != shown + count) continue;
-      if (next < 0 || model.stats->earnedDay(i) >= model.stats->earnedDay(next)) next = i;
+  const int newest = model.stats->newestMedal();
+  const int next = model.stats->nextMedal(model.today);
+  const bool earned = newest >= 0;
+  const int shown = earned ? newest : next;
+  if (shown < 0) return;
+  constexpr int BAR_HEIGHT = 12;
+  constexpr int MOST = 160;
+  const int titleHeight = renderer.getLineHeight(UI_12_FONT_ID);
+  const int smallHeight = renderer.getLineHeight(UI_10_FONT_ID);
+  const std::string title = earned ? medalart::title(newest) : std::string(tr(STR_MEDAL_NONE));
+  const std::string date = earned ? medalart::date(model.stats->earnedDay(newest)) : std::string();
+  char text[96] = "";
+  std::string count;
+  uint32_t have = 0;
+  uint32_t goal = 1;
+  if (next >= 0) {
+    snprintf(text, sizeof(text), tr(STR_MEDAL_NEXT), medalart::title(next).c_str());
+    have = model.stats->medalProgress(next, model.today);
+    goal = readingstats::MEDALS[next].goal;
+    count = std::to_string(have) + " / " + std::to_string(goal);
+  }
+
+  if (box.w > box.h && !isLarge(box)) {
+    const int size = std::min({box.h, box.w * 2 / 5, MOST});
+    medalart::draw(renderer, shown, earned, box.x, box.y + (box.h - size) / 2, size);
+    const int x = box.x + size + 18;
+    const int width = box.right() - x;
+    const int countWidth = renderer.getTextWidth(UI_10_FONT_ID, count.c_str());
+    // The count stands beside the next medal's name, or under the bar where the name needs the line.
+    const bool below = renderer.getTextWidth(UI_10_FONT_ID, text) > width - countWidth - 12;
+    const int height = titleHeight + (earned ? smallHeight : 0) +
+                       (next >= 0 ? 12 + smallHeight + 6 + BAR_HEIGHT + (below ? 4 + smallHeight : 0) : 0);
+    int y = box.y + (box.h - height) / 2;
+    line(renderer, UI_12_FONT_ID, x, y, width, title.c_str(), EpdFontFamily::BOLD);
+    y += titleHeight;
+    if (earned) {
+      line(renderer, UI_10_FONT_ID, x, y, width, date.c_str());
+      y += smallHeight;
     }
-    if (next < 0) break;
-    shown[count++] = next;
+    if (next < 0) return;
+    y += 12;
+    line(renderer, UI_10_FONT_ID, x, y, below ? width : width - countWidth - 12, text);
+    renderer.drawText(UI_10_FONT_ID, box.right() - countWidth, below ? y + smallHeight + 10 + BAR_HEIGHT : y,
+                      count.c_str());
+    bar(renderer, Box{x, y + smallHeight + 6, width, BAR_HEIGHT}, have, goal);
+    return;
   }
-  const bool earned = count > 0;
-  if (!earned) {
-    shown[0] = model.stats->nextMedal(model.today);
-    if (shown[0] < 0) return;
-    count = 1;
+
+  const int words = titleHeight + (earned ? smallHeight : 0) + (next >= 0 ? 16 + 3 * smallHeight + 8 + BAR_HEIGHT : 0);
+  const int size = std::min({box.w, box.h - words - 12, MOST});
+  int y = box.y + (box.h - size - 12 - words) / 2;
+  medalart::draw(renderer, shown, earned, box.x + (box.w - size) / 2, y, size);
+  y += size + 12;
+  centered(renderer, UI_12_FONT_ID, box, y, title.c_str(), EpdFontFamily::BOLD);
+  y += titleHeight;
+  if (earned) {
+    centered(renderer, UI_10_FONT_ID, box, y, date.c_str());
+    y += smallHeight;
   }
-  const int titleHeight = renderer.getLineHeight(UI_10_FONT_ID);
-  const int noteHeight = renderer.getLineHeight(SMALL_FONT_ID);
-  const int columns = wide ? count : 1;
-  const int rows = wide ? 1 : count;
-  const int cellWidth = box.w / columns;
-  const int cellHeight = box.h / rows;
-  const int size = std::min({cellWidth - 16, cellHeight - titleHeight - noteHeight - 14, 128});
-  for (int i = 0; i < count; ++i) {
-    const Box cell{box.x + (wide ? i * cellWidth : 0) + 3, box.y + (wide ? 0 : i * cellHeight), cellWidth - 6,
-                   cellHeight};
-    int y = cell.y + (cell.h - size - 8 - titleHeight - noteHeight) / 2;
-    medalart::draw(renderer, shown[i], earned, cell.x + (cell.w - size) / 2, y, size);
-    y += size + 8;
-    centered(renderer, UI_10_FONT_ID, cell, y, medalart::title(shown[i]).c_str(), EpdFontFamily::BOLD);
-    centered(renderer, SMALL_FONT_ID, cell, y + titleHeight,
-             earned ? medalart::date(model.stats->earnedDay(shown[i])).c_str() : tr(STR_MEDAL_NONE));
-  }
+  if (next < 0) return;
+  y = wrapped(renderer, UI_10_FONT_ID, box, y + 16, text, 2, EpdFontFamily::REGULAR, true) + 4;
+  bar(renderer, Box{box.x, y, box.w, BAR_HEIGHT}, have, goal);
+  centered(renderer, UI_10_FONT_ID, box, y + BAR_HEIGHT + 4, count.c_str());
 }
 
 void drawSky(const GfxRenderer& renderer, const int x, const int y, const Sky sky, const bool large) {
@@ -580,8 +679,8 @@ void drawNote(const GfxRenderer& renderer, const Box& box, const std::string& no
 }
 }  // namespace
 
-std::array<Box, SLOTS> boxes(const Box& area, const Layout layout) {
-  auto places = boxes(area.w, area.h, layout);
+std::array<Box, SLOTS> boxes(const Box& area, const Layout layout, const Slots& slots) {
+  auto places = boxes(area.w, area.h, layout, slots);
   for (Box& box : places) {
     box.x += area.x;
     box.y += area.y;
@@ -589,24 +688,47 @@ std::array<Box, SLOTS> boxes(const Box& area, const Layout layout) {
   return places;
 }
 
-std::array<Box, SLOTS> boxes(const int width, const int height, const Layout layout) {
+std::array<Box, SLOTS> boxes(const int width, const int height, const Layout layout, const Slots& slots) {
   const int innerWidth = width - 2 * MARGIN;
-  const int wideHeight = (height - 2 * MARGIN - 2 * GAP) / 3;
+  const int innerHeight = height - 2 * MARGIN;
+  const int wideHeight = (innerHeight - 2 * GAP) / 3;
+  std::array<Box, SLOTS> places{};
+  const auto used = [&slots](const int slot) { return slots[slot] != Widget::None; };
   if (layout == Layout::Stacked) {
     const int step = wideHeight + GAP;
-    return {Box{MARGIN, MARGIN, innerWidth, wideHeight}, Box{MARGIN, MARGIN + step, innerWidth, wideHeight},
-            Box{MARGIN, MARGIN + 2 * step, innerWidth, wideHeight}};
+    int y = MARGIN;
+    for (int i = 0; i < SLOTS; ++i) {
+      if (!used(i)) continue;
+      // Down to the next widget; the first one also up to the top.
+      int next = i + 1;
+      while (next < SLOTS && !used(next)) ++next;
+      const int bottom = next < SLOTS ? MARGIN + next * step - GAP : MARGIN + 3 * wideHeight + 2 * GAP;
+      places[i] = Box{MARGIN, y, innerWidth, bottom - y};
+      y = bottom + GAP;
+    }
+    return places;
   }
-  const int tallWidth = (innerWidth - GAP) / 2;
-  const int tallHeight = height - 2 * MARGIN - GAP - wideHeight;
-  const bool wideFirst = layout == Layout::WideAbove;
-  const int tallY = wideFirst ? MARGIN + wideHeight + GAP : MARGIN;
-  const Box wide{MARGIN, wideFirst ? MARGIN : MARGIN + tallHeight + GAP, innerWidth, wideHeight};
-  const Box left{MARGIN, tallY, tallWidth, tallHeight};
-  const Box right{width - MARGIN - tallWidth, tallY, tallWidth, tallHeight};
   // In reading order, which is the order the settings list them in.
-  if (wideFirst) return {wide, left, right};
-  return {left, right, wide};
+  const bool wideFirst = layout == Layout::WideAbove;
+  const int wide = wideFirst ? 0 : 2;
+  const int left = wideFirst ? 1 : 0;
+  const int right = left + 1;
+  const bool pair = used(left) || used(right);
+  int pairY = MARGIN;
+  int pairHeight = innerHeight;
+  if (used(wide)) {
+    const int h = pair ? wideHeight : innerHeight;
+    places[wide] = Box{MARGIN, wideFirst ? MARGIN : MARGIN + innerHeight - h, innerWidth, h};
+    pairHeight -= wideHeight + GAP;
+    if (wideFirst) pairY += wideHeight + GAP;
+  }
+  const int half = (innerWidth - GAP) / 2;
+  if (used(left)) places[left] = Box{MARGIN, pairY, used(right) ? half : innerWidth, pairHeight};
+  if (used(right)) {
+    const int w = used(left) ? half : innerWidth;
+    places[right] = Box{width - MARGIN - w, pairY, w, pairHeight};
+  }
+  return places;
 }
 
 void drawClock(const GfxRenderer& renderer, const Box& outer, const Clock& clock) {
@@ -616,7 +738,7 @@ void drawClock(const GfxRenderer& renderer, const Box& outer, const Clock& clock
     message(renderer, box, tr(STR_STATS_NO_CLOCK));
     return;
   }
-  const bool wide = box.w > box.h;
+  const bool wide = box.w > box.h || isLarge(box);
   const std::string date = wide ? fullDate(clock) : monthDay(clock);
   const int dateFont = numberFont(renderer, date.c_str(), box.w, 1);
   const int dateHeight = numberHeight(renderer, dateFont);
@@ -684,8 +806,8 @@ void drawSelection(const GfxRenderer& renderer, const Spot& spot) {
 
 std::vector<Spot> draw(const GfxRenderer& renderer, const Model& model, const DrawArt& art) {
   std::vector<Spot> spots;
-  const auto places = model.area.w > 0 ? boxes(model.area, model.layout)
-                                       : boxes(renderer.getScreenWidth(), renderer.getScreenHeight(), model.layout);
+  const auto places = model.area.w > 0 ? boxes(model.area, model.layout, model.slots)
+                                       : boxes(renderer.getScreenWidth(), renderer.getScreenHeight(), model.layout, model.slots);
   for (int i = 0; i < SLOTS; ++i) {
     const Box& outer = places[i];
     const Widget widget = model.slots[i];
@@ -723,6 +845,9 @@ std::vector<Spot> draw(const GfxRenderer& renderer, const Model& model, const Dr
         break;
       case Widget::Note:
         drawNote(renderer, box, model.note);
+        break;
+      case Widget::Stats:
+        if (model.stats) readingviews::drawSummary(renderer, box, *model.stats, model.today);
         break;
       case Widget::Weather:
         drawWeather(renderer, box, model);

@@ -88,6 +88,10 @@ struct PngDecodeContext {
   // RGB palette from PLTE, compacted in place when acceleration is enabled.
   uint8_t palette[256 * 3];
   int paletteSize;
+
+  // The one see-through color of a grayscale or RGB picture without an alpha channel.
+  bool hasClearColor;
+  uint16_t clearColor[3];
 };
 
 // Paper shows through where a picture is see-through.
@@ -113,12 +117,12 @@ static void prepareGrayPalette(PngDecodeContext& ctx) {
     ctx.palette[i] = rgbToGray(rgb);
   }
 }
-#else
+#endif
+
 static uint8_t packedSample(const uint8_t* row, uint32_t x, unsigned depth) {
   const unsigned perByte = 8 / depth;
   return (row[x / perByte] >> (8 - depth - (x % perByte) * depth)) & ((1u << depth) - 1);
 }
-#endif
 
 // Read the next IDAT chunk header, skipping non-IDAT chunks
 // Returns true if an IDAT chunk was found
@@ -232,6 +236,23 @@ static bool decodeScanline(PngDecodeContext& ctx) {
   return true;
 }
 
+// Paper where the row has the picture's see-through color.
+static void clearToWhite(const PngDecodeContext& ctx, uint8_t* grayRow) {
+  const uint8_t* src = ctx.currentRow;
+  const int channels = ctx.colorType == PNG_COLOR_RGB ? 3 : 1;
+  for (uint32_t x = 0; x < ctx.width; x++) {
+    bool clear = true;
+    for (int c = 0; c < channels && clear; c++) {
+      const uint32_t at = x * channels + c;
+      const unsigned sample = ctx.bitDepth == 16  ? src[at * 2] << 8 | src[at * 2 + 1]
+                              : ctx.bitDepth == 8 ? src[at]
+                                                  : packedSample(src, at, ctx.bitDepth);
+      clear = sample == ctx.clearColor[c];
+    }
+    if (clear) grayRow[x] = 255;
+  }
+}
+
 // Batch-convert an entire scanline to grayscale.
 // Branches once on colorType/bitDepth, then runs a tight loop for the whole row.
 static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow) {
@@ -315,6 +336,7 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
       memset(grayRow, 128, w);
       break;
   }
+  if (ctx.hasClearColor) clearToWhite(ctx, grayRow);
 }
 
 bool PngToBmpConverter::pngFileToBmpStreamInternal(HalFile& pngFile, Print& bmpOut, int targetWidth, int targetHeight,
@@ -475,6 +497,13 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(HalFile& pngFile, Print& bmpO
         for (int c = 0; c < 3; ++c) ctx.palette[i * 3 + c] = onWhite(ctx.palette[i * 3 + c], alpha);
       }
       pngFile.seekCur(chunkLen - entries + 4);
+    } else if (memcmp(chunkType, "tRNS", 4) == 0 &&
+               ((colorType == PNG_COLOR_GRAYSCALE && chunkLen == 2) || (colorType == PNG_COLOR_RGB && chunkLen == 6))) {
+      uint8_t color[6];
+      if (pngFile.read(color, chunkLen) != static_cast<int>(chunkLen)) break;
+      for (uint32_t i = 0; i < chunkLen / 2; ++i) ctx.clearColor[i] = color[i * 2] << 8 | color[i * 2 + 1];
+      ctx.hasClearColor = true;
+      pngFile.seekCur(4);  // CRC
     } else if (memcmp(chunkType, "IDAT", 4) == 0) {
       ctx.chunkBytesRemaining = chunkLen;
       foundIdat = true;

@@ -196,6 +196,7 @@ void WidgetHomeActivity::activate(const int spot) {
   }
   switch (spots[spot].widget) {
     case Widget::Month:
+    case Widget::Stats:
       openStats(0);
       break;
     case Widget::Medals:
@@ -322,7 +323,7 @@ void WidgetHomeActivity::drawScreen() {
   if (clockPlaced()) {
     shownMinute = minuteNow();
     const auto clock = widgetcontent::clockAt(shownMinute, widgetsleep::clockSupported());
-    const auto places = sleepwidgets::boxes(content.model.area, setup.layout);
+    const auto places = sleepwidgets::boxes(content.model.area, setup.layout, setup.slots);
     for (int i = 0; i < sleepwidgets::SLOTS; ++i) {
       if (setup.slots[i] != Widget::Clock) continue;
       renderer.fillRect(places[i].x, places[i].y, places[i].w, places[i].h, false);

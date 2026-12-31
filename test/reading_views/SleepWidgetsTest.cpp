@@ -81,7 +81,7 @@ Weather forecast(const int days) {
 // Text stays inside a widget's own box, and off other text.
 void expectClean(const GfxRenderer& gfx, const Model& m, const std::string& name) {
   EXPECT_EQ(gfx.outside, 0) << name;
-  const auto places = m.area.w > 0 ? boxes(m.area, m.layout) : boxes(gfx.width, gfx.height, m.layout);
+  const auto places = m.area.w > 0 ? boxes(m.area, m.layout, m.slots) : boxes(gfx.width, gfx.height, m.layout, m.slots);
   for (size_t i = 0; i < gfx.texts.size(); ++i) {
     const auto& a = gfx.texts[i];
     bool inside = false;
@@ -101,7 +101,8 @@ void expectClean(const GfxRenderer& gfx, const Model& m, const std::string& name
 TEST(SleepWidgets, BoxesFillTheScreenWithoutOverlap) {
   for (const Screen& screen : SCREENS) {
     for (int layout = 0; layout < static_cast<int>(Layout::Count); ++layout) {
-      const auto places = boxes(screen.width, screen.height, static_cast<Layout>(layout));
+      const auto places = boxes(screen.width, screen.height, static_cast<Layout>(layout),
+                                {Widget::Note, Widget::Note, Widget::Note});
       for (int i = 0; i < SLOTS; ++i) {
         EXPECT_GE(places[i].x, 0);
         EXPECT_LE(places[i].right(), screen.width);
@@ -130,7 +131,16 @@ TEST(SleepWidgets, EveryWidgetFitsEveryPlace) {
                                 {Widget::Recent, Widget::Medals, Widget::Shelf},
                                 {Widget::Weather, Widget::Clock, Widget::Recent},
                                 {Widget::Clock, Widget::Weather, Widget::Shelf},
-                                {Widget::Month, Widget::Book, Widget::Weather}};
+                                {Widget::Month, Widget::Book, Widget::Weather},
+                                {Widget::Stats, Widget::Medals, Widget::Book},
+                                {Widget::Medals, Widget::Book, Widget::Stats},
+                                {Widget::Book, Widget::Picture, Widget::None},
+                                // Every widget with one neighbor less, and all alone.
+#define ALONE(w) {w, Widget::None, Widget::Note}, {Widget::Note, w, Widget::None}, {Widget::None, w, Widget::Note}, {w, Widget::None, Widget::None}
+                                ALONE(Widget::Clock), ALONE(Widget::Month), ALONE(Widget::Book), ALONE(Widget::Recent),
+                                ALONE(Widget::Medals), ALONE(Widget::Picture), ALONE(Widget::Note), ALONE(Widget::Shelf),
+                                ALONE(Widget::Weather), ALONE(Widget::Stats)};
+#undef ALONE
   for (const Screen& screen : SCREENS) {
     for (int layout = 0; layout < static_cast<int>(Layout::Count); ++layout) {
       for (size_t set = 0; set < std::size(SETS); ++set) {
@@ -152,7 +162,11 @@ TEST(SleepWidgets, EveryWidgetFitsEveryPlace) {
         GfxRenderer home(screen.width, screen.height);
         m.area = Box{0, 50, screen.width, screen.height - 150};
         const auto spots = draw(home, m, art(home));
-        ASSERT_FALSE(spots.empty());
+        if (spots.empty()) {  // a clock or a picture alone cannot be chosen
+          save(home, "home" + name.substr(5));
+          expectClean(home, m, name + " home");
+          continue;
+        }
         for (const Spot& spot : spots) {
           EXPECT_GE(spot.box.x, 0) << name;
           EXPECT_LE(spot.box.right(), screen.width) << name;
@@ -187,6 +201,33 @@ TEST(SleepWidgets, EveryWidgetFitsEveryPlace) {
       }
     }
   }
+}
+
+TEST(SleepWidgets, AWidgetTakesInTheEmptyPlaces) {
+  constexpr Widget N = Widget::None, W = Widget::Note;
+  const Box area{0, 0, 480, 800};
+  const auto same = [](const Box& a, const Box& b) { return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h; };
+  for (int layout = 0; layout < static_cast<int>(Layout::Count); ++layout) {
+    const auto of = [&](const Widget a, const Widget b, const Widget c) {
+      return boxes(area, static_cast<Layout>(layout), {a, b, c});
+    };
+    const auto all = of(W, W, W);
+    const Box whole = of(W, N, N)[0];
+    EXPECT_EQ(whole.x, all[0].x);
+    EXPECT_EQ(whole.y, all[0].y);
+    EXPECT_EQ(whole.right(), 480 - all[0].x);
+    EXPECT_LE(800 - whole.bottom() - whole.y, 2);  // thirds are rounded
+    EXPECT_TRUE(same(whole, of(N, W, N)[1]));
+    EXPECT_TRUE(same(whole, of(N, N, W)[2]));
+    EXPECT_EQ(of(N, N, N)[0].w, 0);
+  }
+  const auto all = boxes(area, Layout::Stacked, {W, W, W});
+  EXPECT_TRUE(same(boxes(area, Layout::Stacked, {W, W, N})[0], all[0]));
+  EXPECT_EQ(boxes(area, Layout::Stacked, {W, W, N})[1].bottom(), all[2].bottom());
+  EXPECT_EQ(boxes(area, Layout::Stacked, {W, N, W})[0].bottom(), all[1].bottom());
+  EXPECT_EQ(boxes(area, Layout::Stacked, {N, W, W})[1].y, all[0].y);
+  EXPECT_EQ(boxes(area, Layout::WideBelow, {W, N, W})[0].w, 452);
+  EXPECT_EQ(boxes(area, Layout::WideBelow, {W, W, N})[1].h, 772);
 }
 
 TEST(SleepWidgets, ALongNoteStaysInItsBox) {

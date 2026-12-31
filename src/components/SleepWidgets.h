@@ -19,7 +19,7 @@ namespace sleepwidgets {
 using readingviews::Box;
 
 // Saved in the settings: add new ones at the end.
-enum class Widget : uint8_t { None, Clock, Month, Book, Recent, Medals, Picture, Note, Shelf, Weather, Count };
+enum class Widget : uint8_t { None, Clock, Month, Book, Recent, Medals, Picture, Note, Shelf, Weather, Stats, Count };
 enum class Layout : uint8_t { Stacked, WideBelow, WideAbove, Count };
 constexpr int SLOTS = 3;
 constexpr int MAX_RECENT = 4;
@@ -94,8 +94,11 @@ struct Spot {
 // Draws the cover of books[index], or the picture for PICTURE. False when there is none.
 using DrawArt = std::function<bool(const Box&, int index)>;
 
-std::array<Box, SLOTS> boxes(int width, int height, Layout layout);
-std::array<Box, SLOTS> boxes(const Box& area, Layout layout);
+// Where the widgets stand. One without a widget has no width: its neighbor, the one before it
+// where there is one, is larger instead.
+using Slots = std::array<Widget, SLOTS>;
+std::array<Box, SLOTS> boxes(int width, int height, Layout layout, const Slots& slots);
+std::array<Box, SLOTS> boxes(const Box& area, Layout layout, const Slots& slots);
 // Returns what can be chosen, in reading order.
 std::vector<Spot> draw(const GfxRenderer& renderer, const Model& model, const DrawArt& art);
 // The frame around the chosen spot.

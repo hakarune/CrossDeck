@@ -482,6 +482,8 @@ All records are little-endian and packed (no padding beyond what is listed).
 | its own folder | yes | yes |
 | books, `/sleep`, `/puzzles`, other user folders | yes | yes, except the paths below |
 | `/.crosspoint/reading_sessions.jsonl` | yes | no |
+| `/.crosspoint/epub_<numbers>/book.bin` and `thumb_<height>.bmp` (a book's title and cover) | yes | no |
+| `/.crosspoint/` and its `epub_` folders themselves: the listing has only what may be read | yes | no |
 | the rest of `/.crosspoint/` (settings, Wi-Fi, tokens, caches) | no | no |
 | `/.crossdeck/` (the store's catalog links, cache and downloads) | no | no |
 | another app's folder | no | no |

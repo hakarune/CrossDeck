@@ -13,6 +13,8 @@ namespace homecover {
 // without covers.
 std::string pattern(const std::string& bookPath);
 bool exists(const std::string& pattern, int height);
+// Of any height.
+bool existsAny(const std::string& pattern);
 // Whether making the cover was tried this boot and failed.
 bool failed(const std::string& bookPath);
 // Slow: reads the picture out of the book. True once the cover is there.

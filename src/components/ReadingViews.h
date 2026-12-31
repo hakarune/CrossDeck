@@ -69,4 +69,7 @@ constexpr int PAGE_COUNT = 1 + (readingstats::MEDAL_COUNT + MEDALS_PER_PAGE - 1)
 constexpr int PAGER_HEIGHT = 48;
 void drawPage(const GfxRenderer& renderer, Box area, const readingstats::ReadingStats& stats, int32_t today, int page);
 
+// The numbers of the Reading home, with the last two weeks where there is room: the stats widget.
+void drawSummary(const GfxRenderer& renderer, Box box, const readingstats::ReadingStats& stats, int32_t today);
+
 }  // namespace readingviews

@@ -44,6 +44,9 @@
 #include "util/FullScreenMessageActivity.h"
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
 #include "activities/deck/DeckAppActivity.h"
+#if !defined(BOARD_HAS_PSRAM)
+#include "activities/home/HomeCover.h"
+#endif
 #include "util/ForecastUpdate.h"
 #include "util/PluginEvents.h"
 #endif
@@ -150,6 +153,19 @@ void ActivityManager::loop() {
       std::string appDir;
       std::string appTitle;
       if (pluginevents::appHookReplacesEndOfBook(appDir, appTitle)) {
+#if !defined(BOARD_HAS_PSRAM)
+        // Without PSRAM such an app shows a cover that is already made, and a book opened from its
+        // folder may have none yet.
+        {
+          RenderLock lock;
+          constexpr int COVER_HEIGHT = 300;
+          const std::string book = reader->bookPathForEvents();
+          const std::string cover = homecover::pattern(book);
+          if (!cover.empty() && !homecover::failed(book) && !homecover::existsAny(cover)) {
+            homecover::make(book, COVER_HEIGHT);
+          }
+        }
+#endif
         auto app = makeUniqueNoThrow<DeckAppActivity>(renderer, mappedInput, appDir, appTitle);
         if (app) {
           pushActivity(std::move(app));
