@@ -1,6 +1,7 @@
 # Screenshots
 
-CrossDeck 1.1, running as an Xteink X4 Pro in an emulator. The books are real
+CrossDeck 1.15, running as an Xteink X4 Pro in an emulator; the pictures of apps, of the
+store while it installs and of a few other screens are from earlier versions. The books are real
 titles in the public domain with covers drawn for these pictures, and the reading
 stats are samples. Tap a picture to see it full size.
 
@@ -23,6 +24,7 @@ Choose one in Settings, Display, Home Screen.
   <tr>
     <td align="center"><a href="home-bookshelf-adventure.png"><img src="home-bookshelf-adventure.png" width="195" alt="Bookshelf, another shelf"></a><br><sub>Bookshelf, another shelf</sub></td>
     <td align="center"><a href="home-widgets.png"><img src="home-widgets.png" width="195" alt="Widgets"></a><br><sub>Widgets</sub></td>
+    <td align="center"><a href="home-bookshelf-wood.png"><img src="home-bookshelf-wood.png" width="195" alt="Bookshelf, in dark wood"></a><br><sub>Bookshelf, in dark wood</sub></td>
     <td align="center"><a href="home-bookshelf-menu.png"><img src="home-bookshelf-menu.png" width="195" alt="Bookshelf, the menu"></a><br><sub>Bookshelf, the menu</sub></td>
   </tr>
 </table>
@@ -59,6 +61,7 @@ Choose one in Settings, Display, Home Screen.
 <table>
   <tr>
     <td align="center"><a href="reading-more.png"><img src="reading-more.png" width="195" alt="More"></a><br><sub>More</sub></td>
+    <td align="center"><a href="end-card.png"><img src="end-card.png" width="195" alt="The end of a book"></a><br><sub>The end of a book</sub></td>
   </tr>
 </table>
 
@@ -144,6 +147,7 @@ Choose one in Settings, Display, Home Screen.
 
 <table>
   <tr>
+    <td align="center"><a href="settings-end-card.png"><img src="settings-end-card.png" width="195" alt="End card"></a><br><sub>End card</sub></td>
     <td align="center"><a href="fonts.png"><img src="fonts.png" width="195" alt="Fonts to download"></a><br><sub>Fonts to download</sub></td>
   </tr>
 </table>
@@ -154,6 +158,7 @@ Choose one in Settings, Display, Home Screen.
   <tr>
     <td align="center"><a href="boot.png"><img src="boot.png" width="195" alt="Starting up"></a><br><sub>Starting up</sub></td>
     <td align="center"><a href="sleep.png"><img src="sleep.png" width="195" alt="A wallpaper, asleep"></a><br><sub>A wallpaper, asleep</sub></td>
+    <td align="center"><a href="tools.png"><img src="tools.png" width="195" alt="Tools"></a><br><sub>Tools</sub></td>
     <td align="center"><a href="file-transfer.png"><img src="file-transfer.png" width="195" alt="File transfer"></a><br><sub>File transfer</sub></td>
     <td align="center"><a href="localsend.png"><img src="localsend.png" width="195" alt="Books from LocalSend"></a><br><sub>Books from LocalSend</sub></td>
   </tr>

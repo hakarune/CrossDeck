@@ -16,7 +16,7 @@
 CrossDeck is firmware for the Xteink X4 Pro, X4 and X3 e-readers. It is a full
 book reader, built on [CrossPoint Reader](docs/crosspoint/README.md), that also
 keeps your library on a bookshelf, counts your reading and hands out medals for
-it, and runs 67 free apps and games that you add from a store on the reader.
+it, and runs 69 free apps and games that you add from a store on the reader.
 
 <table align="center">
   <tr>
@@ -27,7 +27,7 @@ it, and runs 67 free apps and games that you add from a store on the reader.
   </tr>
 </table>
 
-<p align="center"><a href="docs/screenshots/README.md"><b>More screenshots: every screen, 54 pictures</b></a></p>
+<p align="center"><a href="docs/screenshots/README.md"><b>More screenshots: every screen, 59 pictures</b></a></p>
 
 **Version 1.15.0.** CrossDeck works on a real Xteink X4 Pro with no issues, and so do
 the apps and games it installs. What is still to be tried on the X4
@@ -89,6 +89,7 @@ your book folders, or lists the whole card if you prefer.
     <td align="center"><a href="docs/screenshots/library.png"><img src="docs/screenshots/library.png" width="195" alt="The Library as a grid of covers"></a><br><sub>Covers</sub></td>
     <td align="center"><a href="docs/screenshots/library-list.png"><img src="docs/screenshots/library-list.png" width="195" alt="The Library as a list of titles and authors"></a><br><sub>Or a list</sub></td>
     <td align="center"><a href="docs/screenshots/bookshelf-recent.png"><img src="docs/screenshots/bookshelf-recent.png" width="195" alt="Recent books on the Bookshelf"></a><br><sub>Recent, on the shelf</sub></td>
+    <td align="center"><a href="docs/screenshots/home-bookshelf-wood.png"><img src="docs/screenshots/home-bookshelf-wood.png" width="195" alt="The Bookshelf home as a dark wooden bookcase"></a><br><sub>A shelf of dark wood</sub></td>
   </tr>
 </table>
 
@@ -120,20 +121,22 @@ speed. Come back to a book after a few days and it reminds you where you were, s
 it for any words, or hold a name to see where you met it before.
 Select a sentence to keep it or to write a note about it; everything you marked is
 under **Notes**, in the book and, for all books, on Home. A finished book ends with
-its cover, how long you read it, and the next one in its series.
+a Book Pass: when you started and finished, how long you read, any new medal, and a QR code
+to the book online. The next one in its series is a tap away, and you can keep every pass
+as a picture.
 
 <table align="center">
   <tr>
     <td align="center"><a href="docs/screenshots/reading.png"><img src="docs/screenshots/reading.png" width="195" alt="A page of a book"></a><br><sub>The page</sub></td>
     <td align="center"><a href="docs/screenshots/reading-toolbar.png"><img src="docs/screenshots/reading-toolbar.png" width="195" alt="The toolbar with progress through the chapter"></a><br><sub>The toolbar</sub></td>
     <td align="center"><a href="docs/screenshots/reading-text.png"><img src="docs/screenshots/reading-text.png" width="195" alt="Font, size, spacing and alignment"></a><br><sub>Text</sub></td>
-    <td align="center"><a href="docs/screenshots/settings-text-layout.png"><img src="docs/screenshots/settings-text-layout.png" width="195" alt="Text settings with a live preview"></a><br><sub>Layout, with a preview</sub></td>
+    <td align="center"><a href="docs/screenshots/end-card.png"><img src="docs/screenshots/end-card.png" width="195" alt="The Book Pass: cover, dates, reading time, a QR code and a boarding pass code"></a><br><sub>A book, finished</sub></td>
   </tr>
 </table>
 
 ## Apps, games and the store
 
-There are [67 apps and games](https://hakarune.github.io/CrossDeck-apps/) so far:
+There are [69 apps and games](https://hakarune.github.io/CrossDeck-apps/) so far:
 sudoku, solitaire, flashcards, weather, a calendar, a wallet for loyalty cards, a
 finder for free books, and games for children. Each one says which readers it
 runs on.
@@ -222,7 +225,7 @@ The first install over the stock firmware is done over USB; see
 | | |
 | --- | --- |
 | **[User guide](USER_GUIDE.md)** | everything on the reader, from the first start to troubleshooting |
-| [Every screen](docs/screenshots/README.md) | 54 pictures |
+| [Every screen](docs/screenshots/README.md) | 59 pictures |
 | [Guide to the apps](https://hakarune.github.io/CrossDeck-apps/guide.html) | how every app works, and its folders on the card |
 | [Changelog](CHANGELOG.md) | what is new in each version |
 | [Writing apps](docs/runtime/writing-apps.md) | make your own, and [host a catalog](docs/crossdeck/app-store.md) |

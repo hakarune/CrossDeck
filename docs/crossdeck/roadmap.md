@@ -23,7 +23,7 @@ is finished is in the [changelog](../../CHANGELOG.md).
 | The store | [catalogs, packages, icons](app-store.md) |
 | Shelves and Home | Games, Apps, Kids, Tools, and [four home screens](home-screens.md) |
 | Apps | every app and game of CrossRetro's shelf except the emulators and the Z-machine, and three new ones |
-| Reading | time left in the chapter, *Last time you were here*, notes, the end of a book, and search inside one |
+| Reading | time left in the chapter, *Last time you were here*, notes, the end of a book with its [Book Pass](../../USER_GUIDE.md#the-end-of-a-book), and search inside one |
 | Books without a cable | [Bluetooth](bluetooth-transfer.md) and [LocalSend](localsend.md) |
 
 ## Next
