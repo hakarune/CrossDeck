@@ -3,12 +3,15 @@
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalGPIO.h>
+#include <HalStorage.h>
 #include <I18n.h>
+#include <Logging.h>
 #include <Utf8.h>
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 
 #include "CrossPointSettings.h"
 #include "HapticFeedback.h"
@@ -23,6 +26,7 @@
 #include "shelf/ShelfSeries.h"
 #include "util/ButtonNavigator.h"
 #include "util/NextBookFinder.h"
+#include "util/ScreenshotUtil.h"
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
 #include "util/PluginEvents.h"
 #endif
@@ -31,6 +35,7 @@ namespace fui = freeink::ui;
 
 namespace {
 constexpr fui::ActionId ACTION_ROW = 1;
+constexpr int MARGIN = 14;  // around a card
 
 // Display name without the file extension, mirroring the file browser rows
 std::string displayName(const std::string& filename) {
@@ -116,6 +121,33 @@ void EndOfBookOptions::addReading(bookmoments::EndingModel& model, const reading
   for (int i = 0; i < stats.finishedIdCount(); ++i) {
     if (finished[i] == model.code) model.number = i + 1;
   }
+}
+
+void EndOfBookOptions::keepPicture() {
+  if (!SETTINGS.endCardSave) return;
+  static constexpr const char* KINDS[] = {"pass", "cover", "list"};
+  static_assert(std::size(KINDS) == static_cast<size_t>(endcards::Style::Count));
+  char title[100];
+  FsHelpers::sanitizePathComponentForFat32(model.book.title.empty() ? "book" : model.book.title.c_str(), title,
+                                           sizeof(title));
+  char number[12] = "";
+  if (model.book.number > 0) snprintf(number, sizeof(number), "%03d-", static_cast<int>(model.book.number));
+  char path[140];
+  snprintf(path, sizeof(path), "/End Cards/%s%s-%s.bmp", number, title, KINDS[static_cast<size_t>(style)]);
+  if (!Storage.exists(path)) picturePath = path;
+}
+
+// Called with the card in the frame buffer, before anything is drawn over it.
+void EndOfBookOptions::savePicture(const endcards::Box& part, const endcards::Box& coverPicture) {
+  // Night mode turns the whole screen around, and has the cover turned beforehand: not in a file.
+  renderer.preserveImagePolarity(coverPicture.x, coverPicture.y, coverPicture.w, coverPicture.h);
+  if (ScreenshotUtil::saveRegionAsBmp(picturePath.c_str(), renderer, part.x, part.y, part.w, part.h)) {
+    LOG_DBG("EOB", "Saved %s", picturePath.c_str());
+  } else {
+    LOG_ERR("EOB", "Could not save %s", picturePath.c_str());
+  }
+  renderer.preserveImagePolarity(coverPicture.x, coverPicture.y, coverPicture.w, coverPicture.h);
+  picturePath.clear();
 }
 
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
@@ -269,7 +301,6 @@ EndOfBookOptions::Action EndOfBookOptions::handleCardInput(const MappedInputMana
 }
 
 endcards::Layout EndOfBookOptions::layoutCard() const {
-  constexpr int MARGIN = 14;
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   return endcards::layout(
       renderer, endcards::Box{safe.x + MARGIN, safe.y + MARGIN, safe.width - 2 * MARGIN, safe.height - 2 * MARGIN}, style,
@@ -309,14 +340,14 @@ void EndOfBookOptions::buildListScreen(UiScreen& screen) {
   screen.list(props);
 }
 
-void EndOfBookOptions::drawCover(const endcards::Box& box) const {
-  if (!homecover::draw(renderer, cover, Rect{box.x, box.y, box.w, box.h})) {
-    shelfviews::Book front;
-    front.title = model.book.title;
-    front.author = model.book.author;
-    front.box = box;
-    shelfviews::drawFacing(renderer, front, false);
-  }
+bool EndOfBookOptions::drawCover(const endcards::Box& box) const {
+  if (homecover::draw(renderer, cover, Rect{box.x, box.y, box.w, box.h})) return true;
+  shelfviews::Book front;
+  front.title = model.book.title;
+  front.author = model.book.author;
+  front.box = box;
+  shelfviews::drawFacing(renderer, front, false);
+  return false;
 }
 
 void EndOfBookOptions::render(GfxRenderer& renderer, const MappedInputManager& input) {
@@ -328,7 +359,12 @@ void EndOfBookOptions::render(GfxRenderer& renderer, const MappedInputManager& i
     const auto layout = layoutCard();
     endcards::draw(renderer, layout, style, model,
                    static_cast<endcards::Button>(selector.load(std::memory_order_relaxed)));
-    drawCover(layout.cover);
+    const bool pictured = drawCover(layout.cover);
+    if (!picturePath.empty()) {
+      const auto& card = layout.card;
+      savePicture({card.x - MARGIN, card.y - MARGIN, card.w + 2 * MARGIN, card.h + 2 * MARGIN},
+                  pictured ? layout.cover : endcards::Box{});
+    }
     buttons = layout.buttons;
     drawn.store(true, std::memory_order_release);
     hints(popup.isActive() ? tr(STR_SELECT) : tr(STR_OPEN));
@@ -338,8 +374,12 @@ void EndOfBookOptions::render(GfxRenderer& renderer, const MappedInputManager& i
 
   int listTop = 0;
   const auto layout = layoutTop(listTop);
-  drawCover(layout.cover);
+  const bool pictured = drawCover(layout.cover);
   bookmoments::drawEnding(renderer, layout, model.book);
+  if (!picturePath.empty()) {
+    const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+    savePicture({safe.x, safe.y, safe.width, listTop - safe.y}, pictured ? layout.cover : endcards::Box{});
+  }
 
   // The list renders through the FreeInkApp so its rows register touch hit
   // rects; renderUi re-derives the device context, picking up any rotation

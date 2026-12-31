@@ -15,10 +15,11 @@ class EndCardSettingsActivity final : public UiListActivity {
   void render(RenderLock&&) override;
 
  private:
-  enum Row { StyleRow, FirstPart, Preview = FirstPart + 5, ROW_COUNT };
+  enum Row { StyleRow, FirstPart, SaveRow = FirstPart + 5, Preview, Reset, ROW_COUNT };
 
-  // An app decides itself what stands on its card.
-  int listCount() const override { return appTitle.empty() ? ROW_COUNT : 1; }
+  // An app decides itself what stands on its card: only the style and the way back are left.
+  int listCount() const override { return appTitle.empty() ? ROW_COUNT : 2; }
+  int rowAt(int index) const { return appTitle.empty() || index == StyleRow ? index : Reset; }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
   bool handleCustomInput() override;
@@ -27,6 +28,7 @@ class EndCardSettingsActivity final : public UiListActivity {
   void loadApps();
   void chooseStyle();
   void openPreview();
+  void resetAll();
 
   OptionPopup optionPopup;
   std::vector<std::string> appNames;   // the folders of the apps that offer a card

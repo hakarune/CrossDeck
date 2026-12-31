@@ -8,6 +8,7 @@
 #include <Logging.h>
 #include <Memory.h>
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 
@@ -102,13 +103,23 @@ void ScreenshotUtil::takeScreenshot(GfxRenderer& renderer) {
 }
 
 bool ScreenshotUtil::saveFramebufferAsBmp(const char* filename, const GfxRenderer& renderer) {
+  return saveRegionAsBmp(filename, renderer, 0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
+}
+
+bool ScreenshotUtil::saveRegionAsBmp(const char* filename, const GfxRenderer& renderer, int left, int top, int width,
+                                     int height) {
   const uint8_t* framebuffer = renderer.getFrameBuffer();
   if (!framebuffer) {
     return false;
   }
 
-  const int width = renderer.getScreenWidth();
-  const int height = renderer.getScreenHeight();
+  width = std::min(left + width, renderer.getScreenWidth());
+  height = std::min(top + height, renderer.getScreenHeight());
+  left = std::max(left, 0);
+  top = std::max(top, 0);
+  width -= left;
+  height -= top;
+  if (width <= 0 || height <= 0) return false;
   const int panelWidth = renderer.getDisplayWidth();
   const int panelHeight = renderer.getDisplayHeight();
   const int stride = renderer.getDisplayWidthBytes();
@@ -150,26 +161,27 @@ bool ScreenshotUtil::saveFramebufferAsBmp(const char* filename, const GfxRendere
   for (int outY = 0; outY < height; outY++) {
     memset(rowBuffer.get(), 0, rowSizePadded);
     // BMP rows start at the bottom; renderer coordinates start at the top.
-    const int y = height - 1 - outY;
+    const int y = top + height - 1 - outY;
     for (int outX = 0; outX < width; outX++) {
+      const int x = left + outX;
       int srcX = 0;
       int srcY = 0;
       // Match GfxRenderer's logical-to-panel transform without copying the framebuffer.
       switch (orientation) {
         case GfxRenderer::Portrait:
           srcX = y;
-          srcY = panelHeight - 1 - outX;
+          srcY = panelHeight - 1 - x;
           break;
         case GfxRenderer::LandscapeClockwise:
-          srcX = panelWidth - 1 - outX;
+          srcX = panelWidth - 1 - x;
           srcY = panelHeight - 1 - y;
           break;
         case GfxRenderer::PortraitInverted:
           srcX = panelWidth - 1 - y;
-          srcY = outX;
+          srcY = x;
           break;
         case GfxRenderer::LandscapeCounterClockwise:
-          srcX = outX;
+          srcX = x;
           srcY = y;
           break;
       }

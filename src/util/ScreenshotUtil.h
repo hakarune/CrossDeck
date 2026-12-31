@@ -9,6 +9,9 @@ class ScreenshotUtil {
  public:
   static void takeScreenshot(GfxRenderer& renderer);
   static bool saveFramebufferAsBmp(const char* filename, const GfxRenderer& renderer);
+  // A part of the screen, in its coordinates. What lies outside the screen is left off.
+  static bool saveRegionAsBmp(const char* filename, const GfxRenderer& renderer, int left, int top, int width,
+                              int height);
 
  private:
   static void buildFilename(const ScreenshotInfo& info, char* buf, size_t bufSize);

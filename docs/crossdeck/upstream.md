@@ -57,6 +57,7 @@ own.
 | `src/activities/reader/ClipSelectionActivity.cpp`, `src/activities/reader/ClipSelectionActivity.h`, `src/ClippingStore.cpp`, `src/ClippingStore.h`, `src/clippings/ClippingsManager.cpp`, `src/clippings/ClippingsManager.h` | notes on highlights, and in `My Clippings.txt`; the quick refresh |
 | `test/clipping_store/CMakeLists.txt`, `test/clipping_store/ClippingStoreTest.cpp`, `test/reader_session/ReaderSessionTest.cpp` | tests for them |
 | `lib/PngToBmpConverter/PngToBmpConverter.cpp`, `lib/PngToBmpConverter/PngToBmpConverter.h`, `test/cover_image/CoverImageTest.cpp`, `test/png_to_bmp/PngToBmpTest.cpp` | see-through parts of a PNG are white; larger pictures |
+| `src/util/ScreenshotUtil.cpp`, `src/util/ScreenshotUtil.h` | a part of the screen can be saved, for the end cards |
 | `lib/JpegToBmpConverter/JpegToBmpConverter.cpp`, `lib/JpegToBmpConverter/JpegToBmpConverter.h` | photos larger than 2048 x 3072 are read at a half or a quarter of their size; which side of a photo is up |
 | `src/activities/reader/ReaderActivity.cpp`, `src/activities/reader/ReaderActivity.h`, `src/activities/reader/ReaderUtils.h`, `src/activities/reader/XtcReaderActivity.cpp` | refresh modes; the end-of-book hook; page turns stay a remote's job in a book; looks for a book that was moved; what the end of a book shows |
 | `src/activities/browser/OpdsBookBrowserActivity.cpp`, `src/activities/settings/OpdsServerListActivity.cpp`, `src/activities/settings/OpdsServerListActivity.h` | OPDS downloads go to `opds` in the Books folder unless another folder was chosen |

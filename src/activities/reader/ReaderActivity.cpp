@@ -278,6 +278,7 @@ void ReaderActivity::updateEndOfBook() {
     if (loaded.stats && loaded.stats->earnedCount() > medalsAtOpen) model.medal = loaded.stats->newestMedal();
   }
   endOfBookOptions->load(bookPath, std::move(model));
+  endOfBookOptions->keepPicture();
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
   endOfBookOptions->askAboutNewCard();
 #endif

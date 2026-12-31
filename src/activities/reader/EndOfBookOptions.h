@@ -33,6 +33,10 @@ class EndOfBookOptions : private UiAppHost {
   static void addReading(bookmoments::EndingModel& model, const readingstats::ReadingStats& stats, int32_t today,
                          const std::string& bookPath);
 
+  // Saves the card in /End Cards when it is first drawn, if the reader wants that. After load().
+  // A picture that is there already stays: later the medal is no longer new.
+  void keepPicture();
+
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
   // Asks once for each installed app that offers an end card whether to use it. After load().
   void askAboutNewCard();
@@ -63,7 +67,8 @@ class EndOfBookOptions : private UiAppHost {
   endcards::Layout layoutCard() const;
   Action handleCardInput(const MappedInputManager& input, std::string* openPath);
   Action press(endcards::Button button, std::string* openPath) const;
-  void drawCover(const endcards::Box& box) const;
+  bool drawCover(const endcards::Box& box) const;  // false: a drawn one, there is no picture of it
+  void savePicture(const endcards::Box& part, const endcards::Box& coverPicture);
 
   GfxRenderer& renderer;
   endcards::Style style = endcards::Style::Pass;
@@ -75,6 +80,7 @@ class EndOfBookOptions : private UiAppHost {
   OptionPopup popup;
   bool appChosen = false;
   std::string cover;
+  std::string picturePath;  // where the card is still to be saved
   // Main-task selection updates may overlap a repaint on the render task.
   std::atomic<int> selector{0};
 

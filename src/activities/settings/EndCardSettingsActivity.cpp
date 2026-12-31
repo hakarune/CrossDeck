@@ -129,16 +129,37 @@ void EndCardSettingsActivity::activateIndex(const int index) {
   if (optionPopup.isActive()) return;
   nav.selected = index;
   app.clearTapFlash();
-  if (index == StyleRow) {
-    chooseStyle();
-  } else if (index == Preview) {
-    openPreview();
-    return;
-  } else {
-    SETTINGS.endCardParts ^= PARTS[index - FirstPart].part;
-    SETTINGS.saveToFile();
+  switch (const int row = rowAt(index)) {
+    case StyleRow:
+      chooseStyle();
+      break;
+    case SaveRow:
+      SETTINGS.endCardSave = !SETTINGS.endCardSave;
+      SETTINGS.saveToFile();
+      break;
+    case Preview:
+      openPreview();
+      return;
+    case Reset:
+      resetAll();
+      break;
+    default:
+      SETTINGS.endCardParts ^= PARTS[row - FirstPart].part;
+      SETTINGS.saveToFile();
+      break;
   }
   requestUpdate();
+}
+
+// The Book Pass with everything on it. Which apps were asked about stays.
+void EndCardSettingsActivity::resetAll() {
+  SETTINGS.endCard = static_cast<uint8_t>(endcards::Style::Pass);
+  SETTINGS.endCardParts = endcards::Part::ALL_PARTS;
+  SETTINGS.endCardSave = 0;
+  SETTINGS.endCardApp[0] = '\0';
+  SETTINGS.saveToFile();
+  appTitle.clear();
+  nav.selected = StyleRow;
 }
 
 void EndCardSettingsActivity::chooseStyle() {
@@ -178,11 +199,17 @@ void EndCardSettingsActivity::openPreview() {
 void EndCardSettingsActivity::buildScreen(UiScreen& screen) {
   screen.setContentMarginFromScreen(fullWidthContentMargin());
   for (int i = 0; i < listCount(); ++i) {
-    const bool part = i >= FirstPart && i < Preview;
-    items[i].label = I18N.get(i == StyleRow ? StrId::STR_STYLE : part ? PARTS[i - FirstPart].name : StrId::STR_PREVIEW);
+    const int row = rowAt(i);
+    const bool part = row >= FirstPart && row < SaveRow;
+    items[i] = {};  // the same place may have been a checkbox
+    items[i].label = I18N.get(row == StyleRow  ? StrId::STR_STYLE
+                              : part           ? PARTS[row - FirstPart].name
+                              : row == SaveRow ? StrId::STR_END_CARD_SAVE
+                              : row == Preview ? StrId::STR_PREVIEW
+                                               : StrId::STR_END_CARD_RESET);
     items[i].actionValue = static_cast<int16_t>(i);
-    items[i].value = nullptr;
-    if (part) GUI.setCheckboxRow(items[i], SETTINGS.endCardParts & PARTS[i - FirstPart].part);
+    if (part) GUI.setCheckboxRow(items[i], SETTINGS.endCardParts & PARTS[row - FirstPart].part);
+    if (row == SaveRow) GUI.setCheckboxRow(items[i], SETTINGS.endCardSave);
   }
   items[StyleRow].value = appTitle.empty() ? I18N.get(styleName()) : appTitle.c_str();
 

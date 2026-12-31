@@ -127,6 +127,7 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   if (widgetShelf[0] != '\0') doc["widgetShelf"] = widgetShelf;
   doc["endCard"] = endCard;
   doc["endCardParts"] = endCardParts;
+  doc["endCardSave"] = endCardSave;
   if (endCardApp[0] != '\0') doc["endCardApp"] = endCardApp;
   for (const uint32_t app : endCardsAsked) {
     if (app != 0) doc["endCardsAsked"].add(app);
@@ -390,6 +391,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   copyToField(widgetShelf, doc["widgetShelf"] | "", sizeof(widgetShelf));
   endCard = doc["endCard"] | static_cast<uint8_t>(0);
   endCardParts = doc["endCardParts"] | static_cast<uint8_t>(31);
+  endCardSave = doc["endCardSave"] | static_cast<uint8_t>(0);
   copyToField(endCardApp, doc["endCardApp"] | "", sizeof(endCardApp));
   for (size_t i = 0; i < std::size(endCardsAsked); ++i) {
     endCardsAsked[i] = doc["endCardsAsked"][i] | static_cast<uint32_t>(0);
