@@ -8,11 +8,29 @@
 
 #include "Logging.h"
 
+namespace {
+struct Capacity {
+  int version;
+  size_t bytes;
+};
+// What a version holds of any text, at ECC_LOW. A code written past that cannot be read.
+constexpr Capacity CAPACITIES[] = {{2, 32},   {3, 53},   {4, 78},   {5, 106},  {6, 134},   {7, 154},   {8, 192},
+                                   {10, 271}, {15, 520}, {20, 858}, {25, 1273}, {30, 1732}, {40, 2953}};
+
+int versionFor(const size_t bytes) {
+  for (const auto& capacity : CAPACITIES) {
+    if (bytes <= capacity.bytes) return capacity.version;
+  }
+  return 0;
+}
+}  // namespace
+
+int QrUtils::squaresFor(const size_t bytes) {
+  const int version = versionFor(bytes);
+  return version == 0 ? 0 : version * 4 + 17;
+}
+
 void QrUtils::drawQrCode(const GfxRenderer& renderer, const Rect& bounds, const std::string& textPayload) {
-  // Dynamically calculate the QR code version based on text length
-  // Version 4 holds ~114 bytes, Version 10 ~395, Version 20 ~1066, up to 40
-  // qrcode.h max version is 40.
-  // Formula: approx version = size / 26 + 1 (very rough estimate, better to find best fit)
   size_t len = textPayload.length();
 
   // Truncate to max QR capacity at a UTF-8 safe boundary to avoid splitting multi-byte sequences
@@ -25,11 +43,7 @@ void QrUtils::drawQrCode(const GfxRenderer& renderer, const Rect& bounds, const 
     payload = truncated.c_str();
   }
 
-  int version = 4;
-  if (len > 114) version = 10;
-  if (len > 395) version = 20;
-  if (len > 1066) version = 30;
-  if (len > 2110) version = 40;
+  const int version = versionFor(len);
 
   // Make sure we have a large enough buffer on the heap to avoid blowing the stack
   uint32_t bufferSize = qrcode_getBufferSize(version);

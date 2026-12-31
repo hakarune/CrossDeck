@@ -24,8 +24,10 @@
 #include "components/ShelfViews.h"
 #include "components/UITheme.h"
 #include "shelf/ShelfSeries.h"
+#include "util/BookLink.h"
 #include "util/ButtonNavigator.h"
 #include "util/NextBookFinder.h"
+#include "util/QrUtils.h"
 #include "util/ScreenshotUtil.h"
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
 #include "util/PluginEvents.h"
@@ -52,11 +54,21 @@ void EndOfBookOptions::addRow(std::string label, const Action action, std::strin
   ++rowCount;
 }
 
-void EndOfBookOptions::load(const std::string& bookPath, bookmoments::EndingModel ending) {
+void EndOfBookOptions::load(const std::string& bookPath, bookmoments::EndingModel ending, const std::string& isbn) {
   style = static_cast<endcards::Style>(SETTINGS.endCard);
   if (style >= endcards::Style::Count) style = endcards::Style::Pass;
   model.book = std::move(ending);
   model.notes = model.book.highlights > 0;
+  if (style == endcards::Style::Pass) {
+    // Longer ones make a code too fine for the space beside the cover.
+    constexpr size_t MOST = 106;
+    const auto site = static_cast<booklink::Site>(SETTINGS.endCardSite);
+    link = booklink::address(site, isbn, model.book.title, model.book.author, MOST);
+    if (!link.empty()) {
+      model.site = booklink::siteName(site);
+      model.codeSquares = QrUtils::squaresFor(link.size());
+    }
+  }
   const bool offerNext = SETTINGS.endCardParts & endcards::Part::Next;
   std::string title;
   std::string next;
@@ -368,10 +380,19 @@ void EndOfBookOptions::render(GfxRenderer& renderer, const MappedInputManager& i
     endcards::draw(renderer, layout, style, model,
                    static_cast<endcards::Button>(selector.load(std::memory_order_relaxed)));
     const bool pictured = drawCover(layout.cover);
+    const auto& code = layout.code;
+    if (code.w > 0) QrUtils::drawQrCode(renderer, Rect{code.x, code.y, code.w, code.h}, link);
     if (!picturePath.empty()) {
       const auto& card = layout.card;
       savePicture({card.x - MARGIN, card.y - MARGIN, card.w + 2 * MARGIN, card.h + 2 * MARGIN},
                   pictured ? layout.cover : endcards::Box{});
+    }
+    // In night mode these stay black on white, so that a phone can read them.
+    constexpr int QUIET = 6;
+    for (const auto& scanned : {layout.code, layout.bars}) {
+      if (scanned.w == 0) continue;
+      renderer.preserveImagePolarity(scanned.x - QUIET, scanned.y - QUIET, scanned.w + 2 * QUIET,
+                                     scanned.h + QUIET + QUIET / 2);
     }
     buttons = layout.buttons;
     drawn.store(true, std::memory_order_release);

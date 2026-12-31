@@ -27,6 +27,8 @@ struct Model {
   std::string next;  // title of the book to go on with, "" for none
   bool nextInSeries = false;
   bool notes = false;  // there are notes to open
+  std::string site;     // named below the code that leads to the book there, "" for no code
+  int codeSquares = 0;  // along a side of that code
 };
 
 // Takes off what is not among the parts.
@@ -36,14 +38,22 @@ struct Layout {
   Box cover;  // 3:5, the shape cover thumbnails are made in
   Box card;
   Box text;
+  Box dates;
+  Box stats;
+  Box code;           // the QR code, whole squares; no width: none
+  int codeRight = 0;  // how far its caption may go
   Box stub;                          // the part of a pass that tears off
+  Box bars;                          // the barcode; no width: a medal is there
   std::array<Box, BUTTONS> buttons;  // no width: not there
   bool lying = false;                // wider than high
 };
 
 // For Pass and Cover.
 Layout layout(const GfxRenderer& renderer, const Box& area, Style style, const Model& model);
-// Everything but the cover.
+// Everything but the cover and the QR code.
 void draw(const GfxRenderer& renderer, const Layout& layout, Style style, const Model& model, Button selected);
+
+// What the barcode of a book says when it is scanned, in as much room as there is.
+const char* hiddenMessage(uint32_t code, int width);
 
 }  // namespace endcards

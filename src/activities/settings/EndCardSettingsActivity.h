@@ -15,7 +15,7 @@ class EndCardSettingsActivity final : public UiListActivity {
   void render(RenderLock&&) override;
 
  private:
-  enum Row { StyleRow, FirstPart, SaveRow = FirstPart + 5, Preview, Reset, ROW_COUNT };
+  enum Row { StyleRow, FirstPart, SiteRow = FirstPart + 5, SaveRow, Preview, Reset, ROW_COUNT };
 
   // An app decides itself what stands on its card: no parts and no preview then.
   int listCount() const override { return appTitle.empty() ? ROW_COUNT : 3; }
@@ -27,6 +27,7 @@ class EndCardSettingsActivity final : public UiListActivity {
 
   void loadApps();
   void chooseStyle();
+  void chooseSite();
   void openPreview();
   void resetAll();
 

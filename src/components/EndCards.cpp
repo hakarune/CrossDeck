@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
+#include <iterator>
 #include <vector>
 
 #include "MedalArt.h"
@@ -27,6 +29,10 @@ constexpr int STUB = 92;         // height below, or beside when lying down
 constexpr int STUB_BESIDE = 176;
 constexpr int NOTCH = 22;
 constexpr int MEDAL_SIZE = 64;
+constexpr int MIN_SQUARE = 3;  // smaller ones a phone may not read
+constexpr int MAX_SQUARE = 5;
+constexpr int CODE_GAP = 6;
+constexpr int BAR = 2;  // the thinnest line of the barcode
 
 struct Stat {
   std::string value;
@@ -48,19 +54,26 @@ std::vector<Stat> statsOf(const bookmoments::EndingModel& book) {
 
 bool hasDates(const bookmoments::EndingModel& book) { return book.lastDay != readingstats::NO_DAY; }
 
-std::string dayText(const int32_t day) {
+struct Day {
+  std::string text;  // "Dec 31"
+  std::string year;
+};
+
+Day dayOf(const int32_t day) {
   int year = 0;
   int month = 0;
   int dayOfMonth = 0;
   readingstats::dateOf(day, year, month, dayOfMonth);
-  const std::string months = tr(STR_MONTHS);
+  const std::string months = tr(STR_MONTHS_SHORT);
   size_t from = 0;
   for (int i = 1; i < month && from != std::string::npos; ++i) from = months.find(' ', from) + 1;
   char text[64];
   snprintf(text, sizeof(text), tr(STR_DATE_MONTH_DAY), months.substr(from, months.find(' ', from) - from).c_str(),
            dayOfMonth);
-  return text;
+  return {text, std::to_string(year)};
 }
+
+std::string dayText(const int32_t day) { return dayOf(day).text; }
 
 int wrapped(const GfxRenderer& renderer, const int font, const Box& box, int y, const std::string& text,
             const int lines, const EpdFontFamily::Style style, const bool middle) {
@@ -106,42 +119,42 @@ void drawBookSign(const GfxRenderer& renderer, const int x, const int y, const i
   renderer.fillPolygon(right, rightY, 4, black);
 }
 
-int routeHeight(const GfxRenderer& renderer) {
-  return renderer.getLineHeight(UI_10_FONT_ID) + renderer.getLineHeight(UI_12_FONT_ID);
+int datesHeight(const GfxRenderer& renderer) {
+  return 2 * renderer.getLineHeight(UI_10_FONT_ID) + renderer.getLineHeight(UI_12_FONT_ID);
 }
 
 // From the first day to the last, with a book on the way.
-void drawRoute(const GfxRenderer& renderer, const Box& box, const bookmoments::EndingModel& book) {
+void drawDates(const GfxRenderer& renderer, const Box& box, const bookmoments::EndingModel& book) {
+  constexpr int SIGN = 26;
   const int smallHeight = renderer.getLineHeight(UI_10_FONT_ID);
-  const std::string to = dayText(book.lastDay);
+  const int titleHeight = renderer.getLineHeight(UI_12_FONT_ID);
+  const int most = (box.w - SIGN - 12) / 2;
+  // Returns how wide it is.
+  const auto say = [&](const char* caption, const int32_t day, const bool right) {
+    const Day date = dayOf(day);
+    int widest = 0;
+    int y = box.y;
+    const auto put = [&](const int font, const char* text, const EpdFontFamily::Style style) {
+      const std::string fitted = renderer.truncatedText(font, text, most, style);
+      const int width = renderer.getTextWidth(font, fitted.c_str(), style);
+      renderer.drawText(font, right ? box.right() - width : box.x, y, fitted.c_str(), true, style);
+      widest = std::max(widest, width);
+    };
+    put(UI_10_FONT_ID, caption, EpdFontFamily::REGULAR);
+    y += smallHeight;
+    put(UI_12_FONT_ID, date.text.c_str(), EpdFontFamily::BOLD);
+    y += titleHeight;
+    put(UI_10_FONT_ID, date.year.c_str(), EpdFontFamily::REGULAR);
+    return widest;
+  };
   if (book.firstDay == readingstats::NO_DAY) {
-    line(renderer, UI_10_FONT_ID, box.x, box.y, box.w, tr(STR_END_CARD_FINISHED));
-    line(renderer, UI_12_FONT_ID, box.x, box.y + smallHeight, box.w, to.c_str(), EpdFontFamily::BOLD);
+    say(tr(STR_END_CARD_FINISHED), book.lastDay, false);
     return;
   }
-  constexpr int SIGN = 26;
-  const std::string from = dayText(book.firstDay);
-  const int most = (box.w - SIGN - 12) / 2;
-  // Both dates in the size that lets the longer one stand whole.
-  const auto width = [&](const int font, const std::string& text) {
-    return renderer.getTextWidth(font, text.c_str(), EpdFontFamily::BOLD);
-  };
-  const int font =
-      std::max(width(UI_12_FONT_ID, from), width(UI_12_FONT_ID, to)) <= most ? UI_12_FONT_ID : UI_10_FONT_ID;
-  const auto rightAligned = [&](const int textFont, const int y, const char* text, const EpdFontFamily::Style style) {
-    const std::string fitted = renderer.truncatedText(textFont, text, most, style);
-    renderer.drawText(textFont, box.right() - renderer.getTextWidth(textFont, fitted.c_str(), style), y, fitted.c_str(),
-                      true, style);
-  };
-  line(renderer, UI_10_FONT_ID, box.x, box.y, most, tr(STR_END_CARD_STARTED));
-  rightAligned(UI_10_FONT_ID, box.y, tr(STR_END_CARD_FINISHED), EpdFontFamily::REGULAR);
-  line(renderer, font, box.x, box.y + smallHeight, most, from.c_str(), EpdFontFamily::BOLD);
-  rightAligned(font, box.y + smallHeight, to.c_str(), EpdFontFamily::BOLD);
-
-  const int left = box.x + std::max(width(font, from), renderer.getTextWidth(UI_10_FONT_ID, tr(STR_END_CARD_STARTED))) + 10;
-  const int right = box.right() - std::max(width(font, to), renderer.getTextWidth(UI_10_FONT_ID, tr(STR_END_CARD_FINISHED))) - 10;
+  const int left = box.x + say(tr(STR_END_CARD_STARTED), book.firstDay, false) + 12;
+  const int right = box.right() - say(tr(STR_END_CARD_FINISHED), book.lastDay, true) - 12;
   const int middle = (left + right) / 2;
-  const int y = box.y + routeHeight(renderer) / 2;
+  const int y = box.y + smallHeight + titleHeight / 2;
   if (right - left < SIGN) return;
   for (int x = left; x + 3 <= right; x += 9) {
     if (x + 3 > middle - SIGN / 2 - 5 && x < middle + SIGN / 2 + 5) continue;
@@ -150,17 +163,66 @@ void drawRoute(const GfxRenderer& renderer, const Box& box, const bookmoments::E
   drawBookSign(renderer, middle - SIGN / 2, y - SIGN / 3, SIGN, true);
 }
 
-// Lines as on a printed pass, the same ones for the same book.
-void drawCode(const GfxRenderer& renderer, const Box& box, uint32_t seed) {
-  int x = box.x;
-  bool black = true;
-  while (x < box.right()) {
-    seed = seed * 1664525u + 1013904223u;
-    const int width = std::min<int>(2 + (seed >> 24) % 4, box.right() - x);
-    if (black) renderer.fillRect(x, box.y, width, box.h);
-    black = !black;
-    x += width;
+// Code 128, set B: the widths of the lines and gaps of each sign, from the space on.
+constexpr char CODE_SIGNS[][7] = {
+    "212222", "222122", "222221", "121223", "121322", "131222", "122213", "122312", "132212", "221213", "221312",
+    "231212", "112232", "122132", "122231", "113222", "123122", "123221", "223211", "221132", "221231", "213212",
+    "223112", "312131", "311222", "321122", "321221", "312212", "322112", "322211", "212123", "212321", "232121",
+    "111323", "131123", "131321", "112313", "132113", "132311", "211313", "231113", "231311", "112133", "112331",
+    "132131", "113123", "113321", "133121", "313121", "211331", "231131", "213113", "213311", "213131", "311123",
+    "311321", "331121", "312113", "312311", "332111", "314111", "221411", "431111", "111224", "111422", "121124",
+    "121421", "141122", "141221", "112214", "112412", "122114", "122411", "142112", "142211", "241211", "221114",
+    "413111", "241112", "134111", "111242", "121142", "121241", "114212", "124112", "124211", "411212", "421112",
+    "421211", "212141", "214121", "412121", "111143", "111341", "131141", "114113", "114311", "411113", "411311",
+    "113141", "114131", "311141", "411131", "211412", "211214"};
+constexpr int CODE_START = 104;
+constexpr char CODE_STOP[] = "2331112";
+constexpr int CODE_SIGN_WIDTH = 11;
+
+int codeWidth(const char* text) { return BAR * (CODE_SIGN_WIDTH * (static_cast<int>(strlen(text)) + 2) + 13); }
+
+// For whoever scans a pass. Plain letters only, that is what the code can say.
+constexpr const char* HIDDEN[] = {"Encore!",         "Well read!",      "Plot twist!",     "Novel idea",
+                                  "Read on!",        "You found me!",   "One more page?!", "To be continued",
+                                  "Hi, bookworm!",   "Call me Ishmael", "Here be dragons", "Read. Repeat.",
+                                  "Shelf esteem!",   "Book hangover?",  "Sequel, please!", "I was once a tree",
+                                  "Tea and a book?", "No spoilers!",    "Just 5 more min", "Bravo, reader!"};
+
+// A barcode that can be scanned, in the middle of the box; `upright` runs from top to bottom.
+void drawCode(const GfxRenderer& renderer, const Box& box, const char* text, const bool upright) {
+  const int length = codeWidth(text);
+  int at = (upright ? box.y : box.x) + ((upright ? box.h : box.w) - length) / 2;
+  const auto put = [&](const char* widths) {
+    for (int i = 0; widths[i] != '\0'; ++i) {
+      const int width = BAR * (widths[i] - '0');
+      if (i % 2 == 0) {
+        if (upright) {
+          renderer.fillRect(box.x, at, box.w, width);
+        } else {
+          renderer.fillRect(at, box.y, width, box.h);
+        }
+      }
+      at += width;
+    }
+  };
+  put(CODE_SIGNS[CODE_START]);
+  int sum = CODE_START;
+  for (int i = 0; text[i] != '\0'; ++i) {
+    const int sign = text[i] - ' ';
+    put(CODE_SIGNS[sign]);
+    sum += sign * (i + 1);
   }
+  put(CODE_SIGNS[sum % 103]);
+  put(CODE_STOP);
+}
+
+// One of the lines printed below it, always the same for a book.
+std::string stubLine(const uint32_t code) {
+  const std::string lines = tr(STR_END_CARD_STUB_LINES);
+  const auto count = static_cast<uint32_t>(std::count(lines.begin(), lines.end(), '|')) + 1;
+  size_t from = 0;
+  for (uint32_t i = (code >> 8) % count; i > 0; --i) from = lines.find('|', from) + 1;
+  return lines.substr(from, lines.find('|', from) - from);
 }
 
 // Half a circle cut out of the card's edge.
@@ -217,26 +279,25 @@ void drawPass(const GfxRenderer& renderer, const Layout& layout, const Model& mo
   const int nameX = card.x + PADDING + SIGN + 12;
   line(renderer, UI_12_FONT_ID, nameX, headerY, right - nameX, tr(STR_END_CARD_PASS), EpdFontFamily::BOLD, false);
 
-  const Box inner{card.x + PADDING, card.y + HEADER, (layout.lying ? layout.stub.x : card.right()) - card.x - 2 * PADDING,
-                  layout.lying ? card.h - HEADER : layout.stub.y - card.y - HEADER};
   const auto stats = statsOf(book);
-  const int below = (hasDates(book) ? routeHeight(renderer) + PADDING : 0) +
-                    (stats.empty() ? 0 : statHeight(renderer) + PADDING);
-  // Lying down the dates and numbers stand beside the cover too.
+  if (layout.dates.w > 0) drawDates(renderer, layout.dates, book);
   const Box& text = layout.text;
-  const int titleRoom = text.h - smallHeight - (layout.lying ? below : 0);
-  int y = wrapped(renderer, UI_12_FONT_ID, text, text.y, book.title, std::clamp(titleRoom / titleHeight, 1, 5),
-                  EpdFontFamily::BOLD, false);
+  const int y = wrapped(renderer, UI_12_FONT_ID, text, text.y, book.title,
+                        std::clamp((text.h - smallHeight) / titleHeight, 1, 5), EpdFontFamily::BOLD, false);
   if (!book.author.empty()) line(renderer, UI_10_FONT_ID, text.x, y, text.w, book.author.c_str());
-
-  Box row = layout.lying ? text : inner;
-  y = layout.lying ? text.bottom() - below + PADDING : layout.cover.bottom() + PADDING;
-  if (hasDates(book)) {
-    row.y = y;
-    drawRoute(renderer, row, book);
-    y += routeHeight(renderer) + PADDING;
+  if (layout.code.w > 0) {
+    char caption[80];
+    snprintf(caption, sizeof(caption), tr(STR_END_CARD_SEE_IT), model.site.c_str());
+    const Box& code = layout.code;
+    // Lying down there is little beside it, but the edge of the card is a way off.
+    const int side = layout.lying ? PADDING - 4 : std::min(code.x - text.x, layout.codeRight - code.right());
+    if (renderer.getTextWidth(UI_10_FONT_ID, caption) > code.w + 2 * side) {
+      snprintf(caption, sizeof(caption), "%s", model.site.c_str());
+    }
+    centered(renderer, UI_10_FONT_ID, Box{code.x - side, code.y, code.w + 2 * side, code.h}, code.bottom() + CODE_GAP,
+             caption);
   }
-  if (!stats.empty()) drawStats(renderer, Box{row.x, y, row.w, statHeight(renderer)}, stats);
+  if (!stats.empty()) drawStats(renderer, layout.stats, stats);
 
   // The stub: a medal where one was earned, printed lines otherwise.
   const Box& stub = layout.stub;
@@ -251,11 +312,11 @@ void drawPass(const GfxRenderer& renderer, const Layout& layout, const Model& mo
   const Box in{stub.x + PADDING, stub.y + 14, stub.w - 2 * PADDING, stub.h - 28};
   if (book.medal >= 0) {
     drawMedal(renderer, in, book.medal, layout.lying);
-  } else if (layout.lying) {
-    drawCode(renderer, Box{in.x, in.y + in.h / 6, in.w, in.h * 2 / 3}, book.code);
-  } else {
-    drawCode(renderer, in, book.code);
+    return;
   }
+  const Box& bars = layout.bars;
+  drawCode(renderer, bars, hiddenMessage(book.code, layout.lying ? bars.h : bars.w), layout.lying);
+  if (!layout.lying) centered(renderer, UI_10_FONT_ID, in, bars.bottom() + 4, stubLine(book.code).c_str());
 }
 
 std::string joined(const std::string& a, const std::string& b) { return a.empty() ? b : a + " \xC2\xB7 " + b; }
@@ -332,6 +393,17 @@ void drawButton(const GfxRenderer& renderer, const Box& box, const char* label, 
 }
 }  // namespace
 
+const char* hiddenMessage(const uint32_t code, const int width) {
+  int fitting = 0;
+  for (const char* message : HIDDEN) fitting += codeWidth(message) <= width ? 1 : 0;
+  if (fitting == 0) return "42";
+  int left = static_cast<int>(code % static_cast<uint32_t>(fitting));
+  for (const char* message : HIDDEN) {
+    if (codeWidth(message) <= width && left-- == 0) return message;
+  }
+  return "42";
+}
+
 void keepParts(Model& model, const uint8_t parts) {
   if (!(parts & Part::Dates)) model.book.firstDay = model.book.lastDay = readingstats::NO_DAY;
   if (!(parts & Part::Time)) model.book.seconds = 0;
@@ -373,24 +445,64 @@ Layout layout(const GfxRenderer& renderer, const Box& area, const Style style, c
   out.card = Box{area.x, area.y, area.w, top - GAP - 4 - area.y};
   Box& card = out.card;
   if (style == Style::Pass) {
-    const auto stats = statsOf(model.book);
-    const int below = (hasDates(model.book) ? routeHeight(renderer) + PADDING : 0) +
-                      (stats.empty() ? 0 : statHeight(renderer) + PADDING);
+    const int smallHeight = renderer.getLineHeight(UI_10_FONT_ID);
+    const int titleHeight = renderer.getLineHeight(UI_12_FONT_ID);
+    const int dates = hasDates(model.book) ? datesHeight(renderer) : 0;
+    const int stats = statsOf(model.book).empty() ? 0 : statHeight(renderer);
+    const int top = card.y + HEADER + PADDING;
+    int bottom = 0;  // of the title and the code
     if (out.lying) {
       out.stub = Box{card.right() - STUB_BESIDE, card.y + HEADER, STUB_BESIDE, card.h - HEADER};
       const int height = std::min(card.h - HEADER - 2 * PADDING, area.w / 2);
-      out.cover = Box{card.x + PADDING, card.y + HEADER + PADDING, height * 3 / 5, height};
+      out.cover = Box{card.x + PADDING, top, height * 3 / 5, height};
+      const int x = out.cover.right() + 16;
+      const int width = out.stub.x - PADDING - x;
+      if (dates) out.dates = Box{x, top, width, dates};
+      if (stats) out.stats = Box{x, out.cover.bottom() - stats, width, stats};
+      out.text = Box{x, dates ? out.dates.bottom() + PADDING - 4 : top, width, 0};
+      bottom = stats ? out.stats.y - PADDING + 4 : out.cover.bottom();
     } else {
       // The cover takes what the rest leaves, up to half the width; a card that needs less is lower.
       const int width = card.w - 2 * PADDING;
-      const int room = card.h - HEADER - STUB - 2 * PADDING - below;
+      const int above = dates ? dates + PADDING : 0;
+      const int below = stats ? stats + PADDING : 0;
+      const int room = card.h - HEADER - STUB - 2 * PADDING - above - below;
       const int height = std::min(room, width / 2 * 5 / 3);
       card.h -= room - height;
       out.stub = Box{card.x, card.bottom() - STUB, card.w, STUB};
-      out.cover = Box{card.x + PADDING, card.y + HEADER + PADDING, height * 3 / 5, height};
+      if (dates) out.dates = Box{card.x + PADDING, top, width, dates};
+      out.cover = Box{card.x + PADDING, top + above, height * 3 / 5, height};
+      if (stats) out.stats = Box{card.x + PADDING, out.cover.bottom() + PADDING, width, stats};
+      const int x = out.cover.right() + 16;
+      out.text = Box{x, out.cover.y, card.right() - PADDING - x, 0};
+      bottom = out.cover.bottom();
     }
-    const int x = out.cover.right() + 16;
-    out.text = Box{x, out.cover.y, (out.lying ? out.stub.x : card.right()) - PADDING - x, out.cover.h};
+    out.text.h = bottom - out.text.y;
+    out.codeRight = out.text.right();
+    if (model.book.medal < 0) {
+      const Box& stub = out.stub;
+      out.bars = out.lying ? Box{stub.x + stub.w / 4, stub.y + 14, stub.w / 2, stub.h - 28}
+                           : Box{stub.x + PADDING, stub.y + 14, stub.w - 2 * PADDING, stub.h - 28 - smallHeight};
+    }
+    if (model.codeSquares <= 0 || model.site.empty()) return out;
+    // The code stands below the title, or beside it when lying down. The title keeps two lines.
+    const int author = model.book.author.empty() ? 0 : smallHeight;
+    const int titleLines = std::min<int>(
+        2, renderer.wrappedText(UI_12_FONT_ID, model.book.title.c_str(), out.text.w, 5, EpdFontFamily::BOLD).size());
+    constexpr int SPACE = 10;
+    const int captionHeight = CODE_GAP + smallHeight;
+    const int words = out.lying ? 0 : titleLines * titleHeight + author + SPACE;
+    const int room = std::min(out.lying ? out.text.w / 2 : out.text.w, out.text.h - words - captionHeight);
+    const int square = std::min(room / model.codeSquares, MAX_SQUARE);
+    if (square < MIN_SQUARE) return out;
+    const int size = square * model.codeSquares;
+    if (out.lying) {
+      out.code = Box{out.text.right() - size, out.text.y + (out.text.h - size - captionHeight) / 2, size, size};
+      out.text.w -= size + 24;
+    } else {
+      out.code = Box{out.text.x + (out.text.w - size) / 2, bottom - captionHeight - size, size, size};
+      out.text.h = out.code.y - SPACE - out.text.y;
+    }
     return out;
   }
   if (out.lying) {

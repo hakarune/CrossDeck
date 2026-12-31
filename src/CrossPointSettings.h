@@ -278,6 +278,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // place ("" for none), and the apps the reader was asked about (pluginevents::EndCardApp::id).
   uint8_t endCard = 0;
   uint8_t endCardParts = 31;
+  uint8_t endCardSite = 0;  // booklink::Site
   uint8_t endCardSave = 0;  // as a picture in /End Cards
   char endCardApp[24] = "";
   uint32_t endCardsAsked[8] = {};

@@ -830,18 +830,22 @@ When you open an EPUB you have not read for three days or more, a page reminds y
 
 After the last page you get an end card. Choose it in **Settings → Reader → End Card**:
 
-- **Book Pass** (default): the cover, when you started and finished, how long you read and over how many days, your highlights, and a medal if you just earned one.
+- **Book Pass** (default): the cover, when you started and finished, how long you read and over how many days, your highlights, and a medal if you just earned one. Scan its QR code with a phone to see the book online, for reviews and its series.
 - **Large Cover**: the same, with the cover as large as it can be.
 - **Book and List**: a small cover above a list of what to read next.
 - **An installed app** that brings an end card. CrossDeck asks about a new one once, the first time you finish a book. If you later remove the app, you get CrossDeck's card again.
 
 Dates, reading time, highlights, the medal and the next book can each be left off, and **Preview** shows the result with your last book. Reading time and the first day are known for books read on CrossDeck from their beginning.
 
+**Book Pass QR Code** picks where the code leads: Goodreads, StoryGraph, Open Library, or nowhere. It goes by the ISBN in the book's file, or searches for the title and author if there is none. The reader sends nothing itself; only the phone that scans the code goes online.
+
+Without a new medal, the pass ends in a barcode. It is a real one. Android's Google Lens or any barcode app can read it.
+
 **Save as Picture** keeps the card of every book you finish, without the buttons, in the `End Cards` folder of the SD card: `012-The-Marvelous-Land-of-Oz-pass.bmp` for your twelfth book. (A reader whose clock was never set does not know the number and leaves it off.) It is off until you turn it on. Each card is saved once, as it first showed. For one you finished before, open the book and go past its last page. Delete a picture to have it made again.
 
 The card of an installed app is saved too, under the name of the app, as `012-The-Marvelous-Land-of-Oz-ticket.bmp`. It is the whole screen as the app first shows it, with the app's own buttons, and dark in night mode.
 
-**Reset to Default** brings back the Book Pass with everything on it, and turns Save as Picture off. Pictures you saved stay.
+**Reset to Default** brings back the Book Pass with everything on it, the code for Goodreads, and turns Save as Picture off. Pictures you saved stay.
 
 The buttons lead to the next book, back to the last page, to your notes and Home. The next book is the next of its series, or else the one after it in its folder. The next in the series is known once the **Bookshelf** home screen has been used, as that is what reads the series of your books.
 

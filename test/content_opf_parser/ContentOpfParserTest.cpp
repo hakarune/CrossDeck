@@ -95,6 +95,19 @@ TEST(ContentOpfParserMetadata, ExtractsPrefixedIdentifiers) {
   EXPECT_EQ(parser.asin, "B012345678");
 }
 
+TEST(ContentOpfParserMetadata, ExtractsAnIsbnThatStandsAlone) {
+  const std::string xml = R"(<package xmlns:dc="urn:dc"><metadata>
+    <dc:identifier>9780141439519</dc:identifier>
+    <dc:identifier>urn:uuid:0b2c</dc:identifier>
+    <dc:identifier>978-0-14-143951-8</dc:identifier>
+  </metadata></package>)";
+  ContentOpfParser parser("", "", xml.size(), nullptr);
+
+  parse(parser, xml);
+
+  EXPECT_EQ(parser.isbn, "978-0-14-143951-8");  // the first does not add up
+}
+
 TEST(ContentOpfParserMetadata, ExtractsUrnIdentifiers) {
   const std::string xml = R"(<package xmlns:dc="urn:dc"><metadata>
     <dc:identifier>urn:isbn:9781234567890</dc:identifier>

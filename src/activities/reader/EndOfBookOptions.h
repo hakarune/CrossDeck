@@ -26,7 +26,8 @@ class EndOfBookOptions : private UiAppHost {
 
   // Looks for the next books and makes the cover. Call once, before the reader
   // publishes the object to its render task; nothing loaded changes afterwards.
-  void load(const std::string& bookPath, bookmoments::EndingModel model);
+  // The ISBN leads the code on the Book Pass to the right edition, "" if it is not known.
+  void load(const std::string& bookPath, bookmoments::EndingModel model, const std::string& isbn);
 
   // What the reading log knows of the book, for the model. `today` is when it was
   // finished if the log cannot tell.
@@ -83,6 +84,7 @@ class EndOfBookOptions : private UiAppHost {
   OptionPopup popup;
   bool appChosen = false;
   std::string cover;
+  std::string link;  // what the QR code of a pass says
   std::string picturePath;  // where the card is still to be saved
   // Main-task selection updates may overlap a repaint on the render task.
   std::atomic<int> selector{0};

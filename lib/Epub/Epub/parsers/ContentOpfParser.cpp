@@ -87,6 +87,21 @@ bool hasMetadataPrefix(const std::string& value, const char* prefix) {
   return lower.rfind(wanted, 0) == 0 || lower.rfind("urn:" + wanted + ":", 0) == 0;
 }
 
+// Many publishers write the number alone: 13 digits that add up, with or without hyphens.
+bool isBareIsbn(const std::string& value) {
+  int digits = 0;
+  int sum = 0;
+  int start = 0;
+  for (const char c : value) {
+    if (c == '-') continue;
+    if (c < '0' || c > '9' || digits == 13) return false;
+    sum += (c - '0') * (digits % 2 ? 3 : 1);
+    if (digits < 3) start = start * 10 + (c - '0');
+    ++digits;
+  }
+  return digits == 13 && (start == 978 || start == 979) && sum % 10 == 0;
+}
+
 std::string stripMetadataPrefix(const std::string& value, const char* prefix) {
   const std::string lower = lowerAscii(value);
   const std::string wanted = lowerAscii(prefix);
@@ -546,6 +561,8 @@ void XMLCALL ContentOpfParser::endElement(void* userData, const XML_Char* name) 
     if (self->isbn.empty() &&
         (scheme.find("isbn") != std::string::npos || hasMetadataPrefix(self->identifierText, "isbn"))) {
       self->isbn = stripMetadataPrefix(self->identifierText, "isbn");
+    } else if (self->isbn.empty() && isBareIsbn(self->identifierText)) {
+      self->isbn = self->identifierText;
     }
     if (self->asin.empty() && (scheme.find("asin") != std::string::npos || scheme == "amazon" ||
                                hasMetadataPrefix(self->identifierText, "asin"))) {

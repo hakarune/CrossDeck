@@ -100,6 +100,7 @@ class ReaderActivity : public Activity {
 #endif
   virtual void releasePages() {}  // makes room for the cover at the end of the book
   virtual int highlightCount() const { return 0; }
+  virtual std::string readIsbn() const { return ""; }  // reads the book's file
   virtual void openNotesFromEnd() {}
   void disableFastInitialRefresh();
   void notePageTurn(bool forward, bool succeeded);

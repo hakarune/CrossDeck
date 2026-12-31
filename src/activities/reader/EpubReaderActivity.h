@@ -304,6 +304,10 @@ class EpubReaderActivity final : public ReaderActivity {
   void savePosition();
   void releasePages() override { section.reset(); }
   int highlightCount() const override { return static_cast<int>(CLIPPINGS.clippingCount()); }
+  std::string readIsbn() const override {
+    Epub::SyncMetadata metadata;
+    return epub && epub->loadSyncMetadata(metadata) ? metadata.isbn : "";
+  }
   void openNotesFromEnd() override { openNotes(false); }
   void applyProgressChange(const ProgressChangeResult& progress);
   bool launchKOReaderSync();

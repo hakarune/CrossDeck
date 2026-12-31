@@ -19,6 +19,7 @@
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
 #include "util/PluginEvents.h"
 #endif
+#include "util/BookLink.h"
 
 namespace fui = freeink::ui;
 
@@ -37,6 +38,11 @@ constexpr PartRow PARTS[] = {{StrId::STR_END_CARD_DATES, endcards::Part::Dates},
                              {StrId::STR_END_CARD_NEXT_BOOK, endcards::Part::Next}};
 
 StrId styleName() { return STYLE_NAMES[std::min<size_t>(SETTINGS.endCard, std::size(STYLE_NAMES) - 1)]; }
+
+const char* siteLabel(const uint8_t site) {
+  const char* name = booklink::siteName(static_cast<booklink::Site>(site));
+  return name[0] != '\0' ? name : tr(STR_STATE_OFF);
+}
 
 // The card as the last opened book would have it, until any button or tap.
 class EndCardPreviewActivity final : public Activity {
@@ -89,7 +95,7 @@ class EndCardPreviewActivity final : public Activity {
     }
     model.highlights = 7;
     model.medal = 0;  // the first book
-    card.load(path, std::move(model));
+    card.load(path, std::move(model), "");
   }
 
   EndOfBookOptions card;
@@ -133,6 +139,9 @@ void EndCardSettingsActivity::activateIndex(const int index) {
     case StyleRow:
       chooseStyle();
       break;
+    case SiteRow:
+      chooseSite();
+      break;
     case SaveRow:
       SETTINGS.endCardSave = !SETTINGS.endCardSave;
       SETTINGS.saveToFile();
@@ -155,6 +164,7 @@ void EndCardSettingsActivity::activateIndex(const int index) {
 void EndCardSettingsActivity::resetAll() {
   SETTINGS.endCard = static_cast<uint8_t>(endcards::Style::Pass);
   SETTINGS.endCardParts = endcards::Part::ALL_PARTS;
+  SETTINGS.endCardSite = 0;
   SETTINGS.endCardSave = 0;
   SETTINGS.endCardApp[0] = '\0';
   SETTINGS.saveToFile();
@@ -184,6 +194,17 @@ void EndCardSettingsActivity::chooseStyle() {
   });
 }
 
+void EndCardSettingsActivity::chooseSite() {
+  constexpr int COUNT = static_cast<int>(booklink::Site::Count);
+  std::vector<std::string> names;
+  for (int i = 0; i < COUNT; ++i) names.emplace_back(siteLabel(static_cast<uint8_t>(i)));
+  optionPopup.show(StrId::STR_END_CARD_QR, std::move(names), std::min<int>(SETTINGS.endCardSite, COUNT - 1),
+                   [](const int chosen) {
+                     SETTINGS.endCardSite = static_cast<uint8_t>(chosen);
+                     SETTINGS.saveToFile();
+                   });
+}
+
 void EndCardSettingsActivity::openPreview() {
   auto preview = makeUniqueNoThrow<EndCardPreviewActivity>(renderer, mappedInput);
   if (!preview) {
@@ -200,15 +221,17 @@ void EndCardSettingsActivity::buildScreen(UiScreen& screen) {
   screen.setContentMarginFromScreen(fullWidthContentMargin());
   for (int i = 0; i < listCount(); ++i) {
     const int row = rowAt(i);
-    const bool part = row >= FirstPart && row < SaveRow;
+    const bool part = row >= FirstPart && row < SiteRow;
     items[i] = {};  // the same place may have been a checkbox
     items[i].label = I18N.get(row == StyleRow  ? StrId::STR_STYLE
                               : part           ? PARTS[row - FirstPart].name
+                              : row == SiteRow ? StrId::STR_END_CARD_QR
                               : row == SaveRow ? StrId::STR_END_CARD_SAVE
                               : row == Preview ? StrId::STR_PREVIEW
                                                : StrId::STR_END_CARD_RESET);
     items[i].actionValue = static_cast<int16_t>(i);
     if (part) GUI.setCheckboxRow(items[i], SETTINGS.endCardParts & PARTS[row - FirstPart].part);
+    if (row == SiteRow) items[i].value = siteLabel(SETTINGS.endCardSite);
     if (row == SaveRow) GUI.setCheckboxRow(items[i], SETTINGS.endCardSave);
   }
   items[StyleRow].value = appTitle.empty() ? I18N.get(styleName()) : appTitle.c_str();
