@@ -1,6 +1,6 @@
 # CrossDeck status
 
-Version 1.12.0, 2026-12-30. What changed in each version is in the
+Version 1.13.0, 2026-12-31. What changed in each version is in the
 [changelog](../../CHANGELOG.md).
 
 ## Where it stands
@@ -30,6 +30,8 @@ These have not been used on any real reader yet:
 | 1.10.0: typing with several fingers, and the shorter menu | the menu and fast typing in an emulator, as an X4 Pro and as an X4; two fingers at once only in a test on a computer |
 | 1.11.0: [JPG and PNG sleep pictures](wallpapers.md#pictures-that-work) and the [Weather widget](widgets.md#the-weather) | in an emulator, as an X4 Pro and as an X4, with pictures made for the test |
 | 1.12.0: [the Weather widget updating itself](widgets.md#the-weather) | in an emulator, as an X4 Pro and as an X4 |
+| 1.13.0: [widgets that grow, Reading Stats](widgets.md), the new Medals and Current Book widgets | in an emulator, as an X4 Pro |
+| 1.13.0: book covers for apps made for Dessen | in an emulator, as an X4 Pro, an X4 and an X3 |
 | Gamepads, keyboards and remotes outside a book | which button does what, on a computer; not a real device |
 
 What to try, and how, is in [device-tests.md](device-tests.md).

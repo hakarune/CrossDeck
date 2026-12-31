@@ -3,7 +3,7 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
-## Not released yet
+## 1.13.0 (2026-12-31)
 
 - **Apps made for Dessen work better.** They get book covers, and those that save files, like
   its Flashcards, no longer think that saving failed. CrossDeck's own apps work as before.
