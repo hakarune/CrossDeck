@@ -1028,11 +1028,21 @@ struct HostServices {
   }
   int32_t call_wifi_connect() { return net_root.empty() && !std::getenv("DECK_NET_RUN") ? DSN_ERR_IO : 0; }
   int32_t call_recent_shelf(uint32_t first, uint32_t count, uint32_t list_addr, uint32_t list_len) {
-    (void)first;
-    (void)count;
-    (void)list_addr;
-    (void)list_len;
-    return DSN_ERR_UNAVAILABLE;
+    // DECK_SHELF: a file with the rows, as the call gives them.
+    const char* const name = std::getenv("DECK_SHELF");
+    if (!name) return DSN_ERR_UNAVAILABLE;
+    if (count > 8) return DSN_ERR_INVALID;
+    std::ifstream file(name, std::ios::binary);
+    std::string line, rows;
+    for (uint32_t row = 0; row < first + count && std::getline(file, line); ++row) {
+      if (!line.empty() && line.back() == '\r') line.pop_back();
+      if (row >= first) rows += line + "\n";
+    }
+    if (rows.size() > list_len) return DSN_ERR_TOO_BIG;
+    if (!write_guest(list_addr, rows.data(), static_cast<uint32_t>(rows.size()))) {
+      return DSN_ERR_INVALID;
+    }
+    return static_cast<int32_t>(rows.size());
   }
   int32_t call_book_cover(uint32_t path_addr, uint32_t path_len, uint32_t height, uint32_t pixels_addr,
                           uint32_t pixels_len) {

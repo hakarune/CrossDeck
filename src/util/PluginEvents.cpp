@@ -43,8 +43,8 @@ constexpr size_t MAX_EVENT_RESPONSE = 8 * 1024;
 // plugin list screen, not a marketplace.
 constexpr size_t MAX_EVENT_PLUGINS = 8;
 struct Subscriber {
-  char name[24] = {0};      // plugin folder name; "" = empty slot
-  char dir[64] = {0};       // "<root>/<name>"
+  char name[48] = {0};      // plugin folder name; "" = empty slot. An app's is its whole id
+  char dir[80] = {0};       // "<root>/<name>"
   uint8_t mask = 0;         // bit per Event
   uint8_t connectMask = 0;  // events whose handler declares "connect": true
   // Hash of each handler's "require_meta" key, 0 = unfiltered. A hash keeps

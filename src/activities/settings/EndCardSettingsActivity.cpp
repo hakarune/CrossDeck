@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <iterator>
+#include <optional>
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
@@ -44,34 +45,49 @@ const char* siteLabel(const uint8_t site) {
   return name[0] != '\0' ? name : tr(STR_STATE_OFF);
 }
 
-// The card as the last opened book would have it, until any button or tap.
+// The card as the last opened book would have it. A button or tap goes on to the one
+// with a new medal, which has no barcode, and the next one leaves.
 class EndCardPreviewActivity final : public Activity {
  public:
   EndCardPreviewActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
-      : Activity("EndCardPreview", renderer, mappedInput), card(renderer) {}
+      : Activity("EndCardPreview", renderer, mappedInput) {}
   void onEnter() override {
     Activity::onEnter();
-    {
-      RenderLock lock(*this);
-      load();
-    }
-    requestUpdate();
+    show();
   }
   void loop() override {
     using Button = MappedInputManager::Button;
-    bool done = mappedInput.wasScreenTouchReleased();
-    for (const Button button : {Button::Back, Button::Confirm, Button::NavPrevious, Button::NavNext}) {
-      done = done || mappedInput.wasReleased(button);
+    if (mappedInput.wasReleased(Button::Back)) {
+      finish();
+      return;
     }
-    if (done) finish();
+    bool on = mappedInput.wasScreenTouchReleased();
+    for (const Button button : {Button::Confirm, Button::NavPrevious, Button::NavNext}) {
+      on = on || mappedInput.wasReleased(button);
+    }
+    if (!on) return;
+    if (withMedal || !(SETTINGS.endCardParts & endcards::Part::Medal)) {
+      finish();
+      return;
+    }
+    withMedal = true;
+    show();
   }
   void render(RenderLock&&) override {
     renderer.clearScreen();
-    card.render(renderer, mappedInput);
+    if (card) card->render(renderer, mappedInput);
     renderer.displayBuffer(HalDisplay::HALF_REFRESH);
   }
 
  private:
+  void show() {
+    {
+      RenderLock lock(*this);
+      card.emplace(renderer);
+      load();
+    }
+    requestUpdate();
+  }
   void load() {
     bookmoments::EndingModel model;
     std::string path;
@@ -94,11 +110,12 @@ class EndCardPreviewActivity final : public Activity {
       if (model.lastDay != readingstats::NO_DAY) model.firstDay = model.lastDay - (model.days - 1);
     }
     model.highlights = 7;
-    model.medal = 0;  // the first book
-    card.load(path, std::move(model), "");
+    model.medal = withMedal ? 0 : -1;  // the first book's
+    card->load(path, std::move(model), "");
   }
 
-  EndOfBookOptions card;
+  std::optional<EndOfBookOptions> card;
+  bool withMedal = false;
 };
 }  // namespace
 

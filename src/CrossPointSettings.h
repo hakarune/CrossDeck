@@ -280,7 +280,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t endCardParts = 31;
   uint8_t endCardSite = 0;  // booklink::Site
   uint8_t endCardSave = 0;  // as a picture in /End Cards
-  char endCardApp[24] = "";
+  char endCardApp[48] = "";
   uint32_t endCardsAsked[8] = {};
   // Status bar settings
   uint8_t statusBarChapterPageCount = 1;

@@ -54,6 +54,21 @@ TEST(AppEventHooks, LaunchModeRequestsAppOnce) {
   EXPECT_NE(Storage.files["/plugins/a/app-events.jsonl"].find("reader.exit"), std::string::npos);
 }
 
+// The store names an app's folder after its id.
+TEST(AppEventHooks, TakesAFolderNamedAfterALongId) {
+  const std::string name = "io.github.hakarune.crossdeck.endcards";
+  Storage.files.clear();
+  PluginLocations::entries.clear();
+  PluginLocations::entries.push_back({name, "/.crosspoint/plugins/" + name, false, true, false});
+  Storage.files["/.crosspoint/plugins/" + name + "/device.json"] =
+      R"({"events":{"reader.end":{"app":"app.bin","mode":"launch","replaces":"end of book"}}})";
+  pluginevents::refreshSubscriptions();
+  const auto apps = pluginevents::endCardApps();
+  ASSERT_EQ(apps.size(), 1u);
+  EXPECT_EQ(apps[0].name, name);
+  EXPECT_EQ(apps[0].dir, "/.crosspoint/plugins/" + name);
+}
+
 TEST(AppEventHooks, SleepEnterNeverLaunches) {
   setup(R"({"events":{"sleep.enter":{"app":"app.bin","mode":"launch"}}})");
   pluginevents::emit(pluginevents::Event::SleepEnter, nullptr, 0);

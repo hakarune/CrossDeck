@@ -3,6 +3,15 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
+## 1.16.1 (2027-01-01)
+
+- **The Preview of the end card shows the Book Pass with its barcode.** It always showed a
+  medal there, which a real pass only has when you earned one. A tap or a button goes on
+  to the one with a medal.
+- **Apps from the Store can bring an end card.** One with a long folder name, as the
+  Store gives them, was never offered. End Cards, a new app, has four: a certificate, a
+  highlight, a library card and a newspaper.
+
 ## 1.16.0 (2027-01-01)
 
 - **Apps and games run faster, all of them.** The reader now needs half the work for each

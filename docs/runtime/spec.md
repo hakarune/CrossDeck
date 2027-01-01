@@ -595,6 +595,9 @@ app and a mode in the plugin's `device.json`:
   With Save as Picture on, the firmware saves what the app shows once it has waited 1.5
   seconds for input, or at the first input. The app need not do anything for it.
 
+An app's folder may have up to 47 characters for its hooks to work. Up to CrossDeck 1.16.0
+it was 23, too few for most ids.
+
 ## Background
 
 Dessen (github.com/Free-Ink/dessen, version 0.2.0) is Free-Ink's runtime for

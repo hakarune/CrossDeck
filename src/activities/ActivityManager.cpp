@@ -148,7 +148,7 @@ bool ActivityManager::openEndCardApp(ReaderActivity& reader) {
       }
     }
 #endif
-    auto app = makeUniqueNoThrow<DeckAppActivity>(renderer, mappedInput, offered.dir, offered.name);
+    auto app = makeUniqueNoThrow<DeckAppActivity>(renderer, mappedInput, offered.dir, pluginevents::endCardTitle(offered));
     if (!app) {
       LOG_ERR("ACT", "OOM: end-of-book Deck app");
       return false;

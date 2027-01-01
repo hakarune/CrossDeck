@@ -301,7 +301,9 @@ std::string ReaderActivity::endCardPicture(const std::string& app) {
     const auto loaded = readingStatsStore::load();
     if (loaded.stats) EndOfBookOptions::addReading(model, *loaded.stats, loaded.today, bookPath);
   }
-  return EndOfBookOptions::pictureFor(model, app.c_str());
+  // An app's folder is its whole id, such as io.github.someone.ticket.
+  const size_t dot = app.rfind('.');
+  return EndOfBookOptions::pictureFor(model, app.c_str() + (dot == std::string::npos ? 0 : dot + 1));
 }
 #endif
 

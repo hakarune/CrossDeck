@@ -29,7 +29,7 @@ it, and runs 69 free apps and games that you add from a store on the reader.
 
 <p align="center"><a href="docs/screenshots/README.md"><b>More screenshots: every screen, 59 pictures</b></a></p>
 
-**Version 1.16.0.** CrossDeck works on a real Xteink X4 Pro with no issues, and so do
+**Version 1.16.1.** CrossDeck works on a real Xteink X4 Pro with no issues, and so do
 the apps and games it installs. What is still to be tried on the X4
 and X3, and the known issues, are in [the status page](docs/crossdeck/status.md).
 
@@ -123,7 +123,8 @@ Select a sentence to keep it or to write a note about it; everything you marked 
 under **Notes**, in the book and, for all books, on Home. A finished book ends with
 a Book Pass: when you started and finished, how long you read, any new medal, and a QR code
 to the book online. The next one in its series is a tap away, and you can keep every pass
-as a picture.
+as a picture. An app can bring other end cards: End Cards, in the store, has a
+certificate, a highlight, a library card and a newspaper.
 
 <table align="center">
   <tr>
@@ -136,7 +137,7 @@ as a picture.
 
 ## Apps, games and the store
 
-There are [69 apps and games](https://hakarune.github.io/CrossDeck-apps/) so far:
+There are [70 apps and games](https://hakarune.github.io/CrossDeck-apps/) so far:
 sudoku, solitaire, flashcards, weather, a calendar, a wallet for loyalty cards, a
 finder for free books, and games for children. Each one says which readers it
 runs on.

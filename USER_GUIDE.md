@@ -835,7 +835,7 @@ After the last page you get an end card. Choose it in **Settings → Reader → 
 - **Book and List**: a small cover above a list of what to read next.
 - **An installed app** that brings an end card. CrossDeck asks about a new one once, the first time you finish a book. If you later remove the app, you get CrossDeck's card again.
 
-Dates, reading time, highlights, the medal and the next book can each be left off, and **Preview** shows the result with your last book. Reading time and the first day are known for books read on CrossDeck from their beginning.
+Dates, reading time, highlights, the medal and the next book can each be left off, and **Preview** shows the result with your last book: first as it is without a new medal, then, after a tap or a button, with one. Reading time and the first day are known for books read on CrossDeck from their beginning.
 
 **Book Pass QR Code** picks where the code leads: Goodreads, StoryGraph, Open Library, or nowhere. It goes by the ISBN in the book's file, or searches for the title and author if there is none. The reader sends nothing itself; only the phone that scans the code goes online.
 
