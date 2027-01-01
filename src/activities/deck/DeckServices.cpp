@@ -112,6 +112,17 @@ uint8_t* DeckServices::guest_ptr(uint32_t addr, uint32_t len) const {
   return vm.mem + addr;
 }
 
+// Opens a file an app may write, and makes the folders it is in when they are missing.
+static bool openForApp(const char* path, HalFile& file) {
+  if (Storage.openFileForWrite("DECK", path, file)) return true;
+  const std::string name(path);
+  const size_t slash = name.rfind('/');
+  if (slash == std::string::npos || slash == 0) return false;
+  const std::string folder = name.substr(0, slash);
+  if (Storage.exists(folder.c_str()) || !Storage.ensureDirectoryExists(folder.c_str())) return false;
+  return Storage.openFileForWrite("DECK", path, file);
+}
+
 int32_t DeckServices::resolve_path(uint32_t addr, uint32_t len, DeckPathAccess access) {
   if (len == 0 || len > sizeof(pathBuf) - 1) return DSN_ERR_INVALID;
   if (!guest_ok(addr, len)) return DSN_ERR_INVALID;
@@ -838,7 +849,7 @@ int32_t DeckServices::call_fs_write(uint32_t path_addr, uint32_t path_len, uint3
   if (pr < 0) return pr;
   if (!guest_ok(data_addr, data_len)) return DSN_ERR_INVALID;
   HalFile file;
-  if (!Storage.openFileForWrite("DECK", pathBuf, file)) return DSN_ERR_IO;
+  if (!openForApp(pathBuf, file)) return DSN_ERR_IO;
   if (data_len > 0) {
     const size_t wrote = file.write(vm.mem + data_addr, data_len);
     if (wrote != data_len) {
@@ -920,6 +931,7 @@ int32_t DeckServices::call_fs_write_at(uint32_t path_addr, uint32_t path_len, ui
   if (pr < 0) return pr;
   if (!guest_ok(data_addr, data_len)) return DSN_ERR_INVALID;
   HalFile file = Storage.open(pathBuf, offset == 0 ? (O_RDWR | O_CREAT) : O_RDWR);
+  if (!file && offset == 0 && !openForApp(pathBuf, file)) return DSN_ERR_IO;
   if (!file || file.isDirectory()) return DSN_ERR_IO;
   if (offset > file.fileSize64()) return DSN_ERR_INVALID;
   if (data_len == 0) return 0;
@@ -956,7 +968,7 @@ int32_t DeckServices::call_image_convert(uint32_t src_addr, uint32_t src_len, ui
 
   Storage.remove(partPath.c_str());
   HalFile out;
-  if (!Storage.openFileForWrite("DECK", partPath, out)) return DSN_ERR_IO;
+  if (!openForApp(partPath.c_str(), out)) return DSN_ERR_IO;
   bool ok = false;
   if (isBmp) {
     // A BMP is copied as it is, through a 512-byte stack buffer.
@@ -1151,7 +1163,7 @@ int32_t DeckServices::requestToFile(const DeckHttpRequest& req, const std::strin
   lendFor(loan, vm, req.url());
   Storage.remove(partPath.c_str());
   HalFile part;
-  if (!Storage.openFileForWrite("DECK", partPath, part)) return DSN_ERR_IO;
+  if (!openForApp(partPath.c_str(), part)) return DSN_ERR_IO;
   pollBackStart = 0;
   bool cancelled = false;
   bool aborted = false;

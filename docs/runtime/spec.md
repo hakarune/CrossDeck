@@ -325,7 +325,9 @@ were built in; a call whose phase has not landed answers
 #### Storage (48 to 55)
 
 Paths are absolute card paths, `/` separated. See 7 for which paths an app may
-read and write.
+read and write. **CrossDeck defines:** a call that makes a file makes the folders it is in
+when they are missing, from CrossDeck 1.15.1. Before that it answers `DSN_ERR_IO`, and an app
+has no way to make a folder: it uses its own, or the top of the card.
 
 | No. | Call | Phase | Does |
 | --- | --- | --- | --- |

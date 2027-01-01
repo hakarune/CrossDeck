@@ -3,6 +3,12 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
+## 1.15.1 (2026-12-31)
+
+- **Apps can save to folders that do not exist yet.** The reader makes the folder now.
+  Before, Read Later brought no articles on a card without a `Read Later` folder and said
+  that the card may be full, and Drawing could not save without a `sketches` folder.
+
 ## 1.15.0 (2026-12-31)
 
 - **The Book Pass has a new layout.** The dates stand at the top, with the year, and a QR
