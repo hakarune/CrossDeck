@@ -37,7 +37,7 @@ These have not been used on any real reader yet:
 | 1.14.0: whole pictures in the Picture widget | in an emulator, as an X4 Pro |
 | 1.15.0: the new Book Pass, its QR code and boarding pass code | in an emulator, as an X4 Pro, an X4 and an X3; read by a barcode reader on a computer |
 | 1.15.1: folders made for apps | in an emulator, as an X4 Pro, with Read Later and Drawing |
-| 1.16.0: faster apps | all 69 apps on a computer; Colouring, Jigsaw and Kids Home in an emulator, as an X4 Pro and an X4 |
+| 1.16.0: faster apps | all 69 apps on a computer; Colouring, Jigsaw and Kids Home in an emulator, as an X4 Pro; Colouring and Kids Home as an X3 too |
 | Gamepads, keyboards and remotes outside a book | which button does what, on a computer; not a real device |
 
 What to try, and how, is in [device-tests.md](device-tests.md).
