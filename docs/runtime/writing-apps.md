@@ -76,7 +76,7 @@ Set these in the environment to try an app under other conditions:
 | `DECK_SCREEN=480x800` | the screen size |
 | `DECK_TIME=1773259200` | a set clock, in Unix time; without it the clock is not set |
 | `DECK_FS_ROOT=folder` | the folder that stands in for the card |
-| `DECK_STATS=1` | prints how many instructions ran between two inputs, to find slow moves, and how deep the stack was |
+| `DECK_STATS=1` | prints how many instructions and calls ran between two inputs, to find slow moves, and how deep the stack was |
 | `DECK_STACK=N` | with `DECK_STATS=1`: the app has `N` bytes of stack, so also count what is touched between two calls |
 
 Put it on the card: make `/plugins/org.example.hello/`, copy `app.bin` into it

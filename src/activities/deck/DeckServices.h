@@ -71,6 +71,17 @@ class DeckServices {
     return callNo == TOUCH || callNo == WAIT_EVENT_TIMEOUT;
   }
 
+  // Calls that are over when they return: nothing for the activity to act on,
+  // and no news from the buttons or the finger wanted.
+  static bool leavesNothingToDo(uint32_t callNo) {
+    return (callNo >= 3 && callNo <= 5) ||      // screen, random, device
+           (callNo >= 16 && callNo <= 29) ||    // drawing
+           (callNo >= 32 && callNo <= 36) ||    // time, device_id, random_bytes, clock, locale
+           (callNo >= 48 && callNo <= 52) ||    // files
+           callNo == 54 || callNo == 1031 ||    // fs_read_at, fs_write_at
+           callNo == 1024 || callNo == 1026;    // deck_version, refresh_mode
+  }
+
   // Input events queued between wait_event calls.
   void pushEvent(uint32_t ev) {
     if (hasQueued) return;
@@ -262,6 +273,8 @@ class DeckServices {
   bool point_near_safe(int32_t x, int32_t y) const;
   void clear_rect_inside_clip(int32_t absX, int32_t absY, int32_t absW, int32_t absH, uint32_t color);
   void draw_pixel_color(int x, int y, uint32_t color);
+  void draw_upright_bitmap(const uint8_t* data, int rowBytes, int bw, int bh, int destX, int destY, int destW,
+                           int destH, bool inverted, uint32_t color);
   void draw_hints();
   void present(bool full);
   static int font_id(uint32_t font);

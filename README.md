@@ -29,7 +29,7 @@ it, and runs 69 free apps and games that you add from a store on the reader.
 
 <p align="center"><a href="docs/screenshots/README.md"><b>More screenshots: every screen, 59 pictures</b></a></p>
 
-**Version 1.15.1.** CrossDeck works on a real Xteink X4 Pro with no issues, and so do
+**Version 1.16.0.** CrossDeck works on a real Xteink X4 Pro with no issues, and so do
 the apps and games it installs. What is still to be tried on the X4
 and X3, and the known issues, are in [the status page](docs/crossdeck/status.md).
 
@@ -162,7 +162,7 @@ on its own first screen. Icons or a list is one tap at the top of each shelf.
     <td align="center"><a href="docs/screenshots/kids.png"><img src="docs/screenshots/kids.png" width="195" alt="The Kids shelf"></a><br><sub>The Kids shelf</sub></td>
     <td align="center"><a href="docs/screenshots/games-list.png"><img src="docs/screenshots/games-list.png" width="195" alt="The Games shelf as a list, with small icons and descriptions"></a><br><sub>Games, as a list</sub></td>
     <td align="center"><a href="docs/screenshots/solitaire.png"><img src="docs/screenshots/solitaire.png" width="195" alt="A game of solitaire"></a><br><sub>Solitaire</sub></td>
-    <td align="center"><a href="docs/screenshots/colouring.png"><img src="docs/screenshots/colouring.png" width="195" alt="A hippo being coloured in, from the Kids shelf"></a><br><sub>Colouring, for children</sub></td>
+    <td align="center"><a href="docs/screenshots/colouring.png"><img src="docs/screenshots/colouring.png" width="195" alt="A fish being coloured in, from the Kids shelf"></a><br><sub>Colouring, for children</sub></td>
   </tr>
 </table>
 

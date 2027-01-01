@@ -2,6 +2,12 @@
 
 #include <string.h>
 
+// An app spends its time in this file, and the rest of the firmware is built
+// for size.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC optimize("O2")
+#endif
+
 #ifndef DECK_VM_RV32C
 #define DECK_VM_RV32C 0
 #endif
@@ -220,259 +226,271 @@ static int32_t s32(uint32_t value) {
   return result;
 }
 
+// A word at an address that is a multiple of 4, in one load.
+static inline uint32_t word_at(const uint8_t* p) {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+  uint32_t value;
+  memcpy(&value, __builtin_assume_aligned(p, 4), 4);
+  return value;
+#else
+  return read_le32(p);
+#endif
+}
+
+static inline void put_word_at(uint8_t* p, uint32_t value) {
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+  memcpy(__builtin_assume_aligned(p, 4), &value, 4);
+#else
+  for (uint32_t i = 0; i < 4; ++i) p[i] = (uint8_t)(value >> (8 * i));
+#endif
+}
+
+static inline int on_word(const uint8_t* p) { return ((uintptr_t)p & 3u) == 0; }
+
+static inline uint32_t imm_i(uint32_t insn) { return (uint32_t)((int32_t)insn >> 20); }
+static inline uint32_t imm_s(uint32_t insn) {
+  return ((uint32_t)((int32_t)insn >> 20) & ~0x1Fu) | ((insn >> 7) & 0x1Fu);
+}
+static inline uint32_t imm_b(uint32_t insn) {
+  return ((uint32_t)((int32_t)insn >> 19) & 0xFFFFF000u) | ((insn << 4) & 0x800u) | ((insn >> 20) & 0x7E0u) |
+         ((insn >> 7) & 0x1Eu);
+}
+static inline uint32_t imm_j(uint32_t insn) {
+  return ((uint32_t)((int32_t)insn >> 11) & 0xFFF00000u) | (insn & 0xFF000u) | ((insn >> 9) & 0x800u) |
+         ((insn >> 20) & 0x7FEu);
+}
+
 DeckRunResult deck_vm_run(DeckVM* vm, uint32_t max_instructions) {
   if (!vm || !vm->mem) {
     if (vm) return do_fault(vm, DECK_FAULT_ILLEGAL_INSTRUCTION, vm->pc, vm->pc);
     return DECK_RUN_FAULT;
   }
-  uint32_t executed = 0;
+  uint32_t* const x = vm->x;
+  uint8_t* const mem = vm->mem;
+  const uint32_t mem_size = vm->mem_size;
+  const uint32_t words_end = mem_size < 4 ? 0 : mem_size - 3u;  // past the last address of a whole word
+  uint32_t pc = vm->pc;
+  uint32_t left = max_instructions;
   // The stretch of guest memory instructions are fetched from: the block, or
-  // one page of the paged part. A page read may reuse its place, which
-  // page_reads tells.
-  const uint8_t* fetch = vm->mem;
+  // one page of the paged part. fetch_room is how far into it an instruction
+  // may start, plus one; 0 has the next one look its stretch up. A page read
+  // for a load may reuse the page's place, so that clears it too.
+  const uint8_t* fetch = mem;
   uint32_t fetch_base = 0;
-  uint32_t fetch_len = vm->mem_size;
-  uint32_t fetch_reads = vm->page_reads;
-  while (executed < max_instructions) {
-    const uint32_t pc = vm->pc;
-    if (pc & 3u) return do_fault(vm, DECK_FAULT_MISALIGNED_PC, pc, pc);
-    if (!deck_range_ok(pc - fetch_base, 4, fetch_len) || fetch_reads != vm->page_reads) {
+  uint32_t fetch_room = 0;
+
+#define DECK_FAULT(code, address)                \
+  do {                                           \
+    vm->pc = pc;                                 \
+    return do_fault(vm, (code), pc, (address));  \
+  } while (0)
+// Writes a register; x0 stays 0.
+#define DECK_SET(value)           \
+  do {                            \
+    const uint32_t v_ = (value);  \
+    if (rd) x[rd] = v_;           \
+  } while (0)
+
+  if ((pc & 3u) && left) DECK_FAULT(DECK_FAULT_MISALIGNED_PC, pc);
+  for (; left; --left) {
+    if (pc - fetch_base >= fetch_room) {
       const uint32_t offset = pc - DECK_VM_CODE_BASE;
-      if (deck_range_ok(pc, 4, vm->mem_size)) {
-        fetch = vm->mem;
+      uint32_t fetch_len;
+      if (deck_range_ok(pc, 4, mem_size)) {
+        fetch = mem;
         fetch_base = 0;
-        fetch_len = vm->mem_size;
+        fetch_len = mem_size;
       } else if (vm->code_size && deck_range_ok(offset, 4, vm->code_size)) {
         const uint32_t start = offset - offset % DECK_VM_PAGE_SIZE;
         fetch = code_page(vm, offset / DECK_VM_PAGE_SIZE);
-        if (!fetch) return do_fault(vm, DECK_FAULT_CODE_READ, pc, pc);
+        if (!fetch) DECK_FAULT(DECK_FAULT_CODE_READ, pc);
         fetch_base = DECK_VM_CODE_BASE + start;
         fetch_len = vm->code_size - start < DECK_VM_PAGE_SIZE ? vm->code_size - start : DECK_VM_PAGE_SIZE;
       } else {
-        return do_fault(vm, DECK_FAULT_INST_ACCESS, pc, pc);
+        DECK_FAULT(DECK_FAULT_INST_ACCESS, pc);
       }
-      fetch_reads = vm->page_reads;
+      fetch_room = fetch_len - 3u;
     }
-    const uint32_t insn = read_le32(fetch + (pc - fetch_base));
-    const uint32_t opcode = insn & 0x7Fu;
+    const uint32_t insn = word_at(fetch + (pc - fetch_base));
     const uint32_t rd = (insn >> 7) & 0x1Fu;
-    const uint32_t funct3 = (insn >> 12) & 0x7u;
-    const uint32_t rs1 = (insn >> 15) & 0x1Fu;
-    const uint32_t rs2 = (insn >> 20) & 0x1Fu;
-    const uint32_t funct7 = (insn >> 25) & 0x7Fu;
-    const uint32_t next_pc = pc + 4;
-    const uint32_t a = vm->x[rs1];
-    const uint32_t b = vm->x[rs2];
-    const uint32_t immI = sext(insn >> 20, 12);
-    const uint32_t immS = sext(((insn >> 25) << 5) | ((insn >> 7) & 0x1Fu), 12);
-    const uint32_t immB =
-        sext(((insn >> 31) << 12) | (((insn >> 7) & 1u) << 11) | (((insn >> 25) & 0x3Fu) << 5) |
-                 (((insn >> 8) & 0xFu) << 1),
-             13);
-    const uint32_t immU = insn & 0xFFFFF000u;
-    const uint32_t immJ = sext(((insn >> 31) << 20) | (((insn >> 12) & 0xFFu) << 12) |
-                                   (((insn >> 20) & 1u) << 11) | (((insn >> 21) & 0x3FFu) << 1),
-                               21);
-    const uint32_t immShamt = (insn >> 20) & 0x1Fu;
-    uint32_t target = 0;
+    const uint32_t a = x[(insn >> 15) & 0x1Fu];
+    uint32_t b, addr, target, value;
+    uint8_t* p;
 
-    ++executed;
-    switch (opcode) {
-      case 0x37:  // LUI
-        if (rd) vm->x[rd] = immU;
-        vm->pc = next_pc;
+    // One jump for the opcode and funct3 together.
+    if ((insn & 3u) != 3u) goto illegal;
+    switch (((insn >> 2) & 0x1Fu) | ((insn >> 7) & 0xE0u)) {
+#define DECK_KEY(opcode, funct3) ((opcode) >> 2 | (funct3) << 5)
+#define DECK_ANY(opcode)                                                                         \
+  DECK_KEY(opcode, 0) : case DECK_KEY(opcode, 1) : case DECK_KEY(opcode, 2)                      \
+      : case DECK_KEY(opcode, 3) : case DECK_KEY(opcode, 4) : case DECK_KEY(opcode, 5)           \
+      : case DECK_KEY(opcode, 6) : case DECK_KEY(opcode, 7)
+      // OP-IMM
+      case DECK_KEY(0x13, 0): DECK_SET(a + imm_i(insn)); break;
+      case DECK_KEY(0x13, 1):
+        if (insn >> 25) goto illegal;
+        DECK_SET(a << ((insn >> 20) & 31u));
         break;
-      case 0x17:  // AUIPC
-        if (rd) vm->x[rd] = pc + immU;
-        vm->pc = next_pc;
-        break;
-      case 0x6F:  // JAL
-        target = pc + immJ;
-        if (target & 3u) return do_fault(vm, DECK_FAULT_MISALIGNED_PC, pc, target);
-        if (rd) vm->x[rd] = next_pc;
-        vm->pc = target;
-        break;
-      case 0x67:  // JALR
-        if (funct3 != 0) return do_fault(vm, DECK_FAULT_ILLEGAL_INSTRUCTION, pc, pc);
-        target = (a + immI) & ~1u;
-        if (target & 3u) return do_fault(vm, DECK_FAULT_MISALIGNED_PC, pc, target);
-        if (rd) vm->x[rd] = next_pc;
-        vm->pc = target;
-        break;
-      case 0x63: {  // BRANCH
-        int taken = 0;
-        switch (funct3) {
-          case 0: taken = a == b; break;
-          case 1: taken = a != b; break;
-          case 4: taken = s32(a) < s32(b); break;
-          case 5: taken = s32(a) >= s32(b); break;
-          case 6: taken = a < b; break;
-          case 7: taken = a >= b; break;
-          default: return do_fault(vm, DECK_FAULT_ILLEGAL_INSTRUCTION, pc, pc);
-        }
-        if (taken) {
-          target = pc + immB;
-          if (target & 3u) return do_fault(vm, DECK_FAULT_MISALIGNED_PC, pc, target);
-          vm->pc = target;
+      case DECK_KEY(0x13, 2): DECK_SET(s32(a) < s32(imm_i(insn)) ? 1u : 0u); break;
+      case DECK_KEY(0x13, 3): DECK_SET(a < imm_i(insn) ? 1u : 0u); break;
+      case DECK_KEY(0x13, 4): DECK_SET(a ^ imm_i(insn)); break;
+      case DECK_KEY(0x13, 5):
+        if ((insn >> 25) == 0x00) {
+          DECK_SET(a >> ((insn >> 20) & 31u));
+        } else if ((insn >> 25) == 0x20) {
+          DECK_SET((uint32_t)(s32(a) >> ((insn >> 20) & 31u)));
         } else {
-          vm->pc = next_pc;
+          goto illegal;
         }
         break;
-      }
-      case 0x03: {  // LOAD
-        uint32_t addr = a + immI;
-        uint32_t value = 0;
-        uint32_t size = 0;
-        int sign_extend = 0;
-        switch (funct3) {
-          case 0: size = 1; sign_extend = 1; break;  // LB
-          case 1: size = 2; sign_extend = 1; break;  // LH
-          case 2: size = 4; break;                   // LW
-          case 4: size = 1; break;                   // LBU
-          case 5: size = 2; break;                   // LHU
-          default: return do_fault(vm, DECK_FAULT_ILLEGAL_INSTRUCTION, pc, pc);
-        }
+      case DECK_KEY(0x13, 6): DECK_SET(a | imm_i(insn)); break;
+      case DECK_KEY(0x13, 7): DECK_SET(a & imm_i(insn)); break;
+
+      // LOAD: bytes and whole words the short way, the rest and the paged part below.
+      case DECK_KEY(0x03, 4):  // LBU
+        addr = a + imm_i(insn);
+        if (addr >= mem_size) goto slow_load;
+        DECK_SET(mem[addr]);
+        break;
+      case DECK_KEY(0x03, 2):  // LW
+        addr = a + imm_i(insn);
+        p = mem + addr;
+        if (addr >= words_end || !on_word(p)) goto slow_load;
+        DECK_SET(word_at(p));
+        break;
+      case DECK_KEY(0x03, 0): case DECK_KEY(0x03, 1): case DECK_KEY(0x03, 5):  // LB, LH, LHU
+        addr = a + imm_i(insn);
+      slow_load: {
+        const uint32_t funct3 = (insn >> 12) & 7u;
+        const uint32_t size = 1u << (funct3 & 3u);
         if (!raw_read(vm, addr, size, &value)) {
+          const uint32_t reads = vm->page_reads;
           const int got = code_read(vm, addr, size, &value);
-          if (got == 0) return do_fault(vm, DECK_FAULT_LOAD_ACCESS, pc, addr);
-          if (got < 0) return do_fault(vm, DECK_FAULT_CODE_READ, pc, addr);
+          if (got == 0) DECK_FAULT(DECK_FAULT_LOAD_ACCESS, addr);
+          if (got < 0) DECK_FAULT(DECK_FAULT_CODE_READ, addr);
+          if (reads != vm->page_reads) fetch_room = 0;
         }
-        if (sign_extend) value = sext(value, (int)(size * 8));
-        if (rd) vm->x[rd] = value;
-        vm->pc = next_pc;
+        if (funct3 < 2) value = sext(value, (int)(size * 8));
+        DECK_SET(value);
         break;
       }
-      case 0x23: {  // STORE
-        const uint32_t addr = a + immS;
-        uint32_t size = 0;
-        switch (funct3) {
-          case 0: size = 1; break;
-          case 1: size = 2; break;
-          case 2: size = 4; break;
-          default: return do_fault(vm, DECK_FAULT_ILLEGAL_INSTRUCTION, pc, pc);
-        }
-        if (!raw_write(vm, addr, size, b)) return do_fault(vm, DECK_FAULT_STORE_ACCESS, pc, addr);
-        vm->pc = next_pc;
+
+      // STORE
+      case DECK_KEY(0x23, 0):  // SB
+        addr = a + imm_s(insn);
+        if (addr >= mem_size) DECK_FAULT(DECK_FAULT_STORE_ACCESS, addr);
+        mem[addr] = (uint8_t)x[(insn >> 20) & 0x1Fu];
         break;
-      }
-      case 0x13: {  // OP-IMM
-        uint32_t result = 0;
-        switch (funct3) {
-          case 0: result = a + immI; break;
-          case 1:
-            if (funct7 != 0x00) return do_fault(vm, DECK_FAULT_ILLEGAL_INSTRUCTION, pc, pc);
-            result = a << immShamt;
-            break;
-          case 2: result = s32(a) < s32(immI) ? 1u : 0u; break;
-          case 3: result = a < immI ? 1u : 0u; break;
-          case 4: result = a ^ immI; break;
-          case 5:
-            if (funct7 == 0x00) {
-              result = a >> immShamt;
-            } else if (funct7 == 0x20) {
-              result = s32(a) >> immShamt;
-            } else {
-              return do_fault(vm, DECK_FAULT_ILLEGAL_INSTRUCTION, pc, pc);
-            }
-            break;
-          case 6: result = a | immI; break;
-          case 7: result = a & immI; break;
-          default: return do_fault(vm, DECK_FAULT_ILLEGAL_INSTRUCTION, pc, pc);
-        }
-        if (rd) vm->x[rd] = result;
-        vm->pc = next_pc;
+      case DECK_KEY(0x23, 2):  // SW
+        addr = a + imm_s(insn);
+        p = mem + addr;
+        if (addr >= words_end || !on_word(p)) goto slow_store;
+        put_word_at(p, x[(insn >> 20) & 0x1Fu]);
         break;
-      }
-      case 0x33: {  // OP and M extension
-        uint32_t result = 0;
-        if (funct7 == 0x00) {
-          switch (funct3) {
-            case 0: result = a + b; break;
-            case 1: result = a << (b & 31u); break;
-            case 2: result = s32(a) < s32(b) ? 1u : 0u; break;
-            case 3: result = a < b ? 1u : 0u; break;
-            case 4: result = a ^ b; break;
-            case 5: result = a >> (b & 31u); break;
-            case 6: result = a | b; break;
-            case 7: result = a & b; break;
-            default: return do_fault(vm, DECK_FAULT_ILLEGAL_INSTRUCTION, pc, pc);
-          }
-        } else if (funct7 == 0x20) {
-          if (funct3 == 0) {
-            result = a - b;
-          } else if (funct3 == 5) {
-            result = (uint32_t)(s32(a) >> (b & 31u));
-          } else {
-            return do_fault(vm, DECK_FAULT_ILLEGAL_INSTRUCTION, pc, pc);
-          }
-        } else if (funct7 == 0x01) {
-          switch (funct3) {
-            case 0:  // MUL
-              result = a * b;
-              break;
-            case 1:  // MULH
-              result = (uint32_t)(((uint64_t)(int64_t)s32(a) * (uint64_t)(int64_t)s32(b)) >> 32);
-              break;
-            case 2:  // MULHSU
-              result = (uint32_t)(((uint64_t)(int64_t)s32(a) * (uint64_t)b) >> 32);
-              break;
-            case 3:  // MULHU
-              result = (uint32_t)(((uint64_t)a * (uint64_t)b) >> 32);
-              break;
-            case 4:  // DIV
-              if (b == 0) {
-                result = 0xFFFFFFFFu;
-              } else if (s32(a) == (int32_t)0x80000000 && s32(b) == -1) {
-                result = (uint32_t)0x80000000;
-              } else {
-                result = (uint32_t)(s32(a) / s32(b));
-              }
-              break;
-            case 5:  // DIVU
-              result = b == 0 ? 0xFFFFFFFFu : a / b;
-              break;
-            case 6:  // REM
-              if (b == 0) {
-                result = a;
-              } else if (s32(a) == (int32_t)0x80000000 && s32(b) == -1) {
-                result = 0;
-              } else {
-                result = (uint32_t)(s32(a) % s32(b));
-              }
-              break;
-            case 7:  // REMU
-              result = b == 0 ? a : a % b;
-              break;
-            default: return do_fault(vm, DECK_FAULT_ILLEGAL_INSTRUCTION, pc, pc);
-          }
-        } else {
-          return do_fault(vm, DECK_FAULT_ILLEGAL_INSTRUCTION, pc, pc);
-        }
-        if (rd) vm->x[rd] = result;
-        vm->pc = next_pc;
-        break;
-      }
-      case 0x0F:  // FENCE and FENCE.I
-        if (funct3 == 0 || funct3 == 1) {
-          if (rd != 0 || rs1 != 0) return do_fault(vm, DECK_FAULT_FENCE, pc, pc);
-          vm->pc = next_pc;
-        } else {
-          return do_fault(vm, DECK_FAULT_FENCE, pc, pc);
+      case DECK_KEY(0x23, 1):  // SH
+        addr = a + imm_s(insn);
+      slow_store:
+        if (!raw_write(vm, addr, 1u << ((insn >> 12) & 7u), x[(insn >> 20) & 0x1Fu])) {
+          DECK_FAULT(DECK_FAULT_STORE_ACCESS, addr);
         }
         break;
-      case 0x73:  // SYSTEM
-        if (funct3 == 0 && insn == 0x00000073u) {
+
+      // BRANCH
+      case DECK_KEY(0x63, 0): if (a == x[(insn >> 20) & 0x1Fu]) goto branch; break;
+      case DECK_KEY(0x63, 1): if (a != x[(insn >> 20) & 0x1Fu]) goto branch; break;
+      case DECK_KEY(0x63, 4): if (s32(a) < s32(x[(insn >> 20) & 0x1Fu])) goto branch; break;
+      case DECK_KEY(0x63, 5): if (s32(a) >= s32(x[(insn >> 20) & 0x1Fu])) goto branch; break;
+      case DECK_KEY(0x63, 6): if (a < x[(insn >> 20) & 0x1Fu]) goto branch; break;
+      case DECK_KEY(0x63, 7): if (a >= x[(insn >> 20) & 0x1Fu]) goto branch; break;
+      branch:
+        target = pc + imm_b(insn);
+        if (target & 3u) DECK_FAULT(DECK_FAULT_MISALIGNED_PC, target);
+        pc = target;
+        continue;
+
+      // OP and the M extension
+#define DECK_OP(funct3, plain, multiply)                        \
+  case DECK_KEY(0x33, funct3):                                  \
+    b = x[(insn >> 20) & 0x1Fu];                                \
+    if ((insn >> 25) == 0x00) {                                 \
+      value = (plain);                                          \
+    } else if ((insn >> 25) == 0x01) {                          \
+      value = (multiply);                                       \
+    } else {                                                    \
+      goto illegal;                                             \
+    }                                                           \
+    DECK_SET(value);                                            \
+    break
+      case DECK_KEY(0x33, 0):  // ADD, SUB, MUL
+        b = x[(insn >> 20) & 0x1Fu];
+        switch (insn >> 25) {
+          case 0x00: DECK_SET(a + b); break;
+          case 0x20: DECK_SET(a - b); break;
+          case 0x01: DECK_SET(a * b); break;
+          default: goto illegal;
+        }
+        break;
+      case DECK_KEY(0x33, 5):  // SRL, SRA, DIVU
+        b = x[(insn >> 20) & 0x1Fu];
+        switch (insn >> 25) {
+          case 0x00: DECK_SET(a >> (b & 31u)); break;
+          case 0x20: DECK_SET((uint32_t)(s32(a) >> (b & 31u))); break;
+          case 0x01: DECK_SET(b == 0 ? 0xFFFFFFFFu : a / b); break;
+          default: goto illegal;
+        }
+        break;
+      // SLL and MULH, SLT and MULHSU, SLTU and MULHU, XOR and DIV, OR and REM, AND and REMU
+      DECK_OP(1, a << (b & 31u), (uint32_t)((uint64_t)((int64_t)s32(a) * (int64_t)s32(b)) >> 32));
+      DECK_OP(2, s32(a) < s32(b) ? 1u : 0u, (uint32_t)(((uint64_t)(int64_t)s32(a) * (uint64_t)b) >> 32));
+      DECK_OP(3, a < b ? 1u : 0u, (uint32_t)(((uint64_t)a * (uint64_t)b) >> 32));
+      DECK_OP(4, a ^ b,
+              b == 0                                 ? 0xFFFFFFFFu
+              : a == 0x80000000u && b == 0xFFFFFFFFu ? 0x80000000u
+                                                     : (uint32_t)(s32(a) / s32(b)));
+      DECK_OP(6, a | b,
+              b == 0                                 ? a
+              : a == 0x80000000u && b == 0xFFFFFFFFu ? 0u
+                                                     : (uint32_t)(s32(a) % s32(b)));
+      DECK_OP(7, a & b, b == 0 ? a : a % b);
+#undef DECK_OP
+
+      case DECK_ANY(0x37): DECK_SET(insn & 0xFFFFF000u); break;         // LUI
+      case DECK_ANY(0x17): DECK_SET(pc + (insn & 0xFFFFF000u)); break;  // AUIPC
+      case DECK_ANY(0x6F):                                              // JAL
+        target = pc + imm_j(insn);
+        if (target & 3u) DECK_FAULT(DECK_FAULT_MISALIGNED_PC, target);
+        DECK_SET(pc + 4);
+        pc = target;
+        continue;
+      case DECK_KEY(0x67, 0):  // JALR
+        target = (a + imm_i(insn)) & ~1u;
+        if (target & 3u) DECK_FAULT(DECK_FAULT_MISALIGNED_PC, target);
+        DECK_SET(pc + 4);
+        pc = target;
+        continue;
+      case DECK_ANY(0x0F):  // FENCE and FENCE.I
+        if (((insn >> 12) & 7u) > 1 || rd != 0 || ((insn >> 15) & 0x1Fu) != 0) DECK_FAULT(DECK_FAULT_FENCE, pc);
+        break;
+      case DECK_KEY(0x73, 0):  // SYSTEM
+        if (insn == 0x00000073u) {
           vm->ecall_pc = pc;
-          vm->pc = next_pc;
+          vm->pc = pc + 4;
           return DECK_RUN_ECALL;
         }
-        if (funct3 == 0 && insn == 0x00100073u) return do_fault(vm, DECK_FAULT_EBREAK, pc, pc);
-        return do_fault(vm, DECK_FAULT_ILLEGAL_INSTRUCTION, pc, pc);
+        if (insn == 0x00100073u) DECK_FAULT(DECK_FAULT_EBREAK, pc);
+        goto illegal;
       default:
-        return do_fault(vm, DECK_FAULT_ILLEGAL_INSTRUCTION, pc, pc);
+      illegal:
+        DECK_FAULT(DECK_FAULT_ILLEGAL_INSTRUCTION, pc);
+#undef DECK_ANY
+#undef DECK_KEY
     }
+    pc += 4;
   }
+  vm->pc = pc;
   return DECK_RUN_BUDGET;
+#undef DECK_FAULT
+#undef DECK_SET
 }
 
 const char* deck_vm_fault_string(int fault) {

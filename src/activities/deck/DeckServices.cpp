@@ -596,6 +596,11 @@ int32_t DeckServices::call_bitmap(int32_t x, int32_t y, int32_t w, int32_t h, ui
     destH = rh;
   }
   const uint8_t* data = vm.mem + data_addr;
+  if ((rotation & 3u) == 0) {
+    draw_upright_bitmap(data, static_cast<int>(rowBytes), static_cast<int>(bw), static_cast<int>(bh), destX, destY,
+                        destW, destH, format == DSN_BITMAP_MASK, color);
+    return 0;
+  }
   for (int dy = 0; dy < destH; ++dy) {
     int32_t sy = 0;
     switch (rotation & 3u) {
@@ -635,6 +640,59 @@ int32_t DeckServices::call_bitmap(int32_t x, int32_t y, int32_t w, int32_t h, ui
     }
   }
   return 0;
+}
+
+// Draws each run of ink as one rectangle, over all the rows that show the same
+// row of the picture.
+void DeckServices::draw_upright_bitmap(const uint8_t* data, int rowBytes, int bw, int bh, int destX, int destY,
+                                       int destW, int destH, bool inverted, uint32_t color) {
+  const auto ink = [&](int x, int y, int w, int h) {
+    switch (color) {
+      case DSN_COLOR_WHITE: renderer.fillRect(x, y, w, h, false); break;
+      case DSN_COLOR_LIGHT_GRAY:
+        renderer.fillRectDither(x, y, w, h, Color::LightGray, GfxRenderer::DitherMode::Replace);
+        break;
+      case DSN_COLOR_DARK_GRAY:
+        renderer.fillRectDither(x, y, w, h, Color::DarkGray, GfxRenderer::DitherMode::Replace);
+        break;
+      default:
+        if (w == 1 && h == 1) {
+          renderer.drawPixel(x, y, true);
+        } else {
+          renderer.fillRect(x, y, w, h, true);
+        }
+        break;
+    }
+  };
+  const uint8_t blank = inverted ? 0xFF : 0x00;
+  const bool sameWidth = bw == destW;
+  for (int dy = 0; dy < destH;) {
+    const int sy = static_cast<int>(static_cast<int64_t>(dy) * bh / destH);
+    int rows = 1;
+    while (dy + rows < destH && static_cast<int64_t>(dy + rows) * bh / destH == sy) ++rows;
+    const uint8_t* row = data + static_cast<size_t>(sy) * rowBytes;
+    int sx = 0;
+    int part = 0;  // dx * bw = sx * destW + part
+    int runStart = -1;
+    for (int dx = 0; dx < destW; ++dx) {
+      if (sameWidth && (dx & 7) == 0 && row[dx >> 3] == blank) {
+        if (runStart >= 0) ink(destX + runStart, destY + dy, dx - runStart, rows);
+        runStart = -1;
+        dx += 7;
+        sx += 8;
+        continue;
+      }
+      const bool set = (((row[sx >> 3] >> (7 - (sx & 7))) & 1) != 0) != inverted;
+      if (set && runStart < 0) runStart = dx;
+      if (!set && runStart >= 0) {
+        ink(destX + runStart, destY + dy, dx - runStart, rows);
+        runStart = -1;
+      }
+      for (part += bw; part >= destW; part -= destW) ++sx;
+    }
+    if (runStart >= 0) ink(destX + runStart, destY + dy, destW - runStart, rows);
+    dy += rows;
+  }
 }
 
 int32_t DeckServices::call_set_clip(int32_t x, int32_t y, int32_t w, int32_t h) {

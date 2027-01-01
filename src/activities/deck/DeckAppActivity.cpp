@@ -33,6 +33,8 @@ constexpr unsigned long DECK_CONFIRM_LONG_MS = 700;
 constexpr unsigned long DECK_MESSAGE_MS = 3000;
 // An app that waits this long has finished drawing.
 constexpr unsigned long DECK_SETTLED_MS = 1500;
+// How long an app runs before the firmware looks at the buttons again.
+constexpr unsigned long DECK_STRETCH_MS = 12;
 
 uint32_t packTap(uint32_t type, int x, int y) {
   const uint32_t ux = static_cast<uint32_t>(x < 0 ? 0 : (x > 4095 ? 4095 : x));
@@ -429,8 +431,23 @@ void DeckAppActivity::loop() {
   }
 
   RenderLock lock;
-  const DeckRunResult result = callWaiting ? waitingResult : deck_vm_run(&vm, DECK_VM_SLICE_INSTRUCTIONS);
+  DeckRunResult result = callWaiting ? waitingResult : deck_vm_run(&vm, DECK_VM_SLICE_INSTRUCTIONS);
   callWaiting = false;
+  // A pass of the firmware's loop reads the buttons, the finger and more, and a
+  // screen takes an app many calls: go on for a while before the next pass.
+  const unsigned long started = millis();
+  while (millis() - started < DECK_STRETCH_MS) {
+    if (result == DECK_RUN_ECALL) {
+      const uint32_t callNo = vm.x[17];
+      if (!DeckServices::leavesNothingToDo(callNo)) break;
+      uint32_t args[7];
+      for (int i = 0; i < 7; ++i) args[i] = vm.x[10 + i];
+      vm.x[10] = static_cast<uint32_t>(services->dispatch(callNo, args));
+    } else if (result != DECK_RUN_BUDGET) {
+      break;
+    }
+    result = deck_vm_run(&vm, DECK_VM_SLICE_INSTRUCTIONS);
+  }
   if (result == DECK_RUN_BUDGET) {
     restoreClip();
     return;

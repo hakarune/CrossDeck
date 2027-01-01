@@ -1127,14 +1127,16 @@ int main(int argc, char** argv) {
   if (const char* root = std::getenv("DECK_FS_ROOT")) services.fs_root = root;
   if (const char* root = std::getenv("DECK_NET_ROOT")) services.net_root = root;
 
-  // DECK_STATS=1 prints the work between two waits for input, in millions of
-  // instructions, when it is over a million: the reader's owner sits it out.
+  // DECK_STATS=1 prints the work between two waits for input, in thousands of
+  // instructions and in calls: the reader's owner sits it out.
   // So do the pages a paged app read from the card. It also prints the deepest
   // the stack was at any call, each time it gets deeper. With DECK_STACK, the
   // bytes an app has for its stack, that many are marked first and what is
   // touched between two calls counts too.
   const bool stats = env_u32("DECK_STATS", 0) != 0;
-  uint32_t slices = 0;
+  const uint32_t budget = stats ? 32u : DECK_VM_SLICE_INSTRUCTIONS;
+  uint64_t slices = 0;
+  uint32_t calls = 0;
   uint32_t page_reads = 0;
   uint32_t lowest = vm.x[2];
   const uint32_t top = lowest;
@@ -1149,7 +1151,7 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "stack: %u bytes\n", static_cast<unsigned>(top - lowest));
   };
   for (;;) {
-    const DeckRunResult result = deck_vm_run(&vm, DECK_VM_SLICE_INSTRUCTIONS);
+    const DeckRunResult result = deck_vm_run(&vm, budget);
     if (result == DECK_RUN_BUDGET) {
       ++slices;
       continue;
@@ -1164,6 +1166,7 @@ int main(int argc, char** argv) {
     uint32_t regs[7];
     for (int i = 0; i < 7; ++i) regs[i] = vm.x[10 + i];
     const uint32_t call_no = vm.x[17];
+    ++calls;
     if (stats && vm.x[2] < lowest) {
       lowest = vm.x[2];
       std::fprintf(stderr, "stack: %u bytes\n", static_cast<unsigned>(top - lowest));
@@ -1171,11 +1174,13 @@ int main(int argc, char** argv) {
     // wait_event and wait_event_timeout (spec 4).
     if (call_no == 1u || call_no == 1027u) {
       noteStack();
-      const uint32_t millions = (uint32_t)((uint64_t)slices * DECK_VM_SLICE_INSTRUCTIONS / 1000000u);
-      if (stats && millions > 0) std::fprintf(stderr, "work: %u million instructions\n", millions);
+      // A slice cut short by a call counts as half.
+      const uint64_t ran = slices * budget + calls * budget / 2;
+      if (stats) std::fprintf(stderr, "work: %u thousand instructions, %u calls\n", (unsigned)(ran / 1000u), calls);
       if (stats && vm.page_reads != page_reads) std::fprintf(stderr, "read: %u pages\n", vm.page_reads - page_reads);
       page_reads = vm.page_reads;
       slices = 0;
+      calls = 0;
     }
     const int32_t ret = deck_dispatch_call(call_no, regs, services);
     vm.x[10] = (uint32_t)ret;

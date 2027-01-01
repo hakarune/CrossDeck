@@ -275,6 +275,24 @@ bool downloadPackage(const std::string& url, const std::string& path, const uint
   return false;
 }
 
+// What the catalogs are compared with: an installed app without its texts, which
+// the list of every app has no memory to spare for.
+struct HaveApp {
+  std::string id;
+  std::string folder;  // empty when it is the id
+  std::string version;
+};
+
+std::vector<HaveApp> installedVersions() {
+  std::vector<HaveApp> installed;
+  visitInstalledApps([&installed](InstalledApp&& app) {
+    if (app.folder == app.id) app.folder.clear();
+    installed.push_back({std::move(app.id), std::move(app.folder), std::move(app.version)});
+    return true;
+  });
+  return installed;
+}
+
 // Fetches a catalog's icons unless the card has these already. Without them the
 // apps are listed all the same, so nothing here is an error for the reader.
 void refreshIcons(const std::string& url, const Catalog& info) {
@@ -354,8 +372,7 @@ bool findCachedApp(const std::string& url, const std::string& id, CatalogApp& ou
 bool collectBrowse(const std::vector<std::string>& urls, const std::string& onlyCatalogUrl, const Board& board,
                    std::vector<BrowseApp>& apps) {
   apps.clear();
-  std::vector<InstalledApp> installed;
-  loadInstalledApps(installed);
+  const std::vector<HaveApp> installed = installedVersions();
   bool complete = true;
   for (size_t i = 0; i < urls.size() && complete; ++i) {
     if (!onlyCatalogUrl.empty() && urls[i] != onlyCatalogUrl) continue;
@@ -377,7 +394,7 @@ bool collectBrowse(const std::vector<std::string>& urls, const std::string& only
       }
       item.compatible =
           isCompatible(app, board.touch, board.buttons, board.psram, RUNTIME_VERSION, item.incompatibleReason);
-      for (const InstalledApp& have : installed) {
+      for (const HaveApp& have : installed) {
         if (have.id != app.id && have.folder != app.id) continue;
         item.installed = true;
         item.updateAvailable = isNewerVersion(app.version, have.version);
@@ -399,8 +416,7 @@ bool collectBrowse(const std::vector<std::string>& urls, const std::string& only
 
 std::vector<UpdateApp> collectUpdates(const std::vector<std::string>& urls, const Board& board) {
   std::vector<UpdateApp> updates;
-  std::vector<InstalledApp> installed;
-  loadInstalledApps(installed);
+  const std::vector<HaveApp> installed = installedVersions();
   if (installed.empty()) return updates;
   // The first catalog that lists an app decides.
   std::vector<bool> seen(installed.size());
@@ -409,7 +425,7 @@ std::vector<UpdateApp> collectUpdates(const std::vector<std::string>& urls, cons
     if (!Storage.exists(path.c_str())) continue;
     const auto add = [&](CatalogApp&& app) {
       for (size_t i = 0; i < installed.size(); ++i) {
-        const InstalledApp& have = installed[i];
+        const HaveApp& have = installed[i];
         if (have.id != app.id && have.folder != app.id) continue;
         std::string reason;
         if (!seen[i] && isNewerVersion(app.version, have.version) &&

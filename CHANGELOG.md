@@ -3,6 +3,14 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
+## 1.16.0 (2027-01-01)
+
+- **Apps and games run faster, all of them.** The reader now needs half the work for each
+  step of an app, no longer stops between an app's small requests, and draws an app's
+  pictures a stretch at a time. Colouring and Jigsaw gain the most, with their updates in
+  the Store.
+- **The Store and the shelves need less memory** when many apps are installed.
+
 ## 1.15.1 (2026-12-31)
 
 - **Apps can save to folders that do not exist yet.** The reader makes the folder now.

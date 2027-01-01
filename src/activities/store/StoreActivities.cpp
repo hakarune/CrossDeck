@@ -1353,16 +1353,17 @@ void ShelfActivity::onEnter() {
 }
 
 void ShelfActivity::reload() {
-  std::vector<appstore::InstalledApp> all;
-  appstore::loadInstalledApps(all);
   const appstore::Board caps = boardCaps(mappedInput);
   apps_.clear();
-  for (const appstore::InstalledApp& app : all) {
-    if (!appstore::onShelf(app.tags, tag_)) continue;
+  // One at a time, so that only this shelf's apps are ever held.
+  appstore::visitInstalledApps([&](appstore::InstalledApp&& app) {
     std::string reason;
-    if (!appstore::isCompatible(app, caps.touch, caps.buttons, caps.psram, appstore::RUNTIME_VERSION, reason)) continue;
-    apps_.push_back(app);
-  }
+    if (appstore::onShelf(app.tags, tag_) &&
+        appstore::isCompatible(app, caps.touch, caps.buttons, caps.psram, appstore::RUNTIME_VERSION, reason)) {
+      apps_.push_back(std::move(app));
+    }
+    return true;
+  });
   std::sort(apps_.begin(), apps_.end(),
             [](const auto& a, const auto& b) { return appstore::titleBefore(a.title, b.title); });
   clearRows();

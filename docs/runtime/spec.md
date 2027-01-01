@@ -98,7 +98,9 @@ folder first).
 An interpreter on a microcontroller must not hold the CPU forever: the
 firmware's input task, display task and watchdog need it. The runtime runs the
 app in **slices** of a fixed instruction count (CrossDeck defines: 20,000) and
-returns to the firmware's loop between slices. Blocking calls (`wait_event`,
+returns to the firmware's loop between slices. From CrossDeck 1.16.0 the slices
+and the calls that are over when they return follow one another for about 12 ms
+before it does, as a pass of that loop costs more than most calls. Blocking calls (`wait_event`,
 the asynchronous calls in 3.4) park the app without using CPU at all.
 
 ### 1.6 Paged images

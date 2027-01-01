@@ -253,3 +253,26 @@ On the X4 a step in a menu or on Home takes about 400 ms, before and now.
 - **Typing** does not wait for the refresh: letters typed meanwhile show with the next one.
 - **Starting up** shows the logo with a cleaning refresh (1.3 s) that also clears what was
   on the screen. Home follows at about 3.8 s. Waking from sleep skips the logo.
+
+## 1.16.0: apps
+
+Apps are programs for the reader to follow, so each of their steps costs several of the
+chip's. Counted on a computer, in thousands of an app's own instructions, and timed in the
+emulator as an X4 Pro. The emulator is slower than the chip, so only the proportion says
+anything about a real reader, and none has been measured yet.
+
+| | Before | After | In the emulator |
+| --- | --- | --- | --- |
+| Colouring: fill a space | 5,000 to 8,000 | about 100 | 21 s, now 1.1 s with the refresh |
+| Jigsaw: cut the picture | 21,000 to 23,000 | 3,200 to 4,200 | |
+| Tic Tac Toe: the computer's first move | 16,300 | 170 | |
+| Artillery: the computer's shot | 7,000 | 1,700 | |
+| Ballerburg: a new field | 20,200 | 7,600 | |
+| Five Dice: the computer's turn | 6,600 | 2,500 | |
+
+- **Each instruction** takes about 37 of the chip's in place of about 75.
+- **Calls.** After every call an app made, the whole firmware took a turn. Now an app goes on
+  for 12 ms first, unless it waits for something.
+- **Arithmetic.** The apps' multiplying, dividing and fractions went through routines that
+  work a bit at a time. They now use the reader's own instructions, in every app built since.
+- **What is left is the panel**, as in the menus: about half a second for each refresh.
