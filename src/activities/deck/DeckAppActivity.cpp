@@ -412,18 +412,24 @@ void DeckAppActivity::loop() {
     // The render task holds the lock and the frame. The app may go on up to its
     // first call that needs either; a paged app needs the card to run at all.
     if (callWaiting || codeMem) return;
-    const DeckRunResult early = deck_vm_run(&vm, DECK_VM_SLICE_INSTRUCTIONS);
-    if (early == DECK_RUN_BUDGET) return;
-    if (early != DECK_RUN_FAULT && DeckServices::worksDuringRefresh(vm.x[17])) {
-      uint32_t args[7];
-      for (int i = 0; i < 7; ++i) args[i] = vm.x[10 + i];
-      vm.x[10] = static_cast<uint32_t>(services->dispatch(vm.x[17], args));
-      if (services->waitKind == DeckServices::WaitKind::Timeout) {
-        phase = Phase::WaitTimeout;
-      } else {
+    const unsigned long started = millis();
+    DeckRunResult early;
+    // On through touch(), so that one pass reads the finger, adds to the line and waits.
+    for (;;) {
+      early = deck_vm_run(&vm, DECK_VM_SLICE_INSTRUCTIONS);
+      if (early == DECK_RUN_ECALL && DeckServices::worksDuringRefresh(vm.x[17])) {
+        uint32_t args[7];
+        for (int i = 0; i < 7; ++i) args[i] = vm.x[10 + i];
+        vm.x[10] = static_cast<uint32_t>(services->dispatch(vm.x[17], args));
+        if (services->waitKind == DeckServices::WaitKind::Timeout) {
+          phase = Phase::WaitTimeout;
+          return;
+        }
         vm.x[10] |= DSN_TOUCH_BUSY;
+      } else if (early != DECK_RUN_BUDGET) {
+        break;
       }
-      return;
+      if (millis() - started >= DECK_STRETCH_MS) return;
     }
     callWaiting = true;
     waitingResult = early;

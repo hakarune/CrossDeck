@@ -20,6 +20,7 @@
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
 #include "util/PluginEvents.h"
 #endif
+#include "util/BookFolders.h"
 #include "util/BookLink.h"
 
 namespace fui = freeink::ui;
@@ -91,11 +92,12 @@ class EndCardPreviewActivity final : public Activity {
   void load() {
     bookmoments::EndingModel model;
     std::string path;
-    if (RECENT_BOOKS.getCount() > 0) {
-      const auto& book = RECENT_BOOKS.getBooks().front();
+    for (const auto& book : RECENT_BOOKS.getBooks()) {
+      if (!bookfolders::isBook(book.path)) continue;
       path = book.path;
       model.title = book.title;
       model.author = book.author;
+      break;
     }
     if (model.title.empty()) model.title = "CrossDeck";
     {

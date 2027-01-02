@@ -1,5 +1,6 @@
 #include "LibraryIndexing.h"
 
+#include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
 
@@ -10,6 +11,8 @@ bool libraryindex::openCurrent(library::LibraryIndexFile& index) {
          index.header().metadataEnabled == (SETTINGS.libraryUseMetadata != 0) &&
          index.bookFoldersOnly() == (SETTINGS.libraryAllFolders == 0);
 }
+
+bool libraryindex::bookFoldersOnly() { return SETTINGS.libraryAllFolders == 0 && Storage.exists("/Books"); }
 
 bool libraryindex::rebuild(library::BuildStats& stats) {
   return library::buildLibraryIndex("/", stats, SETTINGS.libraryUseMetadata != 0, SETTINGS.libraryAllFolders == 0,

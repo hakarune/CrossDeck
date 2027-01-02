@@ -59,6 +59,16 @@ TEST(LibraryBookFileTest, AcceptsBookFilesTheWalkLists) {
   EXPECT_TRUE(isLibraryBookFile("/Books/./book.epub"));
 }
 
+TEST(LibraryBookFileTest, BookFoldersAreThoseTheWalkReaches) {
+  for (const auto* path : {"/loose.epub", "loose.epub", "/Books/a.epub", "/books/Oz/a.epub", "/Read/a.epub",
+                           "/Shop/opds/a.epub"}) {
+    EXPECT_TRUE(isInBookFolders(path, "/Shop/opds")) << path;
+  }
+  for (const auto* path : {"/Read Later/article.epub", "/Notes/list.txt", "/Bookshelf/a.epub", "/Shop/a.epub"}) {
+    EXPECT_FALSE(isInBookFolders(path, "")) << path;
+  }
+}
+
 TEST(LibraryBookFileTest, RejectsOtherFilesAndHiddenNames) {
   EXPECT_FALSE(isLibraryBookFile(""));
   EXPECT_FALSE(isLibraryBookFile("/Books/book.pdf"));

@@ -12,6 +12,10 @@ namespace libraryindex {
 // Opens the index; false when it is missing, stale or built for other settings.
 bool openCurrent(library::LibraryIndexFile& index);
 
+// Whether the Library shows only the book folders: not when set to all folders,
+// nor on a card without a Books folder. Looks on the card.
+bool bookFoldersOnly();
+
 // Walks the card. The index must be closed, and nothing else may read the card.
 bool rebuild(library::BuildStats& stats);
 

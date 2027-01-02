@@ -3,6 +3,19 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
+## 1.16.2 (2027-01-01)
+
+- **Articles and text documents no longer end with an end card.** After the last page of
+  one from Read Later, or of a `.txt` or `.md` file, comes the plain list of what to read
+  next, without the Book Pass, its QR code, a saved picture or an app's card.
+- **The Library's Recent tab keeps to the book folders** unless Show Books From All
+  Folders is on. It put everything you had opened at the top, also Read Later articles.
+- **Drawing follows the finger better.** The reader looks at it more often while the screen
+  updates, so that quick lines are no longer cut short, and cleaning refreshes no longer
+  come in the middle of a line. Get Drawing 1.2.0 from the Store too.
+- **Two new apps in the Store:** Maps, street maps that need no internet, and Companion, a
+  small character whose mood follows how much you read.
+
 ## 1.16.1 (2027-01-01)
 
 - **The Preview of the end card shows the Book Pass with its barcode.** It always showed a
@@ -16,7 +29,7 @@ What changed in each version, newest first. The files are on the
 
 - **Apps and games run faster, all of them.** The reader now needs half the work for each
   step of an app, no longer stops between an app's small requests, and draws an app's
-  pictures a stretch at a time. Colouring and Jigsaw gain the most, with their updates in
+  pictures a stretch at a time. Coloring and Jigsaw gain the most, with their updates in
   the Store.
 - **The Store and the shelves need less memory** when many apps are installed.
 

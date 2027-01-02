@@ -1092,6 +1092,11 @@ bool emitIndex(const char* folderStagePath, WalkState& st, const uint16_t* order
 
 const char* libraryIndexPath() { return INDEX_PATH; }
 
+bool isInBookFolders(const std::string_view path, const std::string_view downloadFolder) {
+  if (normalizeLibraryRootAliases(path).find('/') == std::string_view::npos) return true;
+  return isBookFolder(rootFolderOf(path), rootFolderOf(downloadFolder));
+}
+
 bool isLibraryBookFile(const std::string_view path) {
   // Match the walk's exclusions in every path component. A lone "." names the folder itself.
   const std::string_view relativePath = normalizeLibraryRootAliases(path);

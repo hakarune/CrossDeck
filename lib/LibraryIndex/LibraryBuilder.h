@@ -90,4 +90,8 @@ void libraryFileChanged(std::string_view path);
 // system, or root-level generated file. Bare names are treated as root files.
 bool isLibraryBookFile(std::string_view path);
 
+// Whether a walk with `bookFoldersOnly` of a card that has a /Books folder
+// reaches `path`: in one of the book folders, or loose at the root.
+bool isInBookFolders(std::string_view path, std::string_view downloadFolder);
+
 }  // namespace library

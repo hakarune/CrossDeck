@@ -79,9 +79,9 @@ In the order they are meant to be built.
 5. **MOBI and AZW3 books**, without copy protection. In 1.9.0 ([guide](mobi.md)). To try:
    books bought or made in many places, and the time the first opening takes on a real
    X4.
-6. **Offline maps**, an app that shows a map pack made on a computer, as Encyclopedia
-   does with Wikipedia. The packs come from OpenStreetMap's data, not from its tile
-   servers, which do not allow offline downloads.
+6. **Offline maps.** Built: Maps, in the Store, and a page that makes the maps on a phone
+   or a computer. The data is OpenStreetMap's, from OpenFreeMap, which allows offline
+   downloads within limits the page keeps. To try: how fast it moves on a real reader.
 7. **Themes for the Bookshelf home screen**: Simple, Dark Wood and Light Wood. Built
    ([guide](home-screens.md#the-bookshelf-home)).
 

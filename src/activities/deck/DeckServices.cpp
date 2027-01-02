@@ -310,6 +310,12 @@ void DeckServices::updatePanel(bool full) {
     pagesUntilFullRefresh = refreshmode::pageFullRefreshInterval();
     return;
   }
+  if (followsTouch) {
+    // Each of these shows a bit more of a line under the finger: no page to count, and no time for a clean refresh.
+    // The app asks for one when the finger rests.
+    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+    return;
+  }
   const bool superMode = SETTINGS.refreshMode == CrossPointSettings::REFRESH_MODE_SUPER;
   const HalDisplay::RefreshMode mode =
       superMode ? HalDisplay::FAST_REFRESH : refreshmode::pageRefreshMode(pagesUntilFullRefresh);

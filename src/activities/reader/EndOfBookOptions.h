@@ -76,6 +76,7 @@ class EndOfBookOptions : private UiAppHost {
 
   GfxRenderer& renderer;
   endcards::Style style = endcards::Style::Pass;
+  bool isBook = true;  // an article or a text document gets the list, and no card
   endcards::Model model;
   std::string nextPath;
   // Where the card's buttons were last drawn; the loop task reads them once `drawn` is set.

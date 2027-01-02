@@ -24,6 +24,7 @@
 #include "components/ShelfViews.h"
 #include "components/UITheme.h"
 #include "shelf/ShelfSeries.h"
+#include "util/BookFolders.h"
 #include "util/BookLink.h"
 #include "util/ButtonNavigator.h"
 #include "util/NextBookFinder.h"
@@ -57,6 +58,8 @@ void EndOfBookOptions::addRow(std::string label, const Action action, std::strin
 void EndOfBookOptions::load(const std::string& bookPath, bookmoments::EndingModel ending, const std::string& isbn) {
   style = static_cast<endcards::Style>(SETTINGS.endCard);
   if (style >= endcards::Style::Count) style = endcards::Style::Pass;
+  isBook = bookfolders::isBook(bookPath);
+  if (!isBook) style = endcards::Style::List;
   model.book = std::move(ending);
   model.notes = model.book.highlights > 0;
   if (style == endcards::Style::Pass) {
@@ -146,7 +149,7 @@ std::string EndOfBookOptions::pictureFor(const bookmoments::EndingModel& book, c
 }
 
 void EndOfBookOptions::keepPicture() {
-  if (!SETTINGS.endCardSave) return;
+  if (!SETTINGS.endCardSave || !isBook) return;
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
   // The app's card is the one to keep; this one only stands behind it.
   const auto apps = pluginevents::endCardApps();
@@ -172,6 +175,7 @@ void EndOfBookOptions::savePicture(const endcards::Box& part, const endcards::Bo
 
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
 void EndOfBookOptions::askAboutNewCard() {
+  if (!isBook) return;
   auto& asked = SETTINGS.endCardsAsked;
   const auto apps = pluginevents::endCardApps();
   const auto known = [&asked](const uint32_t id) {

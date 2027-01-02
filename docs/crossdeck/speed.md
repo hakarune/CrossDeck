@@ -263,7 +263,7 @@ anything about a real reader, and none has been measured yet.
 
 | | Before | After | In the emulator |
 | --- | --- | --- | --- |
-| Colouring: fill a space | 5,000 to 8,000 | about 100 | 21 s, now 1.1 s with the refresh |
+| Coloring: fill a space | 5,000 to 8,000 | about 100 | 21 s, now 1.1 s with the refresh |
 | Jigsaw: cut the picture | 21,000 to 23,000 | 3,200 to 4,200 | |
 | Tic Tac Toe: the computer's first move | 16,300 | 170 | |
 | Artillery: the computer's shot | 7,000 | 1,700 | |

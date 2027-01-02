@@ -186,9 +186,12 @@ const RecentBook* LibraryListActivity::storeBook(const int entry) const {
 void LibraryListActivity::resolvePinned() {
   const auto& books = RECENT_BOOKS.getBooks();
   pinnedTotal = 0;
+  // An article or a document opened from another folder is not in the Library.
+  const bool bookFoldersOnly = libraryindex::bookFoldersOnly();
   const size_t count = std::min<size_t>(books.size(), RecentBooksStore::MAX_RECENT_BOOKS);
   for (size_t i = 0; i < count; i++) {
     if (!library::isLibraryBookFile(books[i].path)) continue;
+    if (bookFoldersOnly && !library::isInBookFolders(books[i].path, SETTINGS.opdsDownloadFolder)) continue;
     pinnedStoreIndices[pinnedTotal] = static_cast<uint8_t>(i);
     pinnedAscRows[pinnedTotal++] = 0xFFFF;
   }

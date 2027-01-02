@@ -112,7 +112,7 @@ Choose one in Settings, Display, Home Screen.
     <td align="center"><a href="solitaire.png"><img src="solitaire.png" width="195" alt="Solitaire"></a><br><sub>Solitaire</sub></td>
     <td align="center"><a href="sudoku.png"><img src="sudoku.png" width="195" alt="Sudoku"></a><br><sub>Sudoku</sub></td>
     <td align="center"><a href="minesweeper.png"><img src="minesweeper.png" width="195" alt="Minesweeper"></a><br><sub>Minesweeper</sub></td>
-    <td align="center"><a href="colouring.png"><img src="colouring.png" width="195" alt="Colouring"></a><br><sub>Colouring</sub></td>
+    <td align="center"><a href="colouring.png"><img src="colouring.png" width="195" alt="Coloring"></a><br><sub>Coloring</sub></td>
   </tr>
 </table>
 

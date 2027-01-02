@@ -40,6 +40,7 @@
 #include "settings/OpdsServerListActivity.h"
 #include "settings/SettingsListActivity.h"
 #include "util/BmpViewerActivity.h"
+#include "util/BookFolders.h"
 #include "util/FrontlightPanelActivity.h"
 #include "util/FullScreenMessageActivity.h"
 #if defined(CROSSDECK_RUNTIME) && CROSSDECK_RUNTIME
@@ -134,6 +135,7 @@ void ActivityManager::renderTaskLoop() {
 bool ActivityManager::openEndCardApp(ReaderActivity& reader) {
   if (SETTINGS.endCardApp[0] == '\0') return false;
   const std::string& book = reader.bookPathForEvents();
+  if (!bookfolders::isBook(book)) return false;
   for (const auto& offered : pluginevents::endCardApps()) {
     if (offered.name != SETTINGS.endCardApp) continue;
 #if !defined(BOARD_HAS_PSRAM)

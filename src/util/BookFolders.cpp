@@ -35,3 +35,10 @@ std::string bookfolders::opds() {
   const std::string opds = folderIn(books.c_str(), "opds");
   return books + "/" + (opds.empty() ? "opds" : opds);
 }
+
+bool bookfolders::isBook(const std::string& path) {
+  if (FsHelpers::hasTxtExtension(path) || FsHelpers::hasMarkdownExtension(path)) return false;
+  constexpr char ARTICLES[] = "/Read Later/";
+  constexpr size_t LENGTH = sizeof(ARTICLES) - 1;
+  return path.size() < LENGTH || !FsHelpers::equalsIgnoreAsciiCase(path.substr(0, LENGTH), ARTICLES);
+}

@@ -164,7 +164,7 @@ It lists the books in your `Books` folder, in `Read`, in the folder for [OPDS do
 
 Its three tabs provide different views. An arrow beside the active tab shows the sort direction:
 
-- **Recent** shows the books you opened most recently (up to ten) at the top, followed by the rest of the library ordered by when each file arrived on the card. Down shows the newest first; up shows the oldest files first, without the opened books on top. With **Hide New Files in Recent** turned on, the tab lists only the books you opened: down shows the most recently opened first, and up shows the least recently opened first. The setting applies only while no search is active; search results include books you have not opened.
+- **Recent** shows the books you opened most recently (up to ten) at the top, those in the folders above only, followed by the rest of the library ordered by when each file arrived on the card. Down shows the newest first; up shows the oldest files first, without the opened books on top. With **Hide New Files in Recent** turned on, the tab lists only the books you opened: down shows the most recently opened first, and up shows the least recently opened first. The setting applies only while no search is active; search results include books you have not opened.
 - **Title** groups books by the first letter of the title. Up sorts A-Z and down sorts Z-A. Titles beginning with numbers or punctuation appear under `#`; letters from non-English scripts, including Hebrew, have their own groups.
 - **Author** groups books by author. Up sorts A-Z and down sorts Z-A.
 
@@ -828,7 +828,7 @@ When you open an EPUB you have not read for three days or more, a page reminds y
 
 ### The End of a Book
 
-After the last page you get an end card. Choose it in **Settings → Reader → End Card**:
+After the last page of a book you get an end card. Articles in the `Read Later` folder and `.txt` and `.md` files get a plain list of what to read next instead. Choose the card in **Settings → Reader → End Card**:
 
 - **Book Pass** (default): the cover, when you started and finished, how long you read and over how many days, your highlights, and a medal if you just earned one. Scan its QR code with a phone to see the book online, for reviews and its series.
 - **Large Cover**: the same, with the cover as large as it can be.
