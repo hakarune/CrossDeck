@@ -9,11 +9,11 @@ free one over Wi-Fi, prepares it, and brings you back to your page. The same lis
 under **Settings → Reader → Get Dictionaries**, where an installed dictionary can also
 be deleted.
 
-| Dictionary | Language | Size | Licence |
+| Dictionary | Language | Size | License |
 |---|---|---|---|
 | [Open English WordNet](https://en-word.net/) 2026 | English, 136,000 words | 23 MB | CC BY 4.0, from Princeton WordNet |
 
-It is saved to `/dictionaries/Open English WordNet/`, with its licence, and works
+It is saved to `/dictionaries/Open English WordNet/`, with its license, and works
 offline from then on. For another language, or a dictionary of your own, read on.
 
 ## Supported Format

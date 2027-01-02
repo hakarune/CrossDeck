@@ -24,12 +24,15 @@ struct Session {
   uint32_t seconds = 0;
   uint16_t fromBp = 0;  // book progress, 0..10000
   uint16_t toBp = 0;
-  uint32_t book = 0;  // bookId()
+  uint32_t book = 0;     // bookId()
+  bool article = false;  // isArticle(): its time counts, but it is never a finished book
 };
 
 // The book's file name, hashed: a finished book moved to another folder is
 // still the same book.
 uint32_t bookId(const char* path);
+// Whether a file is in /Read Later, where the Read Later app puts what it saves.
+bool isArticle(const char* path);
 int32_t dayOf(int64_t unixTime, int32_t zoneMinutes);
 void dateOf(int32_t day, int& year, int& month, int& dayOfMonth);
 

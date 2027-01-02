@@ -228,8 +228,8 @@ The panel's own refresh is most of what is left: about 485 ms of a turn on the X
 - **Pictures** of the next page are decoded into the picture cache after a turn.
 - **Turning, X4 Pro.** The panel's memory is put back to the black and white page only
   when something other than a page of text comes next.
-- **Turning, X4.** Part of the grey picture is drawn while the first refresh runs, and
-  greys are skipped when another turn is already waiting.
+- **Turning, X4.** Part of the gray picture is drawn while the first refresh runs, and
+  grays are skipped when another turn is already waiting.
 
 ## After 1.9.0: typing, menus and Home
 

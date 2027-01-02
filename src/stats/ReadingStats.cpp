@@ -32,6 +32,14 @@ uint32_t bookId(const char* path) {
   return hash == 0 ? 1 : hash;
 }
 
+bool isArticle(const char* path) {
+  for (const char* folder = "/read later/"; *folder; ++folder, ++path) {
+    const char c = *path >= 'A' && *path <= 'Z' ? static_cast<char>(*path + 32) : *path;
+    if (c != *folder) return false;
+  }
+  return true;
+}
+
 int32_t dayOf(const int64_t unixTime, const int32_t zoneMinutes) {
   return floorDiv(unixTime + static_cast<int64_t>(zoneMinutes) * 60, SECONDS_PER_DAY);
 }
@@ -128,7 +136,7 @@ void ReadingStats::add(const Session& session) {
     book.seconds += session.seconds;
     book.gainedBp += gained;
   }
-  if (session.toBp >= FINISHED_BP) finish(book, day);
+  if (session.toBp >= FINISHED_BP && !session.article) finish(book, day);
 }
 
 void ReadingStats::finish(const Book& book, const int32_t day) {

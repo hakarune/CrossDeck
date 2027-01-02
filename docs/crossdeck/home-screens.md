@@ -81,7 +81,8 @@ Everything comes from the reading log CrossPoint already keeps
 (`/.crosspoint/reading_sessions.jsonl`), so reading from before this version
 counts. New medals show up on return to Home, never while reading.
 
-- A book is finished when reading reaches 99% of it.
+- A book is finished when reading reaches 99% of it. An article in the `Read Later`
+  folder is not a book: only its reading time counts.
 - A day counts for the row from one minute of reading. Today does not break the
   row until it is over.
 - The time left appears once enough of the book was read to know the pace.

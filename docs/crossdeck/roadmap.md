@@ -33,6 +33,8 @@ is finished is in the [changelog](../../CHANGELOG.md).
 - The [tests on a reader](device-tests.md), on the X4 and X3 above all.
 - Measure stock firmware against CrossDeck on the same reader, as
   [speed.md](speed.md) describes. The table there is still empty.
+- CrossPoint's newest changes, one by one. Among them is its support for the Metalio
+  E-Ink 4 Plus, merged on 2026-12-27.
 - The [known issues](status.md#known-issues).
 
 ## Planned: your own sync
@@ -75,13 +77,15 @@ In the order they are meant to be built.
 4. **A Read Later app.** Built: wallabag and Readeck on your own server, or Readwise
    Reader with your own key. Articles are saved as books, so they have your fonts,
    highlights and notes. When the server cannot make a book, the app makes it from the
-   article's words. To try: the real services.
+   article's words. Works with a real wallabag server. To try: Readeck and Readwise Reader.
 5. **MOBI and AZW3 books**, without copy protection. In 1.9.0 ([guide](mobi.md)). To try:
    books bought or made in many places, and the time the first opening takes on a real
    X4.
 6. **Offline maps.** Built: Maps, in the Store, and a page that makes the maps on a phone
    or a computer. The data is OpenStreetMap's, from OpenFreeMap, which allows offline
-   downloads within limits the page keeps. To try: how fast it moves on a real reader.
+   downloads within limits the page keeps, or from a `.map` file of Mapsforge, which each
+   country and state has. Pins and routes come from `.kmz` and `.kml` files. To try: how
+   fast it moves on a real reader.
 7. **Themes for the Bookshelf home screen**: Simple, Dark Wood and Light Wood. Built
    ([guide](home-screens.md#the-bookshelf-home)).
 

@@ -218,3 +218,23 @@ TEST_F(ReadingStatsStoreTest, LibraryMedalsForBooksFinishedBefore) {
   Storage.files.erase(shelf::ROWS_PATH);
   EXPECT_TRUE(load().stats->earned(MedalKind::WholeSeries));
 }
+
+TEST_F(ReadingStatsStoreTest, ArticlesAreNotFinishedBooks) {
+  log() += line(1, 3600, 0, 10000, "a");
+  std::string article = line(2, 3600, 0, 10000, "b");
+  article.replace(article.find("/Books/"), 7, "/Read Later/");
+  log() += article;
+  EXPECT_EQ(load().stats->finishedBooks(), 1u);
+  EXPECT_EQ(load().stats->totalSeconds(), 7200u);
+
+  // Stats saved under the first rules are counted again, once, and keep their medals.
+  std::string& state = Storage.files[STATE];
+  state[4] = 1;
+  log().clear();
+  log() += article;
+  EXPECT_EQ(load().stats->finishedBooks(), 0u);
+  EXPECT_TRUE(load().stats->earned(MedalKind::Books));
+  const int writes = Storage.writes;
+  load();
+  EXPECT_EQ(Storage.writes, writes);
+}

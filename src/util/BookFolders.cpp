@@ -4,6 +4,7 @@
 #include <HalStorage.h>
 
 #include "CrossPointSettings.h"
+#include "stats/ReadingStats.h"
 
 namespace {
 // The folder `name` in `parent`, whatever its capitals. The Library and the books' caches go by the name on the card.
@@ -38,7 +39,5 @@ std::string bookfolders::opds() {
 
 bool bookfolders::isBook(const std::string& path) {
   if (FsHelpers::hasTxtExtension(path) || FsHelpers::hasMarkdownExtension(path)) return false;
-  constexpr char ARTICLES[] = "/Read Later/";
-  constexpr size_t LENGTH = sizeof(ARTICLES) - 1;
-  return path.size() < LENGTH || !FsHelpers::equalsIgnoreAsciiCase(path.substr(0, LENGTH), ARTICLES);
+  return !readingstats::isArticle(path.c_str());
 }

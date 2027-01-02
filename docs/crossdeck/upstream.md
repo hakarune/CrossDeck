@@ -156,7 +156,7 @@ No feature of CrossPoint's is removed.
 | `docs/README.md`, `docs/crossdeck/`, `docs/runtime/`, `CONTRIBUTING.md`, `CHANGELOG.md` | documents |
 | `docs/crosspoint/` | CrossPoint's README, scope, roadmap, governance and comparison, moved here; only their links differ |
 | `docs/images/logo/`, `docs/screenshots/` | the logo and the pictures of every screen |
-| `licenses/CrossPoint-MIT.txt` | CrossPoint's licence |
+| `licenses/CrossPoint-MIT.txt` | CrossPoint's license |
 | `scripts/check_upstream.py` | checks this page |
 
 ## Fixes taken one by one
@@ -177,7 +177,7 @@ Left out: `8a55ff86` and `a61c79d9` (the Metalio E-Ink 4 Plus, for later) and
 
 ## Merging from CrossPoint
 
-Since CrossPoint's commit `a7821a29`, `develop` contains Dessen, which has no licence.
+Since CrossPoint's commit `a7821a29`, `develop` contains Dessen, which has no license.
 It may be read ([clean-room.md](clean-room.md)), but **do not merge `develop`**, or
 anything else that comes after that commit. Take what a reader gains from, one commit at
 a time:

@@ -130,7 +130,7 @@ features are at the top. What is known to be wrong is in [status.md](status.md).
   - `dice`: Confirm, tap, Up/Down, Left/Right send events; Back exits; check
     number changes and redraw.
   - `lights`: 5x5 grid; Up/Down/Left/Right move cursor, Confirm toggles a
-    cell (and neighbours), a tap on a cell toggles it, Back exits. Check the
+    cell (and neighbors), a tap on a cell toggles it, Back exits. Check the
     safe area clears the bezel on the X4 Pro and hints appear on the X4.
   - Hold Back for 1 second in any app: it must exit immediately even if the
     app never reads events.
@@ -186,7 +186,7 @@ features are at the top. What is known to be wrong is in [status.md](status.md).
   - Hold front Left + Right for 0.7 s on Home, Settings and inside a book: the
     mode cycles and the notice appears; release both before pressing anything
     else; confirm the setting persists across a reboot.
-  - Super: turns are fast, text has no anti-aliased grey; force refresh
+  - Super: turns are fast, text has no anti-aliased gray; force refresh
     (power-button Refresh action or control center tile) still gives a clean
     refresh.
   - Fast: clean refresh lands every 20 page turns; text anti-aliasing stays on.
@@ -205,7 +205,7 @@ features are at the top. What is known to be wrong is in [status.md](status.md).
   shows its apps, try the tabs and the page bar, and install one. Check an update when
   a newer catalog version is present, update all, and remove an app (confirm
   its folder is gone). Without Wi-Fi, cached catalogs still Browse. Check a
-  catalog entry requiring `touch` is greyed on the X4 with the reason; an
+  catalog entry requiring `touch` is grayed on the X4 with the reason; an
   entry with a wrong SHA-256 is rejected and its temp file removed; a zip with
   `../` in a member path is rejected. On the web Store tab, upload a package
   zip and verify it appears in Installed and on its shelf, and not under Plugins. Check the

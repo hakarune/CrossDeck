@@ -3,6 +3,18 @@
 What changed in each version, newest first. The files are on the
 [releases page](https://github.com/hakarune/CrossDeck/releases).
 
+## 1.16.3 (2027-01-01)
+
+- **Finished articles are not finished books.** What you read in the `Read Later` folder
+  still counts as reading time, days in a row and hours, but no longer as a book in Stats,
+  the Book Pass and the medals for books. Your log is counted again once, so these numbers
+  may go down. Medals you have stay.
+- **Maps opens more, with Maps 1.1.0 in the Store.** The
+  [page that makes maps](https://hakarune.github.io/CrossDeck-apps/maps/) now reads the
+  `.map` files of Mapsforge, such as a whole state, and adds the pins, routes and areas of
+  `.kmz` and `.kml` files.
+- **American spelling** in every app and in these pages.
+
 ## 1.16.2 (2027-01-01)
 
 - **Articles and text documents no longer end with an end card.** After the last page of

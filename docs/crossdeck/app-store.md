@@ -60,7 +60,7 @@ Pages, any web server, or a file on the card.
 | `apps[].sha256` | yes | the package's SHA-256, in hex. A download that does not match is deleted and reported |
 | `apps[].size` | yes | the package's size in bytes, checked before and after download |
 | `apps[].mirror` | no | the same package at a second address, tried when `url` fails. The size and SHA-256 apply to both |
-| `apps[].tags`, `requires`, `min_runtime` | no | as in the manifest; apps the board cannot run are shown greyed with the reason |
+| `apps[].tags`, `requires`, `min_runtime` | no | as in the manifest; apps the board cannot run are shown grayed with the reason |
 | the rest | no | the detail page |
 
 ## Icons
@@ -171,7 +171,7 @@ well, listing only entries that contain an `app.bin`.
 - **Browse Apps.** Opening it reads every catalog link again, joining Wi-Fi if a
   link needs it, and lists all their apps together. Leave the Wi-Fi screen with
   Back to see what was read last time; so does a catalog that cannot be reached.
-  Incompatible entries are greyed with the reason (touch, buttons, PSRAM,
+  Incompatible entries are grayed with the reason (touch, buttons, PSRAM,
   minimum runtime, or an unknown requirement). A touch screen satisfies
   `buttons` too. Choosing an app opens a popup with its version,
   size and description, and Cancel and Install. Only Install (or Update, for an

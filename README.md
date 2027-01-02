@@ -27,9 +27,9 @@ it, and runs 69 free apps and games that you add from a store on the reader.
   </tr>
 </table>
 
-<p align="center"><a href="docs/screenshots/README.md"><b>More screenshots: every screen, 59 pictures</b></a></p>
+<p align="center"><a href="docs/screenshots/README.md"><b>More screenshots: every screen, 63 pictures</b></a></p>
 
-**Version 1.16.2.** CrossDeck works on a real Xteink X4 Pro with no issues, and so do
+**Version 1.16.3.** CrossDeck works on a real Xteink X4 Pro with no issues, and so do
 the apps and games it installs. What is still to be tried on the X4
 and X3, and the known issues, are in [the status page](docs/crossdeck/status.md).
 
@@ -167,6 +167,15 @@ on its own first screen. Icons or a list is one tap at the top of each shelf.
   </tr>
 </table>
 
+<table align="center">
+  <tr>
+    <td align="center"><a href="docs/screenshots/maps.png"><img src="docs/screenshots/maps.png" width="195" alt="A street map with names of streets and places"></a><br><sub>Maps, with no internet</sub></td>
+    <td align="center"><a href="docs/screenshots/companion.png"><img src="docs/screenshots/companion.png" width="195" alt="A fox made of squares, with today's reading below it"></a><br><sub>Companion</sub></td>
+    <td align="center"><a href="docs/screenshots/jigsaw.png"><img src="docs/screenshots/jigsaw.png" width="195" alt="A jigsaw puzzle of a rocket, two pieces placed"></a><br><sub>Jigsaw</sub></td>
+    <td align="center"><a href="docs/screenshots/drawing.png"><img src="docs/screenshots/drawing.png" width="195" alt="A house, a tree and the sun, drawn by finger"></a><br><sub>Drawing</sub></td>
+  </tr>
+</table>
+
 See [how each app works](https://hakarune.github.io/CrossDeck-apps/guide.html),
 or [write your own](docs/runtime/writing-apps.md): apps run in a sandbox, and one
 file works on every supported reader.
@@ -226,7 +235,7 @@ The first install over the stock firmware is done over USB; see
 | | |
 | --- | --- |
 | **[User guide](USER_GUIDE.md)** | everything on the reader, from the first start to troubleshooting |
-| [Every screen](docs/screenshots/README.md) | 59 pictures |
+| [Every screen](docs/screenshots/README.md) | 63 pictures |
 | [Guide to the apps](https://hakarune.github.io/CrossDeck-apps/guide.html) | how every app works, and its folders on the card |
 | [Changelog](CHANGELOG.md) | what is new in each version |
 | [Writing apps](docs/runtime/writing-apps.md) | make your own, and [host a catalog](docs/crossdeck/app-store.md) |
@@ -256,7 +265,7 @@ at a time. How to do that, and the record of every file that differs, is in
 numbers its own releases (`[crossdeck] version` in `platformio.ini`), and the
 CrossPoint version it is based on is kept beside it.
 
-## Licence
+## License
 
 CrossDeck is distributed under the GNU General Public License, version 3 or
 later (GPL-3.0-or-later); see [LICENSE](LICENSE). Original CrossPoint Reader

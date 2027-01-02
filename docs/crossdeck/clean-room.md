@@ -1,7 +1,7 @@
 # The clean-room rule
 
 CrossDeck's app runtime is a new implementation of an interface that Free-Ink
-designed for Dessen. Dessen's code had no licence on 2026-12-20, so none of it
+designed for Dessen. Dessen's code had no license on 2026-12-20, so none of it
 may be copied, translated or paraphrased into this repository. The runtime is
 written from a specification instead, by someone who has not read that code.
 
@@ -11,10 +11,10 @@ The project's owner lifted the ban on looking. Dessen's documentation, its inter
 listing, its apps and CrossPoint's use of it may be read, to know what they do and to keep
 CrossDeck compatible.
 
-What did not change: Dessen's repository still has no licence, so **no code of it goes into
+What did not change: Dessen's repository still has no license, so **no code of it goes into
 CrossDeck**, not copied, not translated and not as a submodule. Anything here is still
 written from our own specification. `dessen-apps` and `dessen-cli` are under the MIT
-licence and may be used under its terms. Look at the licence of each plugin before using it.
+license and may be used under its terms. Look at the license of each plugin before using it.
 
 First comparison, the same day, with the interface on Dessen's `master`: all 59 of its calls
 are in CrossDeck's runtime with the same numbers, names and arguments, except `describe`,
@@ -70,9 +70,9 @@ The runtime was finished under the rules below, which are kept as the record of 
    date, what it built and the sources it read beyond this repository. That
    log is the record that the rule was kept.
 
-## If Dessen gets a licence
+## If Dessen gets a license
 
-If Free-Ink publishes Dessen under a licence compatible with CrossDeck's
+If Free-Ink publishes Dessen under a license compatible with CrossDeck's
 GPL-3.0-or-later distribution, the rule no longer matters for what comes
 after: CrossDeck may compare the two runtimes and use whichever is better, or
-Dessen itself. Record the change here with the date and the licence.
+Dessen itself. Record the change here with the date and the license.

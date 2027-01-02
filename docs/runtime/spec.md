@@ -8,8 +8,8 @@ works from this file and from the public RISC-V specification only (see
 [background](#background)) should run on CrossDeck unchanged, and a CrossDeck
 app that uses only the calls in this file should run on Dessen. Where this file
 says **CrossDeck defines**, Dessen's public documentation did not settle the
-detail, so the behaviour here is our own choice. Check those points against
-Dessen once it publishes them under a licence, and change ours to match where
+detail, so the behavior here is our own choice. Check those points against
+Dessen once it publishes them under a license, and change ours to match where
 it costs nothing.
 
 ## 1. What an app is
@@ -171,7 +171,7 @@ Everything an app passes is untrusted:
   with the length checked for overflow before it is added to the address. A
   range that fails returns `DSN_ERR_INVALID` (or, for drawing calls, draws
   nothing);
-- every enum value (colour, font, alignment) outside its range returns
+- every enum value (color, font, alignment) outside its range returns
   `DSN_ERR_INVALID`;
 - coordinates are clipped, never trusted (section 5).
 
@@ -280,7 +280,7 @@ with calls Dessen adds later.
 | 19 | `stroke(i16 x, i16 y, i16 w, i16 h, u8 color, u8 width, u8 radius, u8 corners)` | nothing | an outlined rectangle; a width of 0 means 1 |
 | 20 | `line(i16 x0, i16 y0, i16 x1, i16 y1, u8 width, u8 color)` | nothing | a line, width 1 to 8 |
 | 21 | `triangle(i16 ax, i16 ay, i16 bx, i16 by, i16 cx, i16 cy, u8 color)` | nothing | a filled triangle |
-| 22 | `text_box(i16 x, i16 y, i16 w, i16 h, str s, u8 font, u8 align, u8 max_lines, u8 flags)` | `0` or `-1` | UTF-8 text wrapped into the box, centred vertically, at most `max_lines` lines with an ellipsis after the last. `-1` and nothing drawn when the box is shorter than one line of the font |
+| 22 | `text_box(i16 x, i16 y, i16 w, i16 h, str s, u8 font, u8 align, u8 max_lines, u8 flags)` | `0` or `-1` | UTF-8 text wrapped into the box, centered vertically, at most `max_lines` lines with an ellipsis after the last. `-1` and nothing drawn when the box is shorter than one line of the font |
 | 23 | `measure_text(str s, u8 font, u8 flags)` | `u32` | one line's width in the high 16 bits, height in the low 16 |
 | 24 | `line_height(u8 font)` | `i32` | the font's line height in pixels |
 | 25 | `bitmap(i16 x, i16 y, i16 w, i16 h, buf data, u16 bw, u16 bh, u8 format, u8 mode, u8 color, u8 rotation)` | `0` or `-1` | a 1-bit picture `bw` x `bh`, rows packed most significant bit first, padded to whole bytes, drawn into the box. Only ink pixels are drawn, in `color` |
@@ -293,12 +293,12 @@ Values:
 
 | | Values |
 | --- | --- |
-| `color` | 0 white, 1 black, 2 light grey, 3 dark grey, 4 scrim (`fill` only: light-grey ink over what is there; looks like light grey where the renderer cannot blend) |
+| `color` | 0 white, 1 black, 2 light gray, 3 dark gray, 4 scrim (`fill` only: light-gray ink over what is there; looks like light gray where the renderer cannot blend) |
 | `font` | 0 small, 1 body, 2 title: the firmware's own UI fonts |
-| `align` | 0 left, 1 centre, 2 right |
+| `align` | 0 left, 1 center, 2 right |
 | text `flags` | 1 bold, 2 inverted, 4 rotated 90 degrees clockwise, 8 rotated 90 degrees anticlockwise |
 | bitmap `format` | 0 mask (clear bits are ink, the firmware's icon format), 1 black and white (set bits are ink) |
-| bitmap `mode` | 0 centre the picture in the box at its own size, 1 stretch it to the box |
+| bitmap `mode` | 0 center the picture in the box at its own size, 1 stretch it to the box |
 | bitmap `rotation` | **CrossDeck defines:** 0, 1, 2, 3 quarter turns clockwise |
 
 ### 4.3 Capabilities
@@ -602,9 +602,9 @@ it was 23, too few for most ids.
 
 Dessen (github.com/Free-Ink/dessen, version 0.2.0) is Free-Ink's runtime for
 the same purpose, built for CrossPoint. On 2026-12-20 its repository had no
-licence, so its code cannot be copied into a firmware anyone else may use. This
+license, so its code cannot be copied into a firmware anyone else may use. This
 specification was written from Dessen's public documentation and interface
 listing by one person; the runtime is written from it by another who
-has not read Dessen's code. If Dessen gains a licence compatible with
+has not read Dessen's code. If Dessen gains a license compatible with
 CrossDeck's, the plan is to compare the two and consider using Dessen itself
 (see the roadmap).

@@ -228,7 +228,7 @@ struct HostServices {
     }
     if (line[0] == 'd' && line.size() > 1) {
       int x = 0, y = 0, used = 0;
-      for (const char* p = line.c_str(); std::sscanf(p + 1, "%d,%d%n", &x, &y, &used) == 2; p += used + 1) {
+      for (const char* p = line.c_str(); *p && std::sscanf(p + 1, "%d,%d%n", &x, &y, &used) == 2; p += used + 1) {
         drag.push_back(((uint32_t)x & 0xFFFu) << 8 | ((uint32_t)y & 0xFFFu) << 20);
       }
       return read_event(timeout_ms);

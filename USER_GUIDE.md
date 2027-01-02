@@ -137,7 +137,7 @@ From any of them you can reach **[Reading Mode](#4-reading-mode)** with the curr
 
 The **Bookshelf** has three tabs: **Recent**, **Home** with every book, and **Collections** with your favorites and collections of your own. Choose the Home tab again while it is open to arrange the shelves by author, series or folder, to jump to a letter, or to look for new books. Tap a book to take it off the shelf; hold it (or hold **Confirm**) for a menu. The first time, every book is opened once to learn its length and series, which can take a while on a full card.
 
-**Reading Stats** and **Achievements** open from the Reading home, and from **Tools** on the others. They count the reading you did before you chose that home, too. To count days, the reader needs to know the date: join Wi-Fi once.
+**Reading Stats** and **Achievements** open from the Reading home, and from **Tools** on the others. They count the reading you did before you chose that home, too. Articles in the `Read Later` folder count as reading time, not as finished books. To count days, the reader needs to know the date: join Wi-Fi once.
 
 More about all of this is in [Home screens, stats and medals](docs/crossdeck/home-screens.md).
 
@@ -395,7 +395,7 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
 - **Dictionary**: Select the StarDict dictionary used for word lookups while reading. *(Only shown when at least one dictionary folder exists under `/dictionaries/` on the SD card — see [docs/dictionary.md](docs/dictionary.md) for setup and usage.)*
 - **Get Dictionaries**: Download a free dictionary over Wi-Fi, or delete a downloaded one.
 
-- **Text Anti-Aliasing**: Whether to show smooth grey edges (anti-aliasing) on text in reading mode. Note this slows down page turns slightly.
+- **Text Anti-Aliasing**: Whether to show smooth gray edges (anti-aliasing) on text in reading mode. Note this slows down page turns slightly.
 
 - **Images**: How embedded images (JPG/PNG/GIF) in EPUB files are shown. GIFs render only the first frame; interlaced GIFs are not supported.
   - **Display** (default): images in gray levels. Pages with images take an extra grayscale refresh.
@@ -776,7 +776,7 @@ Apps and games are files on the SD card, not part of the firmware. The **Store**
 - **Installed Apps** lists what is on the card. **Remove App** deletes an app and its saves.
 - **Catalogs** are the lists of apps the store reads. [CrossDeck Apps](https://hakarune.github.io/CrossDeck-apps/) is there from the start; you can add others or remove it.
 
-Installed apps are on the **Games**, **Apps** and **Kids** shelves, as icons or as a list. An app that your reader cannot run is grey in the store, with the reason.
+Installed apps are on the **Games**, **Apps** and **Kids** shelves, as icons or as a list. An app that your reader cannot run is gray in the store, with the reason.
 
 In an app, touch works where it makes sense and the buttons always do. **Back** goes back, and holding it for a second leaves any app at once. On the X4 Pro a Bluetooth gamepad or keyboard works in games as well.
 

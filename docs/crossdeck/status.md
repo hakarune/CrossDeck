@@ -1,6 +1,6 @@
 # CrossDeck status
 
-Version 1.16.2, 2027-01-01. What changed in each version is in the
+Version 1.16.3, 2027-01-01. What changed in each version is in the
 [changelog](../../CHANGELOG.md).
 
 ## Where it stands
@@ -27,7 +27,7 @@ These have not been used on any real reader yet:
 | 1.7.0: more free memory for apps on the X4 and X3 | in an emulator, as an X4; not with real Wi-Fi |
 | 1.8.0: [the wood Bookshelf](home-screens.md#the-bookshelf-home) | in an emulator, as an X4 Pro and as an X4 |
 | 1.9.0: [MOBI and AZW3](mobi.md) | on a computer, and in an emulator as an X4 Pro and as an X4; the time it takes with a real card is not measured |
-| 1.10.0: typing with several fingers, and the shorter menu | the menu and fast typing in an emulator, as an X4 Pro and as an X4; two fingers at once only in a test on a computer |
+| 1.10.0: the shorter menu | in an emulator, as an X4 Pro and as an X4; the new typing is in use on a real X4 Pro |
 | 1.11.0: [JPG and PNG sleep pictures](wallpapers.md#pictures-that-work) and the [Weather widget](widgets.md#the-weather) | in an emulator, as an X4 Pro and as an X4, with pictures made for the test |
 | 1.12.0: [the Weather widget updating itself](widgets.md#the-weather) | in an emulator, as an X4 Pro and as an X4 |
 | 1.13.0: [widgets that grow, Reading Stats](widgets.md), the new Medals and Current Book widgets | in an emulator, as an X4 Pro |
@@ -40,6 +40,7 @@ These have not been used on any real reader yet:
 | 1.16.0: faster apps | all 69 apps on a computer; Coloring, Jigsaw and Kids Home in an emulator, as an X4 Pro; Coloring and Kids Home as an X3 too |
 | 1.16.1: the Preview of the Book Pass, and the End Cards app | in an emulator, as an X4 Pro; the app as an X4 too. Both codes of the Preview read by a barcode reader on a computer |
 | 1.16.2: end cards for books only, the Library's Recent tab, Drawing; Maps and Companion | in an emulator, as an X4 Pro; Maps and Companion as an X4 too |
+| 1.16.3: articles not counted as finished books | the count, in tests on a computer |
 | Gamepads, keyboards and remotes outside a book | which button does what, on a computer; not a real device |
 
 What to try, and how, is in [device-tests.md](device-tests.md).
@@ -79,7 +80,7 @@ What may come next is in the [roadmap](roadmap.md).
   the app's loop: Back, Home and the watchdog are polled, but the sleep timer
   and the refresh-mode shortcut wait until they finish.
 - Text flag 8 (rotate anticlockwise) draws clockwise; `line`, `triangle` and
-  `stroke` draw the greys as black.
+  `stroke` draw the grays as black.
 - A button press in a frame where an event is already queued is lost.
 - The key store keeps secrets in plain text, never checks `expires`, and no
   call reads a secret back yet.

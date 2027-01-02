@@ -1,7 +1,9 @@
 # Screenshots
 
-CrossDeck 1.15, running as an Xteink X4 Pro in an emulator; the pictures of apps, of the
-store while it installs and of a few other screens are from earlier versions. The books are real
+CrossDeck running as an Xteink X4 Pro in an emulator. The shelves, the store, the first
+settings screens and About are from 1.16.3, the others from 1.15 or earlier where nothing has
+changed since. Coloring, Jigsaw, Drawing and Maps are drawn by the apps' own test program on a
+computer. The map is from OpenFreeMap, © OpenMapTiles, data from OpenStreetMap. The books are real
 titles in the public domain with covers drawn for these pictures, and the reading
 stats are samples. Tap a picture to see it full size.
 
@@ -113,6 +115,15 @@ Choose one in Settings, Display, Home Screen.
     <td align="center"><a href="sudoku.png"><img src="sudoku.png" width="195" alt="Sudoku"></a><br><sub>Sudoku</sub></td>
     <td align="center"><a href="minesweeper.png"><img src="minesweeper.png" width="195" alt="Minesweeper"></a><br><sub>Minesweeper</sub></td>
     <td align="center"><a href="colouring.png"><img src="colouring.png" width="195" alt="Coloring"></a><br><sub>Coloring</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center"><a href="jigsaw.png"><img src="jigsaw.png" width="195" alt="Jigsaw"></a><br><sub>Jigsaw</sub></td>
+    <td align="center"><a href="drawing.png"><img src="drawing.png" width="195" alt="Drawing"></a><br><sub>Drawing</sub></td>
+    <td align="center"><a href="maps.png"><img src="maps.png" width="195" alt="Maps"></a><br><sub>Maps</sub></td>
+    <td align="center"><a href="companion.png"><img src="companion.png" width="195" alt="Companion"></a><br><sub>Companion</sub></td>
   </tr>
 </table>
 

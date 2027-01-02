@@ -31,4 +31,4 @@ Bug reports, ideas and changes are welcome.
 How the code is laid out and how screens are built is in
 [docs/contributing/](docs/contributing/README.md).
 
-What you send is distributed under CrossDeck's licence, GPL-3.0-or-later.
+What you send is distributed under CrossDeck's license, GPL-3.0-or-later.

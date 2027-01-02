@@ -2,7 +2,7 @@
 
 Settings -> Display -> **Refresh** chooses how the screen picks waveforms,
 anti-aliasing and clean refreshes. The default, **Normal**, keeps CrossPoint's
-existing behaviour unchanged.
+existing behavior unchanged.
 
 | Mode | Menus and lists | Book pages | Full refresh |
 | --- | --- | --- | --- |

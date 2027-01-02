@@ -23,7 +23,8 @@ constexpr char TEMP_PATH[] = "/.crosspoint/reading_stats.tmp";
 constexpr uint32_t MAGIC = 0x54535244;  // "DRST"
 // Raise when ReadingStats changes its layout or its rules: everything is then
 // counted again from the log.
-constexpr uint32_t VERSION = 1;
+// 2: articles are not finished books.
+constexpr uint32_t VERSION = 2;
 constexpr size_t BUFFER_SIZE = 2048;  // four of the longest lines
 constexpr size_t TAIL_SIZE = 64;
 
@@ -51,18 +52,18 @@ uint32_t tailHash(HalFile& log, const uint32_t offset) {
   return hash(tail, length);
 }
 
-// Stats saved before the month was kept are the start of today's: `older` says so.
+// `older`: saved under earlier rules, or before the month was kept.
 bool loadState(Header& header, ReadingStats& stats, bool& older) {
   HalFile file;
   if (!Storage.exists(STATE_PATH) || !Storage.openFileForRead("STATS", STATE_PATH, file)) return false;
   Header saved;
   const bool ok = file.read(&saved, sizeof(saved)) == sizeof(saved) && saved.magic == MAGIC &&
-                  saved.version == VERSION &&
+                  saved.version >= 1 && saved.version <= VERSION &&
                   (saved.statsSize == sizeof(stats) || saved.statsSize == readingstats::SIZE_BEFORE_MONTH) &&
                   file.read(&stats, saved.statsSize) == static_cast<int>(saved.statsSize) &&
                   saved.statsHash == hash(&stats, saved.statsSize);
   file.close();
-  older = ok && saved.statsSize != sizeof(stats);
+  older = ok && (saved.statsSize != sizeof(stats) || saved.version != VERSION);
   if (ok) {
     header = saved;
   } else {
@@ -103,6 +104,7 @@ void addLine(ReadingStats& stats, char* line, const size_t length, const int32_t
   session.toBp = doc["to"] | uint16_t{0};
   const char* path = doc["path"] | "";
   session.book = readingstats::bookId(*path ? path : doc["doc"] | "");
+  session.article = readingstats::isArticle(path);
   // Logged while the clock ran ahead: it would stop every later day counting.
   if (session.start <= 0 || readingstats::dayOf(session.start, session.zoneMinutes) > today + 1) return;
   stats.add(session);

@@ -4,7 +4,7 @@ A CrossDeck app is a small C program compiled for RISC-V and copied to the SD
 card. The firmware runs it in a sandbox and lends it the screen, the keys and
 the touch panel. You never reflash the device to add or update one.
 
-The calls and their exact behaviour are in [spec.md](spec.md). This page is how
+The calls and their exact behavior are in [spec.md](spec.md). This page is how
 to use them.
 
 ## What you need
